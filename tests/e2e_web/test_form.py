@@ -394,7 +394,8 @@ def test_reset_view_button(page, site, tab):
     button = page.get_by_role("button", name="Reset view")
     expect(button).to_have_text("Reset view")
     expect(button).to_have_attribute("title", "Show the whole drawing or model")
-    expect(page.get_by_role("button", name="Fit")).to_have_count(0)
+    # Only the view controls: the planned fit-first input mode may use the word "Fit".
+    expect(page.locator(".view-bar").get_by_role("button", name="Fit")).to_have_count(0)
     svg = page.locator(f"#view-{tab.lower()} svg")
     whole = svg.evaluate(VIEWBOX)
     area = svg.bounding_box()
