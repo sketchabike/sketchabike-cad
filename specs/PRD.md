@@ -691,7 +691,7 @@ from a link with nothing to install.
     from the same `View` items the PDF writer renders, so the screen shows the same geometry,
     dimensions and labels as the PDF. Title blocks are left out. The views zoom and pan; the
     tab bar's hint reads "Wheel or pinch to zoom, drag to pan". One "Reset view" button
-    beside it, titled "Show the whole drawing or model", restores the open tab's whole-drawing
+    beside it, titled "Show the whole drawing", restores the open tab's whole-drawing
     view, or on the 3D tab the model framed as it first appeared. It is not called "Fit": in
     bike CAD that means rider fit. **[U]**
     On screen, lines keep the PDF's relative weights at a fixed screen width (4 px per mm of

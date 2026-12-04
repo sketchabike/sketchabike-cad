@@ -387,13 +387,13 @@ def test_zoom_pan_reset_view(page, site):
 @pytest.mark.parametrize("tab", ["Side", "Rear"])
 def test_reset_view_button(page, site, tab):
     """FR-28: the view-reset button reads "Reset view" ("fit" means rider fit in bike CAD),
-    its tooltip is "Show the whole drawing or model", and a click after a zoom restores the drawing's
+    its tooltip is "Show the whole drawing", and a click after a zoom restores the drawing's
     first view exactly."""
     open_ready(page, site)
     page.get_by_role("tab", name=tab).click()
     button = page.get_by_role("button", name="Reset view")
     expect(button).to_have_text("Reset view")
-    expect(button).to_have_attribute("title", "Show the whole drawing or model")
+    expect(button).to_have_attribute("title", "Show the whole drawing")
     # Only the view controls: the planned fit-first input mode may use the word "Fit".
     expect(page.locator(".view-bar").get_by_role("button", name="Fit")).to_have_count(0)
     svg = page.locator(f"#view-{tab.lower()} svg")
