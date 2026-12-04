@@ -13,7 +13,7 @@ less twice the wall. A tube is straight when `taper_length` is 0 or `taper_od` i
 import math
 from dataclasses import replace
 
-from .dropouts import TANG_DISTANCE, tube_end
+from .dropouts import PLATE, TANG_DISTANCE, tube_end
 from .model import Frame, Tube
 
 # Per tube: the end of the tube (its `start` or `end` node) each tapered-end choice is at.
@@ -27,6 +27,11 @@ _END_OF = {
     "steerer": {"crown": "start", "top": "end"},
     "head_tube": {"bottom": "start", "top": "end"},
 }
+
+
+# The dropout style input of each stay or blade.
+_STYLE_INPUT = {"chainstay": "rear_dropout", "seat_stay": "rear_dropout",
+                "fork_blade": "front_dropout"}
 
 
 def _base(name: str) -> str:
@@ -50,8 +55,9 @@ def od_at(tube: Tube, d_from_node: float) -> float:
 
 
 def _physical_end(frame: Frame, tube: Tube, node: str):
-    """Where the tube physically ends at `node`: a stay or blade's dropout end is its tang."""
-    if node == tube.end and _base(tube.name) in TANG_DISTANCE:
+    """Where the tube physically ends at `node`: a stay or blade's dropout end is its tang,
+    unless its dropout is a plate (`Tube.tang`)."""
+    if node == tube.end and tube.tang:
         return tube_end(frame, tube.name)
     return frame.nodes[node]
 
@@ -79,6 +85,8 @@ def attach(frame: Frame, values: dict) -> Frame:
     tubes = []
     for tube in frame.tubes:
         base = _base(tube.name)
+        if base in TANG_DISTANCE:  # as sabcad_3d.solids: a plate has no tang
+            tube = replace(tube, tang=values[_STYLE_INPUT[base]] != PLATE)
         taper_od = values[f"{base}_taper_od"]
         length = values[f"{base}_taper_length"]
         if _straight(tube.od, taper_od, length):
@@ -88,7 +96,7 @@ def attach(frame: Frame, values: dict) -> Frame:
         at = _END_OF[base][values[f"{base}_taper_end"]]
         node = tube.start if at == "start" else tube.end
         offset = 0.0
-        if base in TANG_DISTANCE and node == tube.end:
+        if tube.tang and node == tube.end:
             offset = math.dist(frame.nodes[node], tube_end(frame, tube.name))
         tubes.append(replace(tube, taper_node=node, taper_od=taper_od, taper_length=length,
                              taper_offset=offset))

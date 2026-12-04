@@ -214,13 +214,13 @@ def _post_solve(values: dict, frame: Frame) -> list[Problem]:
 
 def _tapers_too_long(values: dict, frame: Frame) -> list[Problem]:
     """Each taper is no longer than its tube between its physical ends (FR-5); the left of a
-    pair stands for both. A tube with no taper length is never refused."""
+    pair stands for both. A straight tube is never refused."""
     problems: list[Problem] = []
     seen = set()
     for tube in frame.tubes:
         base = tube.name[:-2] if tube.name.endswith(("_l", "_r")) else tube.name
         length = values[f"{base}_taper_length"]
-        if base in seen or length <= 0:
+        if base in seen or tube.taper_node is None:  # straight: no taper to refuse
             continue
         seen.add(base)
         physical = physical_length(frame, tube)

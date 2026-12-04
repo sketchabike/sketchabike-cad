@@ -218,3 +218,53 @@ def test_v3_still_refused():
     missing = sorted(set(defaults()) - set(v3))
     assert info.value.problems == ["format_version: expected 5, got 3"] + [
         f"{k}: missing" for k in missing]
+
+
+PLATE_STAY = dict(defaults(), rear_dropout="plate", seat_stay_taper_od=12.5,
+                  seat_stay_taper_length=300.0)
+
+
+def test_plate_stay_ends_at_its_node():
+    """FR-11, PRD 5.2: with a plate a stay physically ends at its dropout node (as the 3D
+    model builds it), so a taper there starts at the node, with no offset."""
+    frame = solve(PLATE_STAY)
+    t = next(t for t in frame.tubes if t.name == "seat_stay_l")
+    assert (t.taper_node, t.taper_offset) == ("ss_dropout_l", 0.0)
+    assert tapers.od_at_node(frame, t, "ss_dropout_l") == 12.5
+    assert tapers.physical_length(frame, t) == math.dist(frame.nodes["ss_dropout_l"],
+                                                         frame.nodes["ss_top_l"])
+    # the other end of the pair, and a style that is not plate, are unchanged
+    other = solve(dict(PLATE_STAY, rear_dropout="vertical"))
+    assert next(t for t in other.tubes if t.name == "seat_stay_l").taper_offset > 0
+
+
+def test_plate_front_blade_ends_at_its_node():
+    """FR-11: the front dropout's style decides for the fork blades."""
+    values = dict(defaults(), front_dropout="plate", fork_blade_taper_od=20.0,
+                  fork_blade_taper_length=100.0)
+    t = next(t for t in solve(values).tubes if t.name == "fork_blade_l")
+    assert t.taper_offset == 0.0
+    # the rear style does not matter to a blade
+    t = next(t for t in solve(dict(values, front_dropout="vertical", rear_dropout="plate")
+                              ).tubes if t.name == "fork_blade_l")
+    assert t.taper_offset > 0
+
+
+def test_plate_taper_as_long_as_the_stay_is_allowed():
+    """FR-5: with a plate the stay's physical length is node to node."""
+    frame = solve(PLATE_STAY)
+    physical = tapers.physical_length(frame, next(t for t in frame.tubes
+                                                  if t.name == "seat_stay_l"))
+    longest = math.floor(physical * 100) / 100
+    assert check(dict(PLATE_STAY, seat_stay_taper_length=longest))[1] == []
+    # longer than the stay minus its tang, but not than node to node: refused without a plate
+    assert longest > math.dist(frame.nodes["ss_top_l"], frame.nodes["ss_dropout_l"]) - 30.0
+    assert check(dict(PLATE_STAY, rear_dropout="vertical",
+                      seat_stay_taper_length=longest))[1] != []
+
+
+def test_no_refusal_for_a_straight_taper_length():
+    """FR-5: a taper length longer than the tube is refused only for a real taper; with
+    taper_od == od the tube is straight."""
+    values = dict(defaults(), seat_stay_taper_length=2000.0)
+    assert check(values)[1] == []

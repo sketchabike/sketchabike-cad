@@ -22,7 +22,9 @@ class Tube:
     tapers: from `taper_od` at its tapered end, linearly over `taper_length`, to `od`
     (sabcad.tapers). `taper_node` is the node at the tapered end, None when straight;
     `taper_offset` is the distance along the axis from that node to where the tube
-    physically ends, non-zero only for a stay or blade tapering at its dropout."""
+    physically ends, non-zero only for a stay or blade tapering at its dropout. `tang` is
+    True for a stay or blade that stops at its tang (a dropout style other than `plate`), and
+    False when it ends at its node."""
 
     name: str
     start: str
@@ -33,6 +35,7 @@ class Tube:
     taper_od: float = 0.0
     taper_length: float = 0.0
     taper_offset: float = 0.0
+    tang: bool = False
 
 
 @dataclass(frozen=True)

@@ -208,7 +208,8 @@ end"; `fork_blade` dropout "Dropout end", crown "Crown end"; `steerer` crown "Cr
 "Top end"; `head_tube` bottom "Bottom end", top "Top end". Each choice is the node at that end of the tube (`Tube.taper_node`).
 The profile: s is the distance along the tube from its tapered end, where the tube physically
 ends: for a stay or blade tapering at its dropout end, its tang end (`dropouts.tube_end`,
-`Tube.taper_offset` from the node); otherwise the end node. The outside diameter is
+`Tube.taper_offset` from the node), unless its dropout style is `plate`, when it ends at its node;
+otherwise the end node. The outside diameter is
 `taper_od + (od - taper_od) s / taper_length` for 0 <= s <= `taper_length`, and `od` beyond;
 the bore is that less twice the wall. A tube is straight when `taper_length` is 0 or
 `taper_od` equals `od`; a straight tube has no `taper_node`. `taper_od` above `od` is a
@@ -313,7 +314,8 @@ IDs are stable; every test names the requirement it covers.
   diameter (<t>_wall, <t>_taper_od)."; and a `<t>_taper_length` longer than the tube's
   physical length from its tapered end to its far node, "The {tube} taper is L mm long, longer
   than the {tube} itself (P mm) (<t>_taper_length)." (a taper as long as the tube is allowed;
-  a taper length of 0 is never refused).
+  a straight tube, one with a taper length of 0 or `<t>_taper_od` equal to `<t>_od`, is never
+  refused; a stay or blade stops at its tang, or at its node when its dropout is a `plate`).
   And, with a dropout style other than `plate` (FR-11), two rules, each problem naming the
   style input first and worded in one place **[P]**:
   - A rear stay or fork blade whose centre-line length is at most its tang distance + 1 mm
