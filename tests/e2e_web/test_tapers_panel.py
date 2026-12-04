@@ -19,12 +19,13 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/: pdf_tools
 
-from conftest import core_text, download, field, open_ready, retype, wait_text
+from conftest import (core_text, download, field, open_ready, retype, wait_ready,
+                      wait_text)
 from playwright.sync_api import expect
 from test_files import load, shown
 from test_form import core_side_svg, dom_items, svg_items
 
-from sabcad.design_io import to_json
+from sabcad.design_io import from_json, to_json
 from sabcad.params import PARAMS, defaults
 
 pytestmark = pytest.mark.web
@@ -176,3 +177,71 @@ def test_invalid_taper_while_closed_shows_problem_only(page, site):
     expect(page.locator("#drawing")).to_have_class(re.compile(r"\bstale\b"))
     assert page.locator("#group-tapers").evaluate("(d) => d.open") is False
     expect(page.locator(ROWS).first).to_be_hidden()
+
+
+def _v4_autosave(**changed) -> dict:
+    """What autosave stored before tapers: the form's values without the taper keys."""
+    return {k: v for k, v in {**defaults(), **changed}.items() if "_taper_" not in k}
+
+
+def _as_shown(values: dict) -> dict:
+    return {k: f"{v:.2f}" if isinstance(v, float) else v for k, v in values.items()}
+
+
+def _seed(page, site, values: dict) -> None:
+    page.goto(site)
+    page.wait_for_selector("#inputs details")
+    page.evaluate("([key, text]) => localStorage.setItem(key, text)",
+                  ["sabcad.values", json.dumps(values)])
+    page.reload()
+    page.wait_for_selector("#inputs details")
+
+
+def _core_migrated(values: dict) -> dict:
+    return from_json(json.dumps({"format_version": 4, "values": values}))
+
+
+def test_v4_autosave_is_upgraded(page, site):
+    """FR-31, FR-13: values autosaved before tapers (no taper keys, a non-default chainstay
+    outside diameter) are restored, not dropped: no "unreadable" note, every taper straight
+    (end diameter = the stored outside diameter, length 0, the default end), and the form's
+    values and the stored ones equal the core's migration of the same values."""
+    old = _v4_autosave(chainstay_od=23.5, seat_stay_od=15.0)
+    migrated = _core_migrated(old)
+    assert migrated["chainstay_taper_od"] == 23.5 and migrated["chainstay_taper_length"] == 0
+    _seed(page, site, old)
+    expect(page.get_by_text("Saved values were unreadable")).to_be_hidden()
+    assert shown(page) == _as_shown(migrated)
+    assert json.loads(page.evaluate("() => localStorage.getItem('sabcad.values')")) == migrated
+    wait_ready(page)
+    wait_text(page, "#numbers", core_text(migrated))
+    side_is(page, migrated)
+
+
+def test_v4_autosave_drawing_equals_v4_file(page, site, tmp_path):
+    """FR-31: the drawing from upgraded autosaved values is the one from the same design
+    loaded as a version-4 file."""
+    old = _v4_autosave(chainstay_od=23.5)
+    migrated = _core_migrated(old)
+    _seed(page, site, old)
+    wait_ready(page)
+    wait_text(page, "#numbers", core_text(migrated))
+    from_autosave = side_is(page, migrated)
+    path = tmp_path / "old.sabcad.json"
+    path.write_text(json.dumps({"format_version": 4, "values": old}), encoding="utf-8")
+    page.evaluate("() => localStorage.clear()")
+    page.goto(site)
+    wait_ready(page)
+    load(page, path)
+    wait_text(page, "#numbers", core_text(migrated))
+    assert side_is(page, migrated) == from_autosave
+
+
+def test_v4_autosave_with_a_missing_key_is_dropped(page, site):
+    """FR-31: only the exact format-4 set is upgraded: one with another key missing is
+    dropped with the note, and the defaults are shown."""
+    old = _v4_autosave()
+    del old["bb_drop"]
+    _seed(page, site, old)
+    expect(page.get_by_text("Saved values were unreadable")).to_be_visible()
+    assert shown(page) == _as_shown(defaults())

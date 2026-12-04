@@ -524,6 +524,7 @@ const autosave = {
     } catch {
       values = undefined;  // not JSON: unreadable, as below
     }
+    values = upgradeV4(params, values);
     if (fits(params, values)) return values;
     $('note-unreadable').hidden = false;
     return null;
@@ -544,6 +545,29 @@ const autosave = {
     note.hidden = false;
   },
 };
+
+// Values autosaved before tapers (the format-4 set: every parameter but the Tapers group's,
+// and nothing else) become the current set, as the core migrates a version-4 design file
+// (FR-13, design_io._migrate_v4): per tube its default tapered end, its outside diameter as
+// stored (a number or the text typed) as the end diameter, and a taper length of 0. The
+// tubes and the key names come from the Tapers group of params. Any other values are
+// returned as they are, for fits to judge.
+function upgradeV4(params, values) {
+  if (typeof values !== 'object' || values === null || Array.isArray(values)) return values;
+  const tapers = params.filter((p) => p.group === 'Tapers');
+  const old = params.filter((p) => p.group !== 'Tapers');
+  if (Object.keys(values).length !== old.length
+      || !old.every((p) => Object.hasOwn(values, p.name))) {
+    return values;
+  }
+  const added = Object.fromEntries(tapers.map((p) => {
+    const tube = p.name.replace(/_taper_(end|od|length)$/, '');
+    if (p.name === `${tube}_taper_end`) return [p.name, p.default];
+    if (p.name === `${tube}_taper_od`) return [p.name, values[`${tube}_od`]];
+    return [p.name, 0];
+  }));
+  return {...values, ...added};
+}
 
 // The format check on autosaved values, not validation: the same names as the parameters',
 // and each value of the field's kind: for a number field a finite number, or the text that

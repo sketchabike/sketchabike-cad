@@ -866,6 +866,9 @@ from a link with nothing to install.
     inputs and each value has the right type (number, text, or one of the choices). That is
     a format check, not validation: problems, if any, show once the engine is ready. Values
     that fail the format check are dropped, with a note, and the defaults are used.
+  - Values autosaved by the previous format (exactly today's inputs without the Tapers group's)
+    are upgraded on restore, the same way as a design file of that format (FR-13): each tube
+    straight, its end diameter its stored outside diameter **[P]**.
   - Values typed while the engine loads are never replaced by the restore, because the
     restore happens at page load, before any typing is possible.
   - "Reset to defaults" is the one item of the top bar's "Menu ▾" (after "? Guide"). The menu
