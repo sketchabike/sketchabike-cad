@@ -878,6 +878,18 @@ function wellFormed(reply) {
 
 // Show an update's result, for the values it was sent with. Anything it cannot show throws,
 // and sendUpdate shows that as an internal error.
+// The numbers, one block for each line, so that a column break never falls between the two
+// visual lines of a row too long for its column (FR-28). The blocks are separated by the text's
+// own line breaks, so the element's text is the core's numbers text exactly.
+function showNumbers(text) {
+  $('numbers').replaceChildren(...text.split('\n').flatMap((line, i) => {
+    const row = document.createElement('span');
+    row.className = 'number-row';
+    row.textContent = line;
+    return i ? ['\n', row] : [row];
+  }));
+}
+
 function showUpdate(reply, values) {
   if (!newest('update', reply)) return;
   drawing.dataset.updateId = reply.id;
@@ -892,7 +904,7 @@ function showUpdate(reply, values) {
   } else {
     views.side.show(reply.side_svg);
     views.rear.show(reply.rear_svg);
-    $('numbers').textContent = reply.numbers_text;
+    showNumbers(reply.numbers_text);
     showResult({warnings: reply.warnings});
     model.later();
   }

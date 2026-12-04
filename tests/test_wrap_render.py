@@ -496,6 +496,52 @@ def test_above_the_top_tube_is_allowed_when_clear_and_refused_when_it_cuts_in():
     assert frame is None and any("top tube" in p.message for p in problems)
 
 
+def test_radii_along_has_both_sides_kinks():
+    """Review focus 2, PRD 5.2: a tapered wrap's profile bends where each taper ends, at both
+    ends of the tube. By hand at the defaults (12.5 mm to 16 mm over 300 mm from each tang, 30
+    mm from its dropout node): kinks at 30 and 330 from the left node and at L - 330 and L - 30,
+    L the developed length, radii 6.25 and 8. `radii_along` gives (distance from the part's far
+    end, radius): for the right half and for the whole tube."""
+    from sabcad.tapers import radii_along
+    frame, _ = make(**WRAP)
+    tube = next(t for t in frame.tubes if t.name == "seat_stay_l")
+    total = frame.numbers["tube_length:seat_stay_l"]
+    right = radii_along(frame, tube, total / 2, total / 2)
+    want = [(0.0, 6.25), (30.0, 6.25), (330.0, 8.0), (total / 2, 8.0)]
+    assert [d for d, _ in right] == pytest.approx([d for d, _ in want])
+    assert [r for _, r in right] == pytest.approx([r for _, r in want])
+    whole = radii_along(frame, tube, 0.0, total)
+    both = [(0.0, 6.25), (30.0, 6.25), (330.0, 8.0), (total - 330.0, 8.0),
+            (total - 30.0, 6.25), (total, 6.25)]
+    assert [d for d, _ in whole] == pytest.approx([d for d, _ in both])
+    assert [r for _, r in whole] == pytest.approx([r for _, r in both])
+
+
+def _mirror_misses(points, mirror):
+    """The points whose mirror image is not (within 1e-6 mm) one of the points."""
+    return [p for p in points if min(math.dist(mirror(p), q) for q in points) > 1e-6]
+
+
+def test_plan_outline_of_a_tapered_wrap_is_mirror_symmetric():
+    """FR-19: the plan's outline of the whole wrap is symmetric about the frame's mid-plane
+    (y = 0), point for point, taper at both ends included: a stay drawn with its taper
+    on one side only fails here."""
+    frame, values = make(**WRAP)
+    points = _outline_points(_group(views_of(frame, values)["plan"], "OutlineSeatStayWrap"))
+    assert len(points) > 100
+    assert _mirror_misses(points, lambda p: (p[0], -p[1])) == []
+
+
+def test_developed_strip_of_a_tapered_wrap_is_symmetric_end_to_end():
+    """FR-19: the developed strip's outline is symmetric about its middle: each point (x, y)
+    has its partner (L - x, y)."""
+    frame, values = make(**WRAP)
+    total = frame.numbers["tube_length:seat_stay_l"]
+    view = views_of(frame, values)["seat_stay_true"]
+    points = _outline_points(_group(view, "OutlineSeatStayDeveloped"))
+    assert _mirror_misses(points, lambda p: (total - p[0], p[1])) == []
+
+
 def test_right_tube_path_is_the_whole_wrap_from_the_right_dropout():
     """The right seat stay tube's path (curves.path_of) is the same whole wrap, from its own
     dropout node: it starts at the right dropout node, ends at the left one, has the left

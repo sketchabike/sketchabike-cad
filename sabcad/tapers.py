@@ -177,6 +177,8 @@ def radii_along(frame: Frame, tube: Tube, start: float, length: float):
     total = developed_length(frame, tube)
     end = start + length
     kinks = (tube.taper_offset, tube.taper_offset + tube.taper_length)
+    if tube.wrap_radius:  # a taper from each dropout end: the mirror's kinks too
+        kinks += tuple(total - d for d in kinks)
     marks = {start, end, *(d for d in kinks if start < d < end)}
     return sorted((end - d, od_along(tube, d, total) / 2) for d in marks)
 

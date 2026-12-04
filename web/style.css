@@ -448,9 +448,17 @@ button[aria-busy="true"] { cursor: progress; }
   font-size: 0.88rem;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
-  white-space: pre-wrap;  /* a line longer than its column (a narrow pane) wraps, not clips */
+  white-space: normal;  /* the line breaks between the row blocks collapse (a <pre> keeps them) */
   columns: 3 15rem;
   column-gap: 2rem;
+}
+
+/* One block for each line (showNumbers); the line breaks between blocks collapse. A line longer
+   than its column (a narrow pane) wraps, not clips, and is never split across two columns. */
+.number-row {
+  display: block;
+  white-space: pre-wrap;
+  break-inside: avoid;
 }
 
 /* --- Engine status (FR-32): what shows follows <body data-engine> --------------------- */

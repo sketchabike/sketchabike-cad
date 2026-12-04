@@ -19,11 +19,11 @@ sabcad/tapers.py:92 inputs: end_od, taper_od where the tube tapers at that end
 sabcad/tapers.py:93 inputs: end_od, od where it does not
 sabcad/tapers.py:66 straight od: od_at_point of a straight tube
 sabcad/tapers.py:100 straight od: od_at_node of a straight tube
-sabcad/tapers.py:204 inputs: attach reads taper_od
-sabcad/tapers.py:206 straight od: attach tests the tube is straight
-sabcad/tapers.py:207 straight od: attach gives a straight tube its own od as taper_od
+sabcad/tapers.py:206 inputs: attach reads taper_od
+sabcad/tapers.py:208 straight od: attach tests the tube is straight
+sabcad/tapers.py:209 straight od: attach gives a straight tube its own od as taper_od
 sabcad/tapers.py:122 straight od: od_along of a straight tube
-sabcad/tapers.py:215 profile: attach stores taper_od
+sabcad/tapers.py:217 profile: attach stores taper_od
 
 # Built from the inputs.
 sabcad/solve.py:115 straight od: Tube.od of a main tube, its far end (taper_od carries the other)
