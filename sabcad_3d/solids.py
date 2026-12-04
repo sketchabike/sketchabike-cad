@@ -11,7 +11,9 @@ Parts (each a separate solid, unioned as they are):
 - every Frame tube (incl. head tube, fork blades, steerer): a cylinder of its OD from its
   start node to its end node, bored at OD - 2 wall (bore 1 mm past each end) when the
   wall is > 0. A tapered tube is a cone from its taper OD at its tapered end over its taper
-  length, then a cylinder of its OD; its bore is the same shape (PRD 5.2);
+  length, then a cylinder of its OD; its bore is the same shape (PRD 5.2). A bent stay or
+  blade is a ring sweep of that profile along its centre line instead (_sweep), its ends cut
+  square to its end legs;
 - mitres (PRD 6.3, 3D conventions): each tube end in MITRES is cut by its receiver's outer
   solid, the receiver's own shape on its axis (a cylinder, or a cone and cylinder when it
   tapers), lengthened by the cut tube's length at both ends so it clears the joint. The cut is kept to the tube's half at
@@ -42,9 +44,9 @@ import operator
 import tempfile
 from pathlib import Path
 
-from pythonscad import cube, cylinder, export, polygon
+from pythonscad import cube, cylinder, export, polygon, polyhedron
 
-from sabcad.curves import leg_direction
+from sabcad.curves import path_of
 from sabcad.dropouts import (PLATE, PLATE_HEIGHT, PLATE_LENGTH, TANG_TUBES, Shape,
                                dropout_shape, plate_mid, shape_polygons, tube_end)
 from sabcad.layouts import LAYOUTS
@@ -52,6 +54,7 @@ from sabcad.model import Frame, Vec3
 from sabcad.outputs import write_checked
 from sabcad.stay_tops import built_cap_angle, cap_normal, cap_offset
 from sabcad.tapers import od_at_node
+from sabcad.tube_shape import Path as CentreLine
 from sabcad_3d.stl import check_stl
 
 FN = 48  # facets per round section (divisible by 4: extents along the axes are exact)
@@ -60,6 +63,12 @@ CROWN_DEPTH = 30.0  # mm across the steering axis, in the side (x, z) plane
 BORE_OVERRUN = 1.0  # mm the bore runs past each tube end, for a clean open end
 CUT_OVERRUN = 1.0  # mm a dropout cut-out runs past each face of the plate, for a clean cut
 CAP_OVERRUN = 1.0  # mm a capped tube runs past its cap plane before the plane cuts it
+# A bent tube is swept in rings across its centre line: at the ends of each leg and at most
+# this much turn apart round each arc. The chords of a 3 degree step sit (R + r) * 0.0003 mm
+# inside the true arc, under 0.06 mm for the largest tube and tightest bend, the same order as
+# the 48-facet round's own sag (r (1 - cos 3.75 deg) = 0.017 mm at r = 8). A typical 20 degree
+# bend takes 7 rings, a 90 degree one 30.
+SWEEP_STEP = math.radians(3.0)
 
 # Mitred tube -> ((node at the joint, receiver), ...) (PRD 6.3, 3D conventions). The
 # "stay receiver" is the layout's receiving tube (Layout.receiving_tube): the seat tube on
@@ -169,29 +178,100 @@ def _tilt_reach(od: float, normal: Vec3, axis: Vec3) -> float:
     return od / 2 * math.tan(min(math.acos(cosine), math.radians(89.0)))
 
 
-def _tube_between_planes(start: Vec3, end: Vec3, od: float, wall: float,
-                         cap_angle: float | None, taper: Taper | None,
-                         legs: tuple[Vec3, Vec3]):
-    """tube_solid for a bent tube's end features (FR-5a, FR-11): the tube along start -> end,
-    its two ends cut square to `legs` = (the leg at `start`, the leg at `end`), unit vectors
-    into the tube. The start is cut by the plane through `start` normal to its leg, turned by
-    `cap_angle` when capped (stay_tops.cap_normal); the end by the plane through `end`
-    normal to its leg. The body runs past each by what the plane needs; the bore is open at
-    both ends, but stops one wall short of a cap."""
-    start_leg, end_leg = legs
-    length = math.dist(start, end)
-    axis = tuple((e - s) / length for s, e in zip(start, end))
+def _stations(path: CentreLine, lo: float, hi: float, breaks: list[float]) -> list[float]:
+    """The distances z from the path's far end (`Tube.start`, its end) where a bent tube's
+    rings go, from `lo` to `hi` (past the ends): `lo`, `hi`, both ends of every leg, every arc
+    cut into steps of at most SWEEP_STEP of turn, and the `breaks` of the diameter profile."""
+    total = path.length
+    found = {lo, hi, 0.0, total, *breaks}
+    s = 0.0  # from the dropout end, where the path starts
+    for piece in path.pieces:
+        steps = math.ceil(piece.angle / SWEEP_STEP) if hasattr(piece, "angle") else 1
+        found.update(total - s - piece.length * i / steps for i in range(steps + 1))
+        s += piece.length
+    ordered = sorted(z for z in found if lo - 1e-9 <= z <= hi + 1e-9)
+    return [z for i, z in enumerate(ordered) if i == 0 or z - ordered[i - 1] > 1e-9]
+
+
+def _frame_at(path: CentreLine, z: float) -> tuple[Vec3, Vec3]:
+    """The centre line's point and unit direction of travel (toward the dropout) at distance
+    `z` from the far end; past either end the end legs run on straight."""
+    total = path.length
+    s = min(max(total - z, 0.0), total)
+    point, tangent = path.point_at(s), tuple(-t for t in path.tangent_at(s))
+    over = z - total if z > total else z if z < 0 else 0.0
+    return tuple(p + t * over for p, t in zip(point, tangent)), tangent
+
+
+def _diameter_at(sections, z: float) -> float:
+    """The diameter at `z` of the profile `_sections` lists (cylinders and cones)."""
+    for z0, z1, d0, d1 in sections:
+        if z0 - 1e-9 <= z <= z1 + 1e-9:
+            return d0 + (d1 - d0) * (z - z0) / (z1 - z0)
+    raise ValueError(f"No section of the profile reaches z = {z:g}.")
+
+
+def _sweep(path: CentreLine, sections):
+    """The solid of revolution `sections` describes (from `_sections`, z the distance from
+    the path's far end), swept along `path` instead of a straight axis: a polyhedron of FN-gon
+    rings, each square to the centre line there, between a ring at every station.
+
+    A ring is turned from the one before by the least rotation that keeps it square to the
+    path (no twist), and its points go u, then v = u x travel, so that the faces below wind
+    outward: a quad (j, j+1 of this ring, then of the next) has its normal out of the tube,
+    the start cap's polygon runs the other way round from the end cap's. The two ends are
+    flat, square to the end legs; the caller cuts or caps them."""
+    lo, hi = sections[0][0], sections[-1][1]
+    breaks = [z for z0, z1, _, _ in sections for z in (z0, z1)]
+    points, u = [], None
+    stations = _stations(path, lo, hi, breaks)
+    for z in stations:
+        centre, t = _frame_at(path, z)
+        if u is None:
+            ref = (0.0, 0.0, 1.0) if abs(t[2]) < 0.99 else (1.0, 0.0, 0.0)
+            u = tuple(r - sum(a * b for a, b in zip(ref, t)) * c for r, c in zip(ref, t))
+        else:
+            u = tuple(a - sum(p * q for p, q in zip(u, t)) * c for a, c in zip(u, t))
+        norm = math.sqrt(sum(a * a for a in u))
+        u = tuple(a / norm for a in u)
+        v = (u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0])
+        r = _diameter_at(sections, z) / 2
+        for j in range(FN):
+            a = 2 * math.pi * j / FN
+            c, s = r * math.cos(a), r * math.sin(a)
+            points.append([m + c * p + s * q for m, p, q in zip(centre, u, v)])
+    faces = []
+    for i in range(len(stations) - 1):
+        for j in range(FN):
+            q0, q1 = i * FN + j, i * FN + (j + 1) % FN
+            faces.append([q0, q1, q1 + FN, q0 + FN])
+    faces.append(list(reversed(range(FN))))
+    faces.append([(len(stations) - 1) * FN + j for j in range(FN)])
+    return polyhedron(points=points, faces=faces)
+
+
+def _bent_tube(start: Vec3, end: Vec3, od: float, wall: float, cap_angle: float | None,
+               taper: Taper | None, path: CentreLine):
+    """tube_solid for a bent tube's end features (FR-5a, FR-11): the tube swept along `path`
+    (from its dropout node to its far node `start`), its two ends cut square to the end legs.
+    The start is cut by the plane through `start` normal to its leg, turned by `cap_angle`
+    when capped (stay_tops.cap_normal); the end by the plane through `end` (on the end leg,
+    the tang) normal to that leg. The sweep runs past each by what the plane needs; the bore
+    is open at both ends, but stops one wall short of a cap. The profile is measured along the
+    developed length, from `start` to where the tube physically ends."""
+    start_leg = tuple(-t for t in path.end_tangent)
+    end_leg = path.start_tangent
     normal = cap_normal(start_leg, 0.0 if cap_angle is None else cap_angle)
     start_od = taper[1] if taper is not None and taper[0] else od
-    end_od = taper[1] if taper is not None and not taper[0] else od
-    before = _tilt_reach(start_od, normal, axis) + CAP_OVERRUN
-    after = _tilt_reach(end_od, end_leg, tuple(-a for a in axis)) + CAP_OVERRUN
-    size = 2 * (length + before + after + max(od, taper[1] if taper else od))
-    body = _aim(_lathe(_sections(length, -before, length + after, od, taper)), start, end)
+    before = _tilt_reach(start_od, normal, start_leg) + CAP_OVERRUN
+    after = CAP_OVERRUN
+    total = path.length
+    physical = total - math.dist(path.point_at(0.0), end)  # z of `end`, on the first leg
+    size = 2 * (total + before + after + max(od, taper[1] if taper else od))
+    body = _sweep(path, _sections(physical, -before, total + after, od, taper))
     if wall > 0:
-        bore = _aim(_lathe(_sections(length, -before - BORE_OVERRUN,
-                                     length + after + BORE_OVERRUN, od, taper, 2 * wall)),
-                    start, end)
+        bore = _sweep(path, _sections(physical, -before - BORE_OVERRUN,
+                                      total + after + BORE_OVERRUN, od, taper, 2 * wall))
         if cap_angle is not None:
             behind = tuple(s + wall * n for s, n in zip(start, normal))
             bore -= _half_space(behind, normal, size)
@@ -201,7 +281,7 @@ def _tube_between_planes(start: Vec3, end: Vec3, od: float, wall: float,
 
 def tube_solid(start: Vec3, end: Vec3, od: float, wall: float,
                cap_angle: float | None = None, taper: Taper | None = None,
-               legs: tuple[Vec3, Vec3] | None = None):
+               path: CentreLine | None = None):
     """Round tube of OD `od` along start -> end, hollow at OD - 2 wall when wall > 0, its
     bore running BORE_OVERRUN past each open end.
 
@@ -227,11 +307,13 @@ def tube_solid(start: Vec3, end: Vec3, od: float, wall: float,
     end (the caller passes a tang end for a stay or blade), so the offset is not used here.
     A cap at the start has the diameter there.
 
-    With `legs`, the tube is bent and its ends follow its end legs, not the chord (see
-    _tube_between_planes): the cap or butt plane at the start, and the plane at the end, are
-    normal to the legs there."""
-    if legs is not None:
-        return _tube_between_planes(start, end, od, wall, cap_angle, taper, legs)
+    With a `path` (sabcad.tube_shape.Path, from the tube's dropout node to `start`), the tube
+    is bent: a ring sweep along it (see _sweep), its profile and bore measured along the
+    developed length, and its ends follow its end legs, not the chord: the cap or butt plane
+    at the start, and the plane at the end, are normal to the legs there. `end` is on the
+    first leg."""
+    if path is not None:
+        return _bent_tube(start, end, od, wall, cap_angle, taper, path)
     length = math.dist(start, end)
     start_od = taper[1] if taper is not None and taper[0] else od
     past = 0.0 if cap_angle is None else cap_reach(start_od, cap_angle) + CAP_OVERRUN
@@ -278,18 +360,16 @@ def _receivers(frame: Frame, values: dict) -> dict[str, Receiver]:
     return receivers
 
 
-def _mitre_cut(near: Vec3, far: Vec3, od: float, receiver: Receiver, reach: float = 0.0,
-               pad: float = 0.0):
+def _mitre_cut(near: Vec3, far: Vec3, od: float, receiver: Receiver, reach: float = 0.0):
     """What to remove at the `near` end of the tube near -> far: the receiver's outer
     solid (its cone and cylinder, keeping their end diameters past the ends), lengthened by
     the tube's length at both ends, within the tube's near half (padded past the end and
     toward the middle by one OD plus `reach`, how far a cap at the near end reaches past it).
     `od` is the tube's widest diameter. A bent tube passes `far` on its end leg at `near`,
-    as far from it as the other end is, so the half is the one along that leg; `pad` widens
-    it by how far the tube's body, a rod along its chord until it is swept (Task 5), strays
-    from that leg across the half."""
+    as far from it as the other end is, so the half is the one along that leg, which the
+    swept body follows up to its first arc."""
     mid = tuple((a + b) / 2 for a, b in zip(near, far))
-    near_half = _rod(mid, near, od + 2 + 2 * pad, beyond=od + reach)
+    near_half = _rod(mid, near, od + 2, beyond=od + reach)
     start, end, receiver_od, taper = receiver
     beyond = math.dist(near, far)
     length = math.dist(start, end)
@@ -349,21 +429,17 @@ def part_solids(frame: Frame, values: dict) -> dict[str, object]:
         built_end = tang_ends.get(t.name, n[t.end])
         taper = _taper_of(t)
         widest = t.od if taper is None else max(t.od, t.taper_od)
-        legs = None
-        if t.bends:  # the ends follow the end legs (FR-5, FR-5a, FR-11)
-            legs = (leg_direction(n, t, at_dropout=False), leg_direction(n, t, at_dropout=True))
-        solid = tube_solid(n[t.start], built_end, t.od, t.wall, cap_angle, taper, legs)
+        path = path_of(n, t) if t.bends else None  # swept: the ends follow its end legs
+        solid = tube_solid(n[t.start], built_end, t.od, t.wall, cap_angle, taper, path)
         for node, receiver in MITRES.get(t.name, ()):
             far = built_end if node == t.start else n[t.start]
-            pad = 0.0
-            if legs is not None:  # the half along the end leg, wide enough for the chord rod
-                chord_mid = tuple((a + b) / 2 for a, b in zip(n[node], far))
-                far = tuple(p + legs[0][i] * math.dist(n[node], far)
+            if path is not None:  # the half along the end leg at the joint
+                leg = tuple(-c for c in path.end_tangent)
+                far = tuple(p + leg[i] * math.dist(n[node], far)
                             for i, p in enumerate(n[node]))
-                pad = math.dist(chord_mid, tuple((a + b) / 2 for a, b in zip(n[node], far)))
             reach = cap_reach(od_at_node(frame, t, t.start), cap_angle) \
                 if node == t.start and cap_angle is not None else 0.0
-            solid -= _mitre_cut(n[node], far, widest, receivers[receiver], reach, pad)
+            solid -= _mitre_cut(n[node], far, widest, receivers[receiver], reach)
         if t.name.startswith("fork_blade"):
             solid -= crown
         parts[t.name] = solid

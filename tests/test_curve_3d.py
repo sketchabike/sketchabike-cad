@@ -1,0 +1,194 @@
+# Copyright (C) 2026 Reagen Ward
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""The 3D body of a bent tube is swept along its centre line (curves plan, Task 5; PRD 5.2,
+3D conventions, FR-8, FR-12).
+
+The oracles do not use the sweep code: a bent tube's volume is its cross-section area times
+its developed length (Pappus; with a taper, the integral of the area along it), its extents
+are the drawings' (the 2D outlines are built from the same centre line by different code),
+and the straight designs' STLs are pinned by SHA-256 taken before the sweep existed.
+"""
+
+import hashlib
+import math
+from pathlib import Path
+
+import pytest
+from dropout_frames import STRAIGHT_STAYS
+from test_curve_drawing import ALL, CS, CS2, SS, _group, make, side_of, views_of
+from test_solids import _box, _volume
+
+from sabcad.params import defaults
+from sabcad.solve import solve
+from sabcad.tube_shape import Bend, centre_line
+from sabcad_3d.solids import FN, part_solids, stl_bytes, tube_solid
+from sabcad_3d.stl import check_stl
+
+pytestmark = pytest.mark.pythonscad
+
+FACET = math.sin(2 * math.pi / FN) * FN / (2 * math.pi)  # 48-gon area / circle area
+
+# stl_bytes' SHA-256 of designs with no bend, taken at bd3dd3a (before the sweep).
+STRAIGHT_STL_SHA256 = {
+    "default": ("320f90821ab3ff2a114d864e0fb14754abbeee720d16f6389092327e52cc80a3", {}),
+    "straight_stays": ("42ffee8b72d49a376db8a640893d9efd0321cd6fadf1a5142f4ef7e78edb47a6",
+                       STRAIGHT_STAYS),
+    "capped": ("9acc6f542a95e8bf807c2fccc4629bf916dabc7e7620e09c47c1d86ee5a92cad",
+               dict(ss_top_style="capped", ss_cap_angle=20.0)),
+    "butted": ("3650d5b110b5803072b4a190d4c927aeac8326cd73990842a2a8908f18356aac",
+               dict(ss_top_style="butted", ss_cap_angle=25.0, ss_overlap=4.0)),
+    "track_plate": ("214048e5d9af3a4007e3872c2f83420b034b3b2da220382bb9d4b12dd37d95f6",
+                    dict(rear_dropout="track", front_dropout="plate")),
+    "hellenic": ("6e28dca70a9e4c48dc4e6bd5041f5d51cef4e22918e262d5cb12b216b8a5ce1e",
+                 dict(layout="hellenic")),
+}
+
+
+@pytest.mark.parametrize("name", list(STRAIGHT_STL_SHA256))
+def test_straight_stl_unchanged(name, tmp_path):
+    """FR-5 straight invariance: with every offset 0 the STL is byte for byte what it was
+    before bent tubes (a straight tube keeps its cylinder and cone path)."""
+    digest, changes = STRAIGHT_STL_SHA256[name]
+    values = dict(defaults(), **changes)
+    assert hashlib.sha256(stl_bytes(solve(values), values, tmp_path)).hexdigest() == digest
+
+
+# ---- volume by Pappus ----------------------------------------------------------------------
+
+
+def _shell_volume(path_length, od, wall, taper=None):
+    """pi/4 (d^2 - (d - 2 wall)^2) integrated over the developed length (midpoint rule), the
+    diameter d at distance s from the dropout end being the profile's: `taper` is
+    (taper_od, taper_length) at the dropout end, reaching `od` there."""
+    n = 20000
+    total = 0.0
+    for i in range(n):
+        s = (i + 0.5) * path_length / n
+        d = od if taper is None else taper[0] + (od - taper[0]) * min(s, taper[1]) / taper[1]
+        total += math.pi / 4 * (d * d - (d - 2 * wall) ** 2)
+    return total * path_length / n
+
+
+def _bent_tube(bends, taper=None, chord=600.0):
+    """(solid, path) of a hollow tube 16 mm OD, 0.8 wall, from a dropout end at the origin to
+    a far end `chord` along x, bent by `bends`; the bend planes are +y (0 deg) and +z."""
+    path = centre_line((0.0, 0.0, 0.0), (chord, 0.0, 0.0), bends, (0.0, 1.0, 0.0),
+                       (0.0, 0.0, 1.0))
+    solid = tube_solid((chord, 0.0, 0.0), (0.0, 0.0, 0.0), 16.0, 0.8,
+                       taper=None if taper is None else (False, taper[0], taper[1], 0.0),
+                       path=path)
+    return solid, path
+
+
+SHALLOW = [Bend(300.0, 60.0, 0.0, 600.0)]
+S_BEND = [Bend(200.0, 40.0, 0.0, 300.0), Bend(420.0, 30.0, 90.0, 250.0)]
+
+
+@pytest.mark.parametrize("bends", [SHALLOW, S_BEND], ids=["shallow", "s-bend"])
+@pytest.mark.parametrize("taper", [None, (12.5, 250.0)], ids=["plain", "tapered"])
+def test_bent_tube_volume_is_area_times_developed_length(bends, taper):
+    """Pappus (PRD 5.2): a bent tube's volume is its shell area times its developed length,
+    within 0.5 %, and within the 48-facet tolerance (0.1 %) once the facets' area is
+    counted. Ends are cut square to the legs, so nothing else is added or removed. The
+    shallow bend's developed length is 1.4 % over its chord, which a straight rod misses."""
+    solid, path = _bent_tube(bends, taper)
+    expected = _shell_volume(path.length, 16.0, 0.8, taper)
+    assert path.length > 1.01 * 600.0 or bends is S_BEND
+    assert _volume(solid) == pytest.approx(expected, rel=0.005)
+    assert _volume(solid) == pytest.approx(expected * FACET, rel=0.001)
+
+
+def test_bent_tube_ends_are_full_rounds():
+    """FR-5a, FR-11: the sweep follows the end legs, so each end is a full ring, square to
+    its leg: the slab 0.5 mm inside the end has the area of a straight tube's."""
+    solid, path = _bent_tube(S_BEND)
+    ring = math.pi / 4 * (16.0**2 - 14.4**2) * FACET
+    slab = solid & _slab_near((0.0, 0.0, 0.0), path.start_tangent)
+    assert _volume(slab) == pytest.approx(ring * 0.5, rel=0.002)
+
+
+def _slab_near(point, direction, thickness=0.5):
+    """The slab `thickness` mm deep from `point` along `direction`, 100 mm square."""
+    from pythonscad import cube
+    slab = cube([100, 100, thickness]).translate([-50, -50, 0])
+    tilt = math.degrees(math.atan2(math.hypot(direction[0], direction[1]), direction[2]))
+    heading = math.degrees(math.atan2(direction[1], direction[0]))
+    return slab.rotate([0, tilt, heading]).translate(list(point))
+
+
+# ---- extents against the drawings ----------------------------------------------------------
+
+
+# Plate dropouts: the tubes end at their nodes, as the drawings' outlines do (a tang style
+# stops the tube 30 to 35 mm short of its node, which the outlines do not show as a stop).
+PLATES = dict(rear_dropout="plate", front_dropout="plate")
+
+
+def _extent(points, axis):
+    values = [p[axis] for p in points]
+    return min(values), max(values)
+
+
+def _outline_points(items):
+    pts = []
+    for i in items:
+        for a in ("a", "b"):
+            if hasattr(i, a):
+                pts.append(getattr(i, a))
+        if hasattr(i, "points"):
+            pts += list(i.points)
+    return pts
+
+
+# Per tube: the side view's outline, the plan's, and the extents to compare, (axis, 0 for the
+# low end or 1 for the high). A joint end differs by design: the drawing runs a stay through
+# to its node, where the solid is mitred into the seat tube, capped, or cut by the crown, so
+# the extents at that end are left out. Plate dropouts end the tubes at their nodes.
+EXTENTS = {
+    "chainstay_l": ("OutlineChainstay", "OutlineChainstayL",
+                    [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)]),
+    "seat_stay_l": ("OutlineSeatStay", "OutlineSeatStayL",
+                    [(0, 0), (1, 1), (2, 0)]),
+    "fork_blade_l": ("OutlineForkBlade", None, [(0, 1), (2, 0)]),
+}
+
+
+@pytest.mark.parametrize("name", list(EXTENTS))
+def test_stl_extents_equal_the_drawings(name):
+    """FR-18, FR-19: a bent tube's solid fills its drawn outline: its x and z extents are the
+    side view's, its y extents the plan's (a bend in either plane shows). The drawing is built
+    from the centre line with 1 degree steps; the 3-degree rings and the 48 facets are inside
+    0.15 mm of it. The straight chord would miss the bend's apex by its offset (35 mm and
+    more here)."""
+    tag, plan_tag, wanted = EXTENTS[name]
+    frame, values = make(**ALL, **PLATES)
+    low, size = _box(part_solids(frame, values)[name])
+    side = _outline_points(_group(side_of(frame, values), tag))
+    plan = _outline_points(_group(views_of(frame, values)["plan"], plan_tag)) if plan_tag else []
+    for axis, high in wanted:
+        points, column = (plan, 1) if axis == 1 else (side, 0 if axis == 0 else 1)
+        drawn = _extent(points, column)[high]
+        assert low[axis] + size[axis] * high == pytest.approx(drawn, abs=0.15), (axis, high)
+
+
+# ---- the whole design -----------------------------------------------------------------------
+
+
+def test_all_bent_design_exports_a_checked_stl(tmp_path):
+    """FR-12: a design with every tube bent twice renders to an STL that passes check_stl,
+    with each left tube and its mirror of one volume."""
+    values = dict(defaults(), **ALL, **{
+        "fork_blade_bend2_pos": 150.0, "fork_blade_bend2_offset": -8.0,
+        "fork_blade_bend2_plane": 90.0, "fork_blade_bend2_radius": 150.0,
+        "seat_stay_bend2_pos": 400.0, "seat_stay_bend2_offset": -10.0,
+        "seat_stay_bend2_plane": 90.0, "seat_stay_bend2_radius": 200.0})
+    data = stl_bytes(solve(values), values, tmp_path)
+    out = tmp_path / "bent.stl"
+    out.write_bytes(data)
+    check_stl(out)
+    parts = part_solids(solve(values), values)
+    for base in ("chainstay", "seat_stay", "fork_blade"):
+        left, right = _volume(parts[base + "_l"]), _volume(parts[base + "_r"])
+        assert left > 0, base
+        assert right == pytest.approx(left, rel=1e-4), base  # one input set, mirrored (FR-5)

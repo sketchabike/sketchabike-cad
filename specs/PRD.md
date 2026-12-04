@@ -601,9 +601,22 @@ IDs are stable; every test names the requirement it covers.
     **[U]** / **[P]**. With `plate` it runs to its node, as today. Its other end (mitre, cap,
     crown) is unchanged, and no centre line or number changes **[U]**. For a bent stay or
     blade (5.2) the end features follow the end leg at each end: the tube end at the tang, the
-    cap or butt plane, and the half of the tube a mitre cuts (the BB shell, the crown). Until
-    the bent body is swept (a later piece), the body between them is the straight rod from
-    the top node to the tube end **[P]**.
+    cap or butt plane, and the half of the tube a mitre cuts (the BB shell, the crown) **[P]**.
+  - A bent tube's body (5.2) is swept along its centre line, not a rod along its chord
+    **[P]**. The outer surface is a polyhedron of 48-sided rings (the facets of a straight
+    tube), each ring square to the centre line, its diameter the taper profile's at the
+    developed distance there (a tube's taper is measured along the curve); rings go at both
+    ends of each leg, wherever the profile bends (a taper's start and end) and at most 3
+    degrees of turn apart round each arc, so the chords of an arc lie under 0.06 mm inside
+    the true arc for the tightest, largest case. The bore is the same sweep at the profile
+    less 2 wall. The sweep runs a little past each end (the same overruns as a straight
+    tube) and the end planes above cut it, so each end is a full round square to its end
+    leg. Faces are wound outward (the sweep's volume is positive), and a ring does not twist
+    along the tube. A bent tube's volume is its shell area times its developed length,
+    within 0.5 %. A tube with no bend keeps the cylinder and cone build, so its STL does not
+    change, byte for byte. A tube's two sides are built from their own nodes and bends, the
+    right the mirror of the left. The page's engine builds the same sweep as the native one
+    (volume within 0.5 mm³, bounding box within 0.001 mm).
 
   The
   BB shell is solid (no wall input); the crown is a box 20 mm along the steering axis, 30 mm

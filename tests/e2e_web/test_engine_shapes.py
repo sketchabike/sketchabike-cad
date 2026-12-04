@@ -21,6 +21,7 @@ import pytest
 from conftest import STL_TIMEOUT_MS, open_ready, serve_bridge
 from test_files import bounding_box, triangles, volume
 
+from sabcad.tube_shape import Bend, centre_line
 from sabcad_3d.stl import check_stl
 
 pytestmark = [pytest.mark.web, pytest.mark.pythonscad]
@@ -118,6 +119,27 @@ export(probe, str(out / "probe.stl"))
 '''
 
 
+# A hollow bent tube as the 3D model builds it: 16 mm OD, wall 0.8, 600 mm along, tapering to
+# 12.5 mm at its dropout end over 250 mm, bent twice (an S: one bend in the plan plane, one in
+# the side plane). A polyhedron ring sweep of the outer surface less one of the bore
+# (sabcad_3d.solids.tube_solid with a path), turned off the axes and moved. It runs the
+# project's own sabcad and sabcad_3d, which the page's engine has; run with `out` (a Path)
+# defined, it writes out / "probe.stl".
+BENT_PROBE = '''\
+from pythonscad import export
+
+from sabcad.tube_shape import Bend, centre_line
+from sabcad_3d.solids import tube_solid
+
+path = centre_line((0.0, 0.0, 0.0), (600.0, 0.0, 0.0),
+                   [Bend(200.0, 40.0, 0.0, 300.0), Bend(420.0, 30.0, 90.0, 250.0)],
+                   (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+tube = tube_solid((600.0, 0.0, 0.0), (0.0, 0.0, 0.0), 16.0, 0.8, taper=(False, 12.5, 250.0, 0.0),
+                  path=path)
+export(tube.rotate([0, 20, 35]).translate([5, -3, 10]), str(out / "probe.stl"))
+'''
+
+
 def engine_stl(page) -> Path:
     """Click STL and wait for whichever comes first: the download, or the page's "Internal
     error". On the error, fail with "engine error: " and the engine's own traceback, from
@@ -198,3 +220,40 @@ def test_engine_builds_hollow_tapered_tube(page, site, tmp_path):
              + 200 * math.pi / 4 * (16.0**2 - 14.4**2))
     facet = math.sin(2 * math.pi / 48) * 48 / (2 * math.pi)
     assert volume(downloaded) == pytest.approx(shell * facet, rel=1e-3)
+
+
+def test_engine_builds_hollow_bent_tube(page, site, tmp_path):
+    """PRD 3D conventions (bent tubes): the browser engine builds a hollow tube swept along
+    a centre line, a polyhedron of rings (faces wound outward) less the bore's, as the native
+    module does. The probe runs in the engine first (an error there fails as "engine error"),
+    then here. The two STL files agree: volume within 0.5 mm³, bounding box within 0.001 mm;
+    and the volume is the shell area times the developed length (Pappus, taper included),
+    within 0.5 %, so no face is inside out."""
+    serve_bridge(page, textwrap.indent(BENT_PROBE, "    ")
+                 + '    return {"ok": True, "file": "probe.stl"}\n', functions=("_stl",))
+    open_ready(page, site)
+    web = engine_stl(page)
+    check_stl(web)
+
+    native = tmp_path / "probe.stl"
+    try:
+        exec(BENT_PROBE, {"out": tmp_path})
+        check_stl(native)
+    except Exception:
+        pytest.fail(f"local Python error: {traceback.format_exc()}")
+
+    downloaded = triangles(web.read_bytes())
+    expected = triangles(native.read_bytes())
+    assert volume(downloaded) == pytest.approx(volume(expected), abs=0.5)
+    assert bounding_box(downloaded) == pytest.approx(bounding_box(expected), abs=0.001)
+
+    path = centre_line((0.0, 0.0, 0.0), (600.0, 0.0, 0.0),
+                       [Bend(200.0, 40.0, 0.0, 300.0), Bend(420.0, 30.0, 90.0, 250.0)],
+                       (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    steps = 20000
+    shell = 0.0
+    for i in range(steps):
+        s = (i + 0.5) * path.length / steps
+        d = 12.5 + 3.5 * min(s, 250.0) / 250.0
+        shell += math.pi / 4 * (d * d - (d - 1.6) ** 2) * path.length / steps
+    assert volume(downloaded) == pytest.approx(shell, rel=0.005)

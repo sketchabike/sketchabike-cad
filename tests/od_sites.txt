@@ -51,7 +51,7 @@ sabcad/drawing/sheet.py:93 inputs: BB shell OD, not a tube
 sabcad/drawing/sheet.py:97 inputs: BB shell OD, not a tube
 
 # 3D model: the tube's own OD is the far, untapered diameter; its taper rides with it.
-sabcad_3d/solids.py:272 straight od: receiver of a mitre; its taper is carried with it, and the cutter follows the profile
-sabcad_3d/solids.py:276 inputs: BB shell OD, not a tube
-sabcad_3d/solids.py:351 straight od: the tube's widest diameter, for the mitre cutter's padding (taper_od when it flares)
-sabcad_3d/solids.py:355 straight od: tube solid, which builds the profile from od and the taper
+sabcad_3d/solids.py:354 straight od: receiver of a mitre; its taper is carried with it, and the cutter follows the profile
+sabcad_3d/solids.py:358 inputs: BB shell OD, not a tube
+sabcad_3d/solids.py:431 straight od: the tube's widest diameter, for the mitre cutter's padding (taper_od when it flares)
+sabcad_3d/solids.py:433 straight od: tube solid, which builds the profile from od and the taper
