@@ -342,6 +342,15 @@ button[aria-busy="true"] { cursor: progress; }
   white-space: pre-wrap;
 }
 
+/* The stay note (FR-28): plain text, not a warning. */
+.stay-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.stay-note[hidden] { display: none; }
+
 /* A design warning (FR-5) is not a problem: amber, and the drawing stays live. */
 .warnings {
   border-color: var(--mark);

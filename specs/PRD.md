@@ -697,6 +697,10 @@ from a link with nothing to install.
     On screen, lines keep the PDF's relative weights at a fixed screen width (4 px per mm of
     the PDF line width, dashes scaled alike), so they stay visible at any zoom; the SVG
     itself keeps the PDF's mm widths. **[P]**
+  - A plain note line under the Side and Rear drawings (not amber, hidden on the 3D tab, after
+    the views and before any warnings) reads "Stays are drawn centre to centre to the axle; cut
+    them to fit the dropout (see the dropout view)." It shows with every dropout style. The
+    PDF's note on pages 2 and 3 says the same, with "page 3" added (FR-20, FR-30). **[U]**
   - On screen, every drawing label is shown at least 9 px tall, so the dimensions read at
     the whole-drawing view; once zoomed in far enough that the label's true size (3.5 mm,
     FR-21) is larger, it is shown at that size. Each label is scaled about its own anchor
@@ -727,6 +731,8 @@ from a link with nothing to install.
     PDF writer is deterministic (FR-23: no creation dates or IDs), so the same values and
     the same date string give the same bytes. The page passes the browser's local date as
     `YYYY-MM-DD`.
+    Its pages 2 and 3 carry the stay note of FR-20; the web page shows the same line, without
+    "page 3", under the Side and Rear drawings (FR-28).
   - STL passes `check_stl` and is geometrically equal to the command line's (volume within 0.5 mm³,
     bounding box within 0.001 mm); the triangulation may differ.
   - Save writes the design JSON, byte-identical to the command line's, because both use

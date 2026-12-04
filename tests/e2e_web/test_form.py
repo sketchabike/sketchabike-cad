@@ -365,7 +365,10 @@ def test_zoom_pan_reset_view(page, site):
     svg = page.locator("#view-side svg")
     fit = svg.evaluate(VIEWBOX)
     area = svg.bounding_box()
-    x, y = area["x"] + area["width"] * 0.3, area["y"] + area["height"] * 0.6
+    # Whole pixels: a wheel event carries integer coordinates, so a fractional pointer would
+    # differ from the one the page sees by up to half a pixel, about 0.8 mm here.
+    x = round(area["x"] + area["width"] * 0.3)
+    y = round(area["y"] + area["height"] * 0.6)
     under = svg.evaluate(TO_USER, [x, y])
     page.mouse.move(x, y)
     page.mouse.wheel(0, -300)
