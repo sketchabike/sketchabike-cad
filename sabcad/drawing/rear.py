@@ -49,7 +49,7 @@ import math
 from typing import NamedTuple
 
 from sabcad.curves import bend_axes, leg_direction, path_of
-from sabcad.drawing.bends import bend_rows, bend_table_view
+from sabcad.drawing.bends import bend_rows
 from sabcad.drawing.dims import (
     BREAK_CLEAR,
     EXT_GAP,
@@ -152,8 +152,8 @@ def _across(x_feature: float, x_line: float, span: float, label: str) -> list:
 def rear_views(frame: Frame, *, rear_old: float, dropout_thickness: float,
                bb_shell_od: float, bb_shell_width: float, ss_top_style: str,
                ss_cap_angle: float, rear_dropout: str) -> list[View]:
-    """[dropout_side, plan, chainstay_true, seat_stay_true], and the bend_table when a tube
-    bends, for `frame` (FR-19).
+    """[dropout_side, plan, chainstay_true, seat_stay_true] for `frame` (FR-19); the bend
+    table (sabcad.drawing.bends) is sheet furniture, added by make_pdf and not shown on screen.
 
     The Frame carries no O.L.D., dropout or BB shell sizes, nor the seat stays' top style
     and cap angle (FR-5a); make_pdf passes them from the design's values, with the rear
@@ -164,12 +164,10 @@ def rear_views(frame: Frame, *, rear_old: float, dropout_thickness: float,
         raise ValueError(f"rear_dropout must be one of {', '.join(REAR_STYLES)}, "
                          f"got {rear_dropout!r}.")
     top = _Top(built_cap_angle(ss_top_style, ss_cap_angle), frame.numbers["seat_stay_tip"])
-    table = bend_table_view(frame)
     return [_dropout_side(frame, rear_dropout, rear_old, dropout_thickness),
             _plan(frame, rear_old, dropout_thickness, bb_shell_od, bb_shell_width),
             _stay_view(frame, "chainstay_l", "Chainstay"),
-            _stay_view(frame, "seat_stay_l", "SeatStay", top),
-            *([table] if table else [])]
+            _stay_view(frame, "seat_stay_l", "SeatStay", top)]
 
 
 def _side(p) -> Point:

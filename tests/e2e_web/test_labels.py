@@ -277,6 +277,7 @@ def enter(page, values: dict) -> None:
     for name, value in values.items():
         if value != defaults()[name]:
             control = page.locator(f'#inputs [name="{name}"]')
+            control.evaluate("(e) => { const d = e.closest('details'); if (d) d.open = true; }")
             if control.evaluate("(e) => e.tagName") == "SELECT":
                 # A style may leave every number as it was, so wait for the update itself.
                 before = page.locator("#drawing").get_attribute("data-update-id")
@@ -302,12 +303,18 @@ def whole_view_boxes(page, site, view: str, changes: dict | None = None) -> tupl
     return svg.evaluate(BOXES), svg, ET.fromstring(core)
 
 
+BENT = dict(chainstay_bend1_offset=20.0, seat_stay_bend1_offset=12.0, seat_stay_bend1_plane=90.0,
+            fork_blade_bend1_pos=150.0, fork_blade_bend1_offset=15.0)
+
 # Each drawing at the whole-drawing view; the Rear one with each of page 3's seat stay tops (FR-5a), on both
 # layouts (tests/test_rear_page.py, STAY_TOPS), and with each rear dropout style (FR-11).
 AT_FIT = {"side": ("side", {})} | {
     f"rear {layout} {name}": ("rear", dict(changes, layout=layout))
     for layout in ("diamond", "hellenic") for name, changes in STAY_TOPS.items()} | {
-    f"rear {style}": ("rear", {"rear_dropout": style}) for style in REAR_DROPOUTS}
+    f"rear {style}": ("rear", {"rear_dropout": style}) for style in REAR_DROPOUTS} | {
+    # Bent tubes (curves): a plan-plane chainstay bend, a side-plane seat stay bend and a fork
+    # blade bend, within the F3 limit; the true-length views gain a strip and bend-plane views.
+    f"{view} bent": (view, BENT) for view in ("side", "rear")}
 
 
 @pytest.mark.parametrize("view, changes", AT_FIT.values(), ids=AT_FIT.keys())

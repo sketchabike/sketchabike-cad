@@ -8,6 +8,7 @@ from dataclasses import replace
 
 from sabcad import __version__
 from sabcad.drawing.primitives import TEXT_SIZE, View
+from sabcad.drawing.bends import bend_table_view
 from sabcad.drawing.rear import rear_views
 from sabcad.drawing.side import side_view
 from sabcad.model import Frame
@@ -99,5 +100,6 @@ def make_pdf(frame: Frame, values: dict, today: str) -> bytes:
                       rear_dropout=values["rear_dropout"])
     page_title = replace(title, notes=(STAY_NOTE,))  # a copy: page 1 keeps `title`
     side_page = layout_page([side_at(TEXT_SIZE)], page_title)
-    rear_page = layout_page(rear, page_title)
+    table = bend_table_view(frame)  # sheet furniture: the PDF has it, the web page does not
+    rear_page = layout_page([*rear, *([table] if table else [])], page_title)
     return render_pdf([overview_page(side_at, title), side_page, rear_page])

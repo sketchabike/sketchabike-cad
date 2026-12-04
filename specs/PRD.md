@@ -910,7 +910,7 @@ from a link with nothing to install.
 - FR-28. Live drawing and numbers **[P]**:
   - Side and Rear tabs show the drawing, rendered to SVG (in mm) by `sabcad/drawing/svg.py`
     from the same `View` items the PDF writer renders, so the screen shows the same geometry,
-    dimensions and labels as the PDF. Title blocks are left out. The views zoom and pan; the
+    dimensions and labels as the PDF. Title blocks and the bend table of FR-19 are left out. The views zoom and pan; the
     tab bar's hint reads "Wheel or pinch to zoom, drag to pan". One "Reset view" button
     beside it, titled "Show the whole drawing", restores the open tab's whole-drawing
     view, or on the 3D tab the model framed as it first appeared. Its label stays on one

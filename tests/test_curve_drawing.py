@@ -22,6 +22,7 @@ from test_taper_drawing import FIXTURE, _group, _rear, straight_dump
 
 from sabcad.curves import bend_axes, path_of
 from sabcad.drawing.primitives import Arc, Circle, Line, Marked, Polyline, Text, text_box
+from sabcad.drawing.bends import bend_table_view
 from sabcad.drawing.rear import rear_views
 from sabcad.drawing.sheet import make_pdf, title_numbers
 from sabcad.drawing.side import side_view
@@ -38,8 +39,13 @@ SS = dict(seat_stay_bend1_pos=250.0, seat_stay_bend1_offset=15.0, seat_stay_bend
 BLADE = dict(fork_blade_bend1_pos=60.0, fork_blade_bend1_offset=12.0, fork_blade_bend1_plane=90.0,
              fork_blade_bend1_radius=150.0)
 ALL = {**CS2, **SS, **BLADE}
+# The controller's bent design (within the F3 limit): plan-plane chainstay, side-plane seat
+# stay, a fork blade bend at 150 mm.
+MIXED = dict(chainstay_bend1_offset=20.0, seat_stay_bend1_offset=12.0,
+             seat_stay_bend1_plane=90.0, fork_blade_bend1_pos=150.0,
+             fork_blade_bend1_offset=15.0)
 CASES = {"chainstay plan bend": CS, "chainstay s bend": CS2, "seat stay": SS, "fork blade": BLADE,
-         "all bent": ALL}
+         "all bent": ALL, "mixed": MIXED}
 
 
 def make(**changes):
@@ -110,7 +116,6 @@ def test_straight_stay_keeps_its_view_beside_a_bent_one():
     straight = views_of(*make())
     bent = views_of(*make(**CS))
     assert bent["seat_stay_true"] == straight["seat_stay_true"]
-    assert "bend_table" not in straight
     assert bent["chainstay_true"] != straight["chainstay_true"]
 
 
@@ -267,7 +272,7 @@ def expected_rows(frame, name):
 
 
 def _table(frame, values):
-    return views_of(frame, values)["bend_table"]
+    return bend_table_view(frame)
 
 
 def _row_texts(view):
@@ -303,7 +308,7 @@ def test_bend_table_heading_and_straight_design():
                for t in g.items if isinstance(t, Text)]
     assert heading == ["Tube", "Pt", "Pos", "Arc start", "Arc end", "Offset", "Plane", "Radius",
                        "Turn", "Developed", "Chord"]
-    assert "bend_table" not in views_of(*make())
+    assert bend_table_view(make()[0]) is None
 
 
 def test_chord_lengths_are_not_in_the_title_block():
@@ -417,7 +422,7 @@ def test_labels_clear_on_every_view(name):
     """FR-18, FR-21: on page 2 and every view of page 3, no label overlaps another, or any
     line of the drawing (the label boxes, shrunk 0.2 mm)."""
     frame, values = make(**CASES[name])
-    views = [side_of(frame, values), *_rear(frame, values)]
+    views = [side_of(frame, values), *_rear(frame, values), *filter(None, [bend_table_view(frame)])]
     for view in views:
         words = texts(view)
         boxes = [_shrunk(text_box(t)) for t in words]
@@ -469,3 +474,17 @@ def test_dropout_view_stub_follows_the_end_leg_then_the_bend():
     assert (first[0] / n, first[1] / n) == pytest.approx((sx / m, sz / m), abs=1e-6)
     assert len(pts) > 5  # not a single line
     assert sum(math.dist(p, q) for p, q in zip(pts, pts[1:])) == pytest.approx(80.0, abs=0.01)  # STAY_REACH
+
+
+def test_bend_table_is_on_the_sheet_not_on_screen(tmp_path):
+    """FR-28, FR-19: the bend table is in page 3 of the PDF and not in the views the web page
+    shows (rear_views), as the title block is not."""
+    frame, values = make(**MIXED)
+    rear = _rear(frame, values)
+    assert "bend_table" not in [v.name for v in rear]
+    assert not any(isinstance(g, Marked) and g.tag.startswith("Bend")
+                   for v in rear for g in v.items)
+    path = tmp_path / "sheet.pdf"
+    path.write_bytes(make_pdf(frame, values, "2026-12-04"))
+    assert "Arc start" in pdf_tools.text(path, 3)
+    assert "Arc start" not in pdf_tools.text(path, 2)
