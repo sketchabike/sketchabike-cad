@@ -111,7 +111,7 @@ def build(design: Path, stl: bool) -> int:
         except BuildError as err:
             raise OutputError(f"{stl_path}: {err}") from None
 
-    write_checked(pdf, pdf_data, lambda p: check_pdf(p, 3))
+    write_checked(pdf, pdf_data, lambda p: check_pdf(p, 4))
     print(f"wrote {pdf}")
     if skipped:
         print(STL_SKIPPED)

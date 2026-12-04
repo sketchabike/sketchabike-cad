@@ -112,9 +112,11 @@ def test_plate_style_moves_the_taper_start(layout):
 @pytest.mark.parametrize("rear, front", FRONT_ONLY)
 def test_front_style_changes_no_drawing(layout, rear, front):
     """FR-19 (the front dropout is not drawn): a change of the front style alone leaves the
-    whole PDF, and the Side and Rear SVGs, byte-identical."""
+    drawn pages of the PDF (1 to 3), and the Side and Rear SVGs, byte-identical. Page 4, the
+    cut list, may differ: a plate front dropout ends the blades at their nodes (FR-35)."""
     base, got = _made(layout, rear, "vertical"), _made(layout, rear, front)
-    assert got["pdf"] == base["pdf"]
+    assert (pdf_tools.content_streams(got["pdf"])[:3]
+            == pdf_tools.content_streams(base["pdf"])[:3])
     assert got["side"] == base["side"]
     assert _views(layout, rear, front)[1] == _views(layout, rear, "vertical")[1]
 

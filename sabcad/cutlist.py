@@ -273,7 +273,7 @@ def cut_list(frame: Frame, values: dict) -> list[CutRow]:
     return rows
 
 
-def _cells(row: CutRow) -> list[str]:
+def cells(row: CutRow) -> list[str]:
     return [row.tube, str(row.qty), row.size, row.taper, _n(row.cc), _n(row.cut), row.end_a,
             row.end_b, NONE if row.twist is None else _n(row.twist),
             "; ".join(f"{_n(s)}–{_n(e)}" for s, e in row.bends) or NONE]
@@ -285,5 +285,5 @@ def cut_list_csv(rows: list[CutRow]) -> str:
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(HEADER)
-    writer.writerows(_cells(row) for row in rows)
+    writer.writerows(cells(row) for row in rows)
     return out.getvalue()

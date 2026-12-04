@@ -176,10 +176,10 @@ def _hand_angle(stay):
 
 
 def test_three_pages(hw1):
-    """FR-17: the sheet is one PDF of three pages (pdfinfo and the structural check)."""
+    """FR-17: the sheet is one PDF of four pages (pdfinfo and the structural check)."""
     _, path, _ = hw1
-    check_pdf(path, 3)
-    assert len(pdf_tools.page_sizes_pt(path)) == 3
+    check_pdf(path, 4)
+    assert len(pdf_tools.page_sizes_pt(path)) == 4
 
 
 # --- FR-19 true-length views ---------------------------------------------------------------
@@ -628,10 +628,10 @@ def test_ruler_and_title_every_page(hw1):
     numbers). The overview (page 1, FR-17) has neither the ruler nor the note."""
     _, path, _ = hw1
     streams = pdf_tools.content_streams(path.read_bytes())
-    assert len(streams) == 3
+    assert len(streams) == 4
     assert "ScaleRuler" not in streams[0]
     assert "Print at 100 %" not in pdf_tools.text(path, page=1)
-    for page, stream in enumerate(streams[1:], start=2):
+    for page, stream in enumerate(streams[1:3], start=2):
         ruler = [pts for tags, _, _, pts in pdf_tools.stroked_paths(stream) if "ScaleRuler" in tags]
         assert _length(ruler[0]) * PT == pytest.approx(283.46, abs=0.03), page
         text = pdf_tools.text(path, page=page)

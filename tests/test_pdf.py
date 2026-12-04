@@ -332,7 +332,7 @@ def test_pdf_warning_on_every_page(tmp_path):
     page of HW-1's sheet (Poppler reads it), and page 1 stays landscape A4. A design
     without warnings (the defaults) has no warning line."""
     path = _sheet(tmp_path, HW1["values"], "hw1")
-    for page in (1, 2, 3):
+    for page in (1, 2, 3, 4):
         assert HW_WARNING in pdf_tools.text(path, page), page
     assert pdf_tools.page_sizes_pt(path)[0] == pytest.approx(A4_PT, abs=0.01)
     assert "Warning:" not in pdf_tools.text(_sheet(tmp_path, defaults(), "defaults"))
@@ -802,7 +802,7 @@ def test_pages_2_and_3_carry_stay_note(tmp_path):
     streams = pdf_tools.content_streams(path.read_bytes())
     rows = [[text for text, _, _ in _note_rows(s)] for s in streams]
     assert rows[0] == []
-    assert [" ".join(r) for r in rows[1:]] == [STAY_NOTE, STAY_NOTE]
+    assert [" ".join(r) for r in rows[1:3]] == [STAY_NOTE, STAY_NOTE]
     for page in (2, 3):
         assert " ".join(pdf_tools.text(path, page).split()).count("Stays are drawn") == 1
     assert "Stays are drawn" not in pdf_tools.text(path, 1)
@@ -823,7 +823,7 @@ def test_note_grows_band_by_exactly_one_row(tmp_path):
     for values, base in ((defaults(), 56.0), (THREE_WARNINGS, 74.0)):
         streams = pdf_tools.content_streams(_sheet(tmp_path, values, "band").read_bytes())
         assert _band(streams[0]) == pytest.approx(base, abs=1e-3)
-        for stream in streams[1:]:
+        for stream in streams[1:3]:
             [row] = _note_rows(stream)  # one row
             assert _band(stream) == pytest.approx(base + TITLE_ROW, abs=1e-3)
     # the unit: the difference is the note's wrapped row count x TITLE_ROW, at any width
@@ -883,7 +883,7 @@ def test_note_is_plain(tmp_path):
     for stream in pdf_tools.content_streams(path.read_bytes()):
         drawn = re.sub(pdf_tools.TEXT_OBJECT, "", stream.removeprefix("0 G 0 g\n"))
         assert not re.search(r"\b(rg|RG|g|G|k|K|sc|SC|scn|SCN)\b", drawn)
-    for stream in pdf_tools.content_streams(path.read_bytes())[1:]:
+    for stream in pdf_tools.content_streams(path.read_bytes())[1:3]:
         [(tags, *_)] = [r for r in pdf_tools.text_runs(stream) if r[1] == _note_rows(stream)[0][0]]
         assert not tags
 
@@ -925,7 +925,7 @@ def test_note_labels_clear(tmp_path):
                          ("plate", dict(defaults(), rear_dropout="plate"))):
         path = _sheet(tmp_path, values, name)
         streams = pdf_tools.content_streams(path.read_bytes())
-        for stream in streams[1:]:
+        for stream in streams[1:3]:
             x0, y0, x1, y1 = pdf_tools.title_frame(stream)
             found, paths, rows = (pdf_tools.text_runs(stream), pdf_tools.stroked_paths(stream),
                                   _note_rows(stream))
@@ -951,5 +951,5 @@ def test_note_with_plate_style(tmp_path):
     """FR-20: the plate dropout style (a wider page 3) still carries the note on page 3
     and on page 2."""
     path = _sheet(tmp_path, dict(defaults(), rear_dropout="plate"), "plate")
-    for stream in pdf_tools.content_streams(path.read_bytes())[1:]:
+    for stream in pdf_tools.content_streams(path.read_bytes())[1:3]:
         assert " ".join(t for t, _, _ in _note_rows(stream)) == STAY_NOTE

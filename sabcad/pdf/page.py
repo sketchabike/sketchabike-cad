@@ -42,6 +42,12 @@ Page 1, the overview (FR-17), is always landscape A4 instead: the side view draw
 drawing's room when it grows. In the title block a 100 mm scale bar drawn at 1:N takes the
 place of the 1:1 ruler, and the heading "Overview - not to scale (1:N)" the place of the
 print note; all its text is 3 mm, and a design name too long for it is shortened with "…".
+
+Page 4, the cut list (FR-35), is landscape A4 too, in the same 3 mm text: the title block as
+page 1's but for its scale section, the table above it, then the note. The table's
+columns are as wide as their cells need or, when that is more than the page, as wide as the
+longest word needs plus a share of what is left of the width; a cell wraps at its spaces
+within its column. Text is never smaller than the title block's.
 """
 
 import math
@@ -218,19 +224,20 @@ def _scale_width(bar: int | None, size: float) -> float:
                text_width(overview_heading(bar), size))
 
 
-def _title_sections(title: TitleBlock, bar: int | None,
-                    size: float) -> tuple[float, float, list[float]]:
-    """Widths of the info, scale and numbers sections."""
+def _title_sections(title: TitleBlock, bar: int | None, size: float,
+                    scale: bool = True) -> tuple[float, float, list[float]]:
+    """Widths of the info, scale and numbers sections; the scale section of a block without
+    one (`scale` False, page 4) is no width and has no gap after it."""
     info = max(text_width(s, size) for s in _info_lines(title))
     columns = [_column_width(c, size) for c in _number_columns(title.numbers)]
-    return info, _scale_width(bar, size), columns
+    return info, _scale_width(bar, size) if scale else -_SECTION_GAP, columns
 
 
 def title_min_width(title: TitleBlock, bar: int | None = None,
-                    size: float = TEXT_SIZE) -> float:
+                    size: float = TEXT_SIZE, scale: bool = True) -> float:
     """Narrowest title block that holds its content without overlap (arguments as for
     title_block_items). The warnings set no width: they wrap to the block's."""
-    info, scale_w, columns = _title_sections(title, bar, size)
+    info, scale_w, columns = _title_sections(title, bar, size, scale)
     numbers = sum(columns) + _COLUMN_GAP * max(0, len(columns) - 1)
     return 2 * _PAD + info + _SECTION_GAP + scale_w + (_SECTION_GAP + numbers if columns else 0)
 
@@ -262,12 +269,14 @@ def _scale_bar(x: float, y: float, n: int, size: float) -> Marked:
 
 
 def title_block_items(title: TitleBlock, x0: float, y0: float, width: float,
-                      bar: int | None = None, size: float = TEXT_SIZE) -> list:
+                      bar: int | None = None, size: float = TEXT_SIZE,
+                      scale: bool = True) -> list:
     """Frame, info, scale section, numbers and warning rows for a title block at (x0, y0),
     `width` wide, its text `size` mm, in a band title_height tall. The scale section is the
     1:1 ruler and print note (FR-20), or, given `bar`, the scale bar at 1:`bar` and the
     overview's heading in the note's place (FR-17). The warning rows (FR-5) come under the
-    number rows, across the block, and the note rows last, in the same plain text."""
+    number rows, across the block, and the note rows last, in the same plain text. Without
+    `scale` (page 4) there is no scale section: the numbers follow the info."""
     top = y0 + title_height(title, width, size) - _CLEARANCE  # frame top
     corners = [(x0, y0), (x0 + width, y0), (x0 + width, top), (x0, top)]
     items: list = [Polyline(corners, "outline", closed=True)]
@@ -280,13 +289,13 @@ def title_block_items(title: TitleBlock, x0: float, y0: float, width: float,
     warning_rows = _warning_lines(title, width, size)
     for i, line in enumerate(warning_rows + _note_lines(title, width, size)):
         items.append(Text((x, under - i * TITLE_ROW), line, size=size))
-    info, scale_w, columns = _title_sections(title, bar, size)
+    info, scale_w, columns = _title_sections(title, bar, size, scale)
 
     x += info + _SECTION_GAP
-    if bar is None:
+    if scale and bar is None:
         items.append(_ruler(x, first - 8.0, size))
         items.append(Text((x, first - 4 * TITLE_ROW), NOTE, size=size))
-    else:
+    elif scale:
         items.append(_scale_bar(x, first - 8.0, bar, size))
         items.append(Text((x, first - 4 * TITLE_ROW), overview_heading(bar), size=size))
 
@@ -339,19 +348,20 @@ def overview_view(view_at: Callable[[float], View], n: int) -> View:
     return View(view.name, [scale(i, 1 / n) for i in view.items])
 
 
-def shortened_title(title: TitleBlock, bar: int, size: float, width: float) -> TitleBlock:
+def shortened_title(title: TitleBlock, bar: int | None, size: float, width: float,
+                    scale: bool = True) -> TitleBlock:
     """The title block with its design name cut, and ended with "…", just enough for the
-    block (scale bar at 1:`bar`, text `size`) to fit `width` (FR-17); unchanged if it
+    block (scale bar at 1:`bar`, or none, text `size`) to fit `width` (FR-17); unchanged if it
     fits. PageTooLarge if even a name of "…" alone does not fit."""
-    if title_min_width(title, bar, size) <= width:
+    if title_min_width(title, bar, size, scale) <= width:
         return title
     name = title.design_name
     for end in range(len(name) - 1, -1, -1):
         shorter = replace(title, design_name=name[:end].rstrip() + ELLIPSIS)
-        if title_min_width(shorter, bar, size) <= width:
+        if title_min_width(shorter, bar, size, scale) <= width:
             return shorter
     raise PageTooLarge(f"the overview's title block does not fit an A4 page "
-                       f"({title_min_width(replace(title, design_name=ELLIPSIS), bar, size):.0f}"
+                       f"({title_min_width(replace(title, design_name=ELLIPSIS), bar, size, scale):.0f}"
                        f" mm wide; the page has {width:g} mm)")
 
 
@@ -386,4 +396,74 @@ def overview_page(view_at: Callable[[float], View], title: TitleBlock) -> Page:
     dx = MARGIN + (area_w - (xmax - xmin)) / 2 - xmin
     dy = MARGIN + band + (area_h - (ymax - ymin)) / 2 - ymin
     items += [translate(i, dx, dy) for i in view.items]
+    return Page(width, height, items)
+
+
+# --- page 4, the cut list (FR-35) ------------------------------------------------
+
+CUTLIST_GAP = 3.0  # mm between table columns
+CUTLIST_PAD = 1.2  # mm above and below a row's text
+CUTLIST_LEAD = 1.35  # a wrapped cell's baseline pitch, in text heights
+CUTLIST_NOTE_GAP = 4.0  # mm between the table's last rule and the note
+
+
+def _column_widths(columns: list[list[str]], room: float, size: float) -> list[float]:
+    """The width of each column of cells within `room` (the table's width less the gaps):
+    its widest cell, when all of them fit; else its longest word and a share of what is left
+    in proportion to what its widest cell needs beyond that. PageTooLarge if even the
+    longest words do not fit."""
+    want = [max(text_width(c, size) for c in col) for col in columns]
+    least = [max(text_width(w, size) for c in col for w in c.split()) for col in columns]
+    if sum(want) <= room:
+        return want
+    spare = room - sum(least)
+    if spare < 0:
+        raise PageTooLarge(f"the cut list's longest words need {sum(least):.0f} mm and the "
+                           f"table has {room:.0f} mm")
+    more = sum(w - m for w, m in zip(want, least))
+    return [m + spare * (w - m) / more for w, m in zip(want, least)]
+
+
+def cutlist_page(header: list[str], rows: list[list[str]], right: set[int], note: str,
+                 title: TitleBlock) -> Page:
+    """Page 4 (FR-35), always landscape A4: the title block at the bottom, the table of
+    `rows` under the `header` (columns in `right` right-aligned, the others left-aligned) and
+    the `note` under it, all text OVERVIEW_TEXT. PageTooLarge if the title block, the table
+    or the note leaves no room."""
+    width, height = A4_LANDSCAPE
+    area_w = width - 2 * MARGIN
+    size = OVERVIEW_TEXT
+    band = title_height(title, area_w, size)
+    shown = shortened_title(title, None, size, area_w, scale=False)
+    items = title_block_items(shown, MARGIN, MARGIN, area_w, None, size, scale=False)
+
+    table = [header, *rows]
+    room = area_w - CUTLIST_GAP * (len(header) - 1)
+    widths = _column_widths([list(col) for col in zip(*table)], room, size)
+    lefts = [MARGIN]
+    for w in widths[:-1]:
+        lefts.append(lefts[-1] + w + CUTLIST_GAP)
+
+    def rule(y: float, style: str) -> Line:
+        return Line((MARGIN, y), (MARGIN + area_w, y), style)
+
+    lead = CUTLIST_LEAD * size
+    y = height - MARGIN
+    items.append(rule(y, "outline"))
+    for i, cells in enumerate(table):
+        lines = [_wrap(c, w + 1e-6, size) for c, w in zip(cells, widths)]
+        for col, (x, w, wrapped) in enumerate(zip(lefts, widths, lines)):
+            for k, text in enumerate(wrapped):
+                base = y - CUTLIST_PAD - size - k * lead
+                items.append(Text((x + w, base), text, size=size, anchor="end") if col in right
+                             else Text((x, base), text, size=size))
+        y -= 2 * CUTLIST_PAD + size + (max(len(c) for c in lines) - 1) * lead
+        items.append(rule(y, "outline" if i in (0, len(table) - 1) else "dim"))
+    for k, text in enumerate(_wrap(note, area_w, size)):
+        base = y - CUTLIST_NOTE_GAP - size - k * lead
+        items.append(Text((MARGIN, base), text, size=size))
+    floor = MARGIN + band  # the band's top 5 mm are kept empty
+    if base - 0.3 * size < floor:
+        raise PageTooLarge(f"the cut list does not fit an A4 page: its note ends "
+                           f"{floor - base + 0.3 * size:.0f} mm into the title block")
     return Page(width, height, items)

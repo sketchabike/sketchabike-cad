@@ -436,12 +436,12 @@ def test_labels_clear_on_every_view(name):
 
 
 @pytest.mark.parametrize("name", list(CASES))
-def test_pdf_has_three_pages_with_bends(name, tmp_path):
-    """FR-17, FR-20: a bent design still makes the three-page sheet."""
+def test_pdf_has_four_pages_with_bends(name, tmp_path):
+    """FR-17, FR-20: a bent design still makes the four-page sheet."""
     frame, values = make(**CASES[name])
     path = tmp_path / "sheet.pdf"
     path.write_bytes(make_pdf(frame, values, "2026-12-04"))
-    assert len(pdf_tools.page_sizes_pt(path)) == 3
+    assert len(pdf_tools.page_sizes_pt(path)) == 4
 
 
 def test_dropout_view_cover_pieces_are_convex():

@@ -3,7 +3,7 @@
 A bicycle frame designer that runs in your browser, with nothing to install: type builder
 dimensions (angles, tube lengths, BB drop, stay spacings, tube sizes) and it derives stack,
 reach, trail, wheelbase and the other numbers as you go. It handles diamond and Hellenic
-layouts, and gives you a three-page PDF layout sheet with 1:1 drawings, a 3D model (STL) and a
+layouts, and gives you a four-page PDF layout sheet (1:1 drawings and a cut list), a 3D model (STL) and a
 design file you can load again.
 
 **Use it at [cad.sketchabike.com](https://cad.sketchabike.com).** To run it on your own
@@ -94,7 +94,7 @@ device; nothing is sent to a server. They come back the next time you open the p
 - **Save JSON** downloads the design file, `<name>.sabcad.json`.
 - **Load JSON** reads a design file back. A file with problems is refused, with the reasons,
   and the form stays as it was.
-- **PDF** downloads the three-page layout sheet, `<name>.pdf`.
+- **PDF** downloads the four-page layout sheet, `<name>.pdf`; page 4 is the cut list.
 - **STL** downloads the 3D model, `<name>.stl`.
 
 `<name>` is the design name with anything other than ASCII letters, digits, `-` and `_`

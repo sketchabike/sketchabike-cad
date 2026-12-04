@@ -50,13 +50,13 @@ def files(folder: Path) -> list[str]:
 # --- DESIGN.json -> PDF (and STL) -------------------------------------------------------
 
 def test_hw1_writes_checked_pdf_and_skips_stl_on_request(tmp_path):
-    """FR-14, FR-17: `python -m sabcad design.json --no-stl` writes a 3-page PDF next
+    """FR-14, FR-17: `python -m sabcad design.json --no-stl` writes a 4-page PDF next
     to the JSON (name from the file name minus .sabcad.json) and no STL."""
     design = write_design(tmp_path / "sample.sabcad.json", HW1["values"])
     result = run(design, "--no-stl")
     assert result.returncode == 0, result.stderr
     assert files(tmp_path) == ["sample.pdf", "sample.sabcad.json"]
-    check_pdf(tmp_path / "sample.pdf", 3)
+    check_pdf(tmp_path / "sample.pdf", 4)
     assert "sample.pdf" in result.stdout
 
 
@@ -68,7 +68,7 @@ def test_cli_prints_no_warning(tmp_path):
     result = run(design, "--no-stl")
     assert result.returncode == 0, result.stderr
     assert "Warning" not in result.stdout and "Warning" not in result.stderr
-    check_pdf(tmp_path / "sample.pdf", 3)
+    check_pdf(tmp_path / "sample.pdf", 4)
     assert ("Warning: Chainstays overhang the BB shell faces by 2.98 mm (cs_inset_bb)."
             in pdf_tools.text(tmp_path / "sample.pdf", 1))
 
@@ -108,7 +108,7 @@ def test_hw1_writes_checked_stl(tmp_path):
     result = run(design)
     assert result.returncode == 0, result.stderr
     assert files(tmp_path) == ["sample.pdf", "sample.sabcad.json", "sample.stl"]
-    check_pdf(tmp_path / "sample.pdf", 3)
+    check_pdf(tmp_path / "sample.pdf", 4)
     check_stl(tmp_path / "sample.stl")
 
 
@@ -123,7 +123,7 @@ def test_floating_chainstay_writes_pdf_and_stl(tmp_path):
     result = run(design)
     assert result.returncode == 0, result.stderr
     assert files(tmp_path) == ["floating.pdf", "floating.sabcad.json", "floating.stl"]
-    check_pdf(tmp_path / "floating.pdf", 3)
+    check_pdf(tmp_path / "floating.pdf", 4)
     check_stl(tmp_path / "floating.stl")
     assert "Warning" not in result.stdout and "Warning" not in result.stderr
     assert ("Warning: Chainstays overhang the BB shell faces by 20.00 mm (cs_inset_bb)."
@@ -143,7 +143,7 @@ def test_without_pythonscad_writes_pdf_and_says_stl_skipped(tmp_path):
     assert result.returncode == 0, result.stderr
     assert SKIPPED in result.stdout
     assert files(tmp_path) == ["sample.pdf", "sample.sabcad.json"]
-    check_pdf(tmp_path / "sample.pdf", 3)
+    check_pdf(tmp_path / "sample.pdf", 4)
 
 
 def test_invalid_design_exits_1_names_param_writes_nothing(tmp_path):
@@ -218,7 +218,7 @@ def test_published_frames_run(tmp_path, ref):
     design = write_design(tmp_path / "ref.json", values)
     result = run(design, "--no-stl")
     assert result.returncode == 0, result.stderr
-    check_pdf(tmp_path / "ref.pdf", 3)
+    check_pdf(tmp_path / "ref.pdf", 4)
 
 
 def test_usage_error_exits_nonzero(tmp_path):

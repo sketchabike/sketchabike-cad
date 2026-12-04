@@ -41,7 +41,7 @@ product.
   https://miter.sketchabike.com/ (source: https://github.com/sketchabike/miter-template);
   the README links to it. **[U]**
 - Tiling or plotting the PDF: the user's job. **[U]**
-- Cut list: later, may be a companion tool. **[U]**
+- Cut list beyond page 4 of the PDF (FR-35): later, may be a companion tool. **[U]**
 - BikeCAD export: later, but a **firm** future requirement (jigs need it); a separate tool
   is acceptable. **[U]**
 - Curved fork blades, bent stays: later. **[U]** / **[P]**
@@ -718,7 +718,7 @@ IDs are stable; every test names the requirement it covers.
 
 ### 6.5 PDF layout drawing
 
-- FR-17. One PDF file, three pages **[U]** (overview added 2026-12-02 from a builder's print the
+- FR-17. One PDF file, four pages **[U]** (overview added 2026-12-02 from a builder's print the
   author supplied):
   - Page 1, overview, NOT 1:1: the side elevation of FR-18, with its dimensions and
     angles, scaled to fit one landscape A4 page (297 × 210 mm; it prints on Letter with the
@@ -737,6 +737,7 @@ IDs are stable; every test names the requirement it covers.
     this page only; the 1:1 pages show it in full **[P]**.
   - Pages 2 and 3: the side elevation (FR-18) and rear triangle (FR-19), each sized to fit its
     content at exactly 1:1. No tiling. **[U]**
+  - Page 4: the cut list (FR-35), landscape A4. **[P]**
 - FR-18. Page 2, side elevation (1:1): tube centre lines, tube outlines at outside diameter
   (a tapered tube's edges follow its profile, a polyline with a bend where the taper ends,
   and a joint is trimmed on the receiving tube's profile edge; see 5.2; a bent tube's centre
@@ -825,7 +826,7 @@ IDs are stable; every test names the requirement it covers.
   the tube from the dropout node), offset, plane, radius, turn, and the tube's developed and
   chord lengths. The chord lengths are shown there and not in the title block (FR-21), whose
   tube lengths are the developed lengths. A design with no bends has no table.
-- FR-20. Every 1:1 page (pages 2 and 3; the overview per FR-17) carries a 100 mm scale-check ruler, the note "Print at 100 % / actual
+- FR-20. Every 1:1 page (pages 2 and 3; the overview per FR-17, the cut list per FR-35) carries a 100 mm scale-check ruler, the note "Print at 100 % / actual
   size", and a title block: design name, date, layout, the product name and tool version, and the derived numbers. **[P]**
   The title block's fourth line reads `Sketch-A-Bike CAD <version>` (for example
   `Sketch-A-Bike CAD 0.1.0`) on every page, on one row; the block has the same number of rows
@@ -849,6 +850,29 @@ IDs are stable; every test names the requirement it covers.
 - FR-22. Scale accuracy: in the PDF's own coordinates, every drawn length equals its model
   length within 0.01 mm (1 mm = 72/25.4 pt). **[P]**
 - FR-23. Written by our own dependency-free PDF writer; PythonSCAD's PDF export is not used. **[U]**
+- FR-35. Page 4, the cut list **[P]**: landscape A4 (297 × 210 mm), with page 1's title block
+  (without the scale section: no ruler, no scale bar), the table above it, and under the table the
+  note "Lengths along the tube's centre line; no cutting allowance. Long point: the farthest
+  point of a mitred end." All its text is 3 mm, the title block's size on that page; it is never
+  smaller, and a cell too long for its column wraps at its spaces within the cell. The table
+  has one row for each of the seat tube, top tube, down tube, head tube, chainstay (Qty 2),
+  seat stay (Qty 2), fork blade (Qty 2) and steerer, the left and right sharing a row, and these
+  columns, in order:
+  - Tube; Qty; Size, `Ø<od>×<wall>`, or `Ø<od>→<taper od>×<wall>` for a tapered tube (the PDF's
+    font has no arrow, so it draws "->" there); Taper, `<end> over <length> mm` or `—`;
+  - C-C (mm), the centre-to-centre length (developed for a bent tube); Cut length (mm), the
+    distance between the two ends' long points along the centre line (developed for a bent tube);
+  - End A, the end nearer the BB or the dropout, and End B: `mitre <angle>° to Ø<receiver od>`,
+    `cap <angle>°`, `square at tang` or `square`;
+  - Twist (deg), the angle about the tube's axis between its two mitres, for a tube mitred at
+    both ends (it is 0 or 180 when both mitres lie in one plane, and not limited to those: a
+    down tube's is 90), else `—`; Bends, `start–end; start–end`, the arcs' developed mm from the
+    dropout end, or `—`.
+  The long point of a mitred end is the point of the cut nearest the node along the tube's end
+  leg, the deepest material: the smallest distance from the node to where the tube's outer
+  surface meets the receiver's. For a cap it is the cap plane's farthest point, for a tang end
+  the tube's physical end, and for a free end the tube's end. Numbers have one decimal. The
+  Pages 1 to 3 are unchanged by the cut list.
 
 ### 6.6 Documentation **[U]**
 

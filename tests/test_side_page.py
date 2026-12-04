@@ -486,9 +486,9 @@ def test_vertical_label_where_a_reader_finds_it(hw1):
 
 def test_title_block(hw1):
     """FR-20: page 2 has the title block (name, date, layout, version, derived numbers),
-    the ruler note, and the sheet is a valid three-page PDF (FR-17)."""
+    the ruler note, and the sheet is a valid four-page PDF (FR-17)."""
     _, path, _ = hw1
-    check_pdf(path, 3)
+    check_pdf(path, 4)
     text = pdf_tools.text(path, page=2)
     for s in ("HW-1", f"Date: {TODAY}", "Layout: diamond", f"Sketch-A-Bike CAD {__version__}",
               "Print at 100 % / actual size", "Trail", "63.2", "Front centre", "598.1"):
@@ -605,7 +605,7 @@ def test_hellenic_side(hw2):
     """FR-18, PRD 5.4: HW-2 renders and its seat stay centre line ends at the hand-worked
     Hellenic junction (on the top tube), not on the seat tube."""
     _, path, stream = hw2
-    check_pdf(path, 3)
+    check_pdf(path, 4)
     assert "Layout: hellenic" in pdf_tools.text(path, page=2)
     bx, by = _bb_on_page(stream)
     jx, jz = HW2["seat_stay_junction"]

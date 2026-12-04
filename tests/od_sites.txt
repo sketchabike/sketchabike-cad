@@ -47,8 +47,8 @@ sabcad/drawing/rear.py:247 straight od: a tapered stay's body, r is replaced by 
 sabcad/drawing/rear.py:514 straight od: a bent stay's bend-plane body, r is replaced by its widest profile radius when it tapers
 sabcad/drawing/side.py:278 straight od: a bent tube's body, r is replaced by its widest profile radius when it tapers
 sabcad/drawing/side.py:280 straight od: a tube's body, r is replaced by its widest profile radius when it tapers
-sabcad/drawing/sheet.py:94 inputs: BB shell OD, not a tube
-sabcad/drawing/sheet.py:98 inputs: BB shell OD, not a tube
+sabcad/drawing/sheet.py:105 inputs: BB shell OD, not a tube
+sabcad/drawing/sheet.py:109 inputs: BB shell OD, not a tube
 
 # 3D model: the tube's own OD is the far, untapered diameter; its taper rides with it.
 sabcad_3d/solids.py:343 straight od: receiver of a mitre; its taper is carried with it, and the cutter follows the profile

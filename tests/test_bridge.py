@@ -190,7 +190,7 @@ def test_pdf_with_two_warnings(tmp_path):
     """FR-30, FR-5a, FR-21, FR-32: a design carrying two warnings, (a) and (b) (butted stays
     overlapping the seat tube 15 mm: open ends, and crossing by 1.40 mm), gets its PDF, not
     an internal error: the core's for the same values, byte for byte, with both warning
-    lines in the title block of each of its three pages (Poppler reads them)."""
+    lines in the title block of each of its four pages (Poppler reads them)."""
     v = {**defaults(), "ss_top_style": "butted", "ss_overlap": 15.0}
     frame, problems = check(v)
     assert problems == []
@@ -201,7 +201,7 @@ def test_pdf_with_two_warnings(tmp_path):
     assert reply == {"id": 7, "ok": True, "file": "Untitled.pdf"}
     path = tmp_path / reply["file"]
     assert path.read_bytes() == make_pdf(frame, v, "2026-12-01")
-    for page in (1, 2, 3):
+    for page in (1, 2, 3, 4):
         text = " ".join(pdf_tools.text(path, page).split())
         for line in lines:
             assert line in text, (page, line)

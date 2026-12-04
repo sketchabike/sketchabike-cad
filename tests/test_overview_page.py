@@ -127,13 +127,13 @@ def _band(stream) -> float:
 
 
 @pytest.mark.parametrize("name", list(CASES))
-def test_three_pages_overview_on_a4(name):
-    """FR-17: the sheet is one PDF of three pages, and page 1, the overview, is landscape
+def test_four_pages_overview_on_a4(name):
+    """FR-17: the sheet is one PDF of four pages, and page 1, the overview, is landscape
     A4, 297 x 210 mm (0.01 mm), as pdfinfo reads it."""
     _, path, _ = _render(name)
-    check_pdf(path, 3)
+    check_pdf(path, 4)
     sizes = pdf_tools.page_sizes_pt(path)
-    assert len(sizes) == 3
+    assert len(sizes) == 4
     assert (sizes[0][0] / PT, sizes[0][1] / PT) == pytest.approx(A4, abs=0.01)
 
 
@@ -157,9 +157,9 @@ def test_one_to_one_pages_unchanged(name):
                                ss_top_style=v["ss_top_style"],
                                ss_cap_angle=v["ss_cap_angle"],
                                rear_dropout=v["rear_dropout"]), title)])
-    assert streams[1:] == pdf_tools.content_streams(alone)
+    assert streams[1:3] == pdf_tools.content_streams(alone)
     boxes = re.findall(rb"/MediaBox \[[^\]]*\]", path.read_bytes())
-    assert boxes[1:] == re.findall(rb"/MediaBox \[[^\]]*\]", alone)
+    assert boxes[1:3] == re.findall(rb"/MediaBox \[[^\]]*\]", alone)
 
 
 @pytest.mark.parametrize("name", list(CASES))

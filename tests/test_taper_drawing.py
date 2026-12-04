@@ -301,7 +301,7 @@ TAPERED = dict(seat_stay_taper_od=12.5, seat_stay_taper_length=300.0,
     ("taper at the top of the stay", {"seat_stay_taper_end": "top"})])
 def test_pages_render_with_tapers(name, changes):
     """FR-17 to FR-21: make_pdf with tapered stays, blades and a flared head tube renders
-    three pages, and on pages 2 and 3 no label overlaps another label or any drawn line,
+    four pages, and on pages 2 and 3 no label overlaps another label or any drawn line,
     nor does a dimension line pass through a label (the page tests' clearance helpers)."""
     import pdf_tools
     from sabcad.drawing.sheet import make_pdf
@@ -311,8 +311,8 @@ def test_pages_render_with_tapers(name, changes):
     frame = solve(values)
     data = make_pdf(frame, values, "2026-12-04")
     streams = pdf_tools.content_streams(data)
-    assert len(streams) == 3
-    for stream in streams[1:]:
+    assert len(streams) == 4
+    for stream in streams[1:3]:
         words = label_quads(stream)
         for i, (wa, a) in enumerate(words):
             for wb, b in words[i + 1:]:

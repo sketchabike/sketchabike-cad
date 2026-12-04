@@ -280,7 +280,7 @@ def test_pdf_page_too_large_is_a_problem(page, site, tmp_path):
 def test_pdf_with_two_warnings(page, site, tmp_path):
     """FR-30, FR-5a, FR-21, FR-32: a design carrying two warnings, (a) and (b) (butted stays
     overlapping the seat tube 15 mm), downloads its PDF, not "Internal error": each of its
-    three pages carries both warning lines (Poppler reads them), and it is the core's
+    four pages carries both warning lines (Poppler reads them), and it is the core's
     `make_pdf` for the same values and date, byte for byte."""
     values = {**defaults(), "ss_top_style": "butted", "ss_overlap": 15.0}
     frame, problems = check(values)
@@ -297,7 +297,7 @@ def test_pdf_with_two_warnings(page, site, tmp_path):
     pdf = Path(download(page, "PDF").path())
     expect(page.locator("#internal-error")).to_be_hidden()
     expect(page.locator(FILE_PROBLEMS)).to_be_hidden()
-    for number in (1, 2, 3):
+    for number in (1, 2, 3, 4):
         text = " ".join(pdf_tools.text(pdf, number).split())
         for line in lines:
             assert line in text, (number, line)
