@@ -164,3 +164,57 @@ def test_overlap_and_overrun_refused():
         centre_line(a, b, [Bend(180, 40, 0, 300), Bend(220, -40, 0, 300)], OUT, UP)
     with pytest.raises(ValueError, match="position"):
         centre_line(a, b, [Bend(450, 40, 0, 50)], OUT, UP)
+
+
+def _turn(d1, d2):
+    return math.acos(dot(d1, d2) / (math.hypot(*d1) * math.hypot(*d2)))
+
+
+def _check_touching(path, chord_dir=(1.0, 0.0, 0.0)):
+    from sabcad.tube_shape import EPS, Line
+    assert all(p.length >= EPS for p in path.pieces)
+    for t in (path.start_tangent, path.end_tangent, path.tangent_at(0), path.tangent_at(path.length)):
+        assert math.hypot(*t) == pytest.approx(1, abs=1e-12)
+    for p, q in zip(path.pieces, path.pieces[1:]):
+        assert dot(p.tangent_at(p.length), q.tangent_at(0)) == pytest.approx(1, abs=1e-9)
+    assert path.length == pytest.approx(sum(p.length for p in path.pieces), abs=1e-12)
+    assert all(dot(p.tangent_at(0), chord_dir) > 0 for p in path.pieces if isinstance(p, Line))
+
+
+def test_arc_touching_a():
+    leg = math.hypot(100, 30)
+    theta = math.atan(30 / 100) + math.atan(30 / 300)
+    r = leg / math.tan(theta / 2)
+    path = centre_line((0, 0, 0), (400, 0, 0), [Bend(100, 30, 0, r)], OUT, UP)
+    assert len(path.pieces) == 2  # arc, line
+    _check_touching(path)
+    assert path.point_at(0) == pytest.approx((0, 0, 0))
+
+
+def test_arc_touching_b():
+    leg = math.hypot(100, 30)
+    theta = math.atan(30 / 100) + math.atan(30 / 300)
+    r = leg / math.tan(theta / 2)
+    path = centre_line((400, 0, 0), (0, 0, 0), [Bend(100, 30, 0, r)], OUT, UP)
+    _check_touching(path, (-1.0, 0.0, 0.0))
+    assert path.point_at(path.length) == pytest.approx((0, 0, 0))
+
+
+def test_arcs_touching_each_other():
+    verts = [(0, 0), (200, 30), (400, -30), (600, 0)]
+    d = [(q[0] - p[0], q[1] - p[1], 0) for p, q in zip(verts, verts[1:])]
+    t1, t2 = math.tan(_turn(d[0], d[1]) / 2), math.tan(_turn(d[1], d[2]) / 2)
+    r = math.hypot(*d[1][:2]) / (t1 + t2)
+    path = centre_line((0, 0, 0), (600, 0, 0), [Bend(200, 30, 0, r), Bend(400, -30, 0, r)], OUT, UP)
+    assert len(path.pieces) == 4  # line, arc, arc, line
+    _check_touching(path)
+
+
+def test_microscopic_overlap_snaps_without_backward_line():
+    verts = [(0, 0), (200, 30), (400, -30), (600, 0)]
+    d = [(q[0] - p[0], q[1] - p[1], 0) for p, q in zip(verts, verts[1:])]
+    t1, t2 = math.tan(_turn(d[0], d[1]) / 2), math.tan(_turn(d[1], d[2]) / 2)
+    r = (math.hypot(*d[1][:2]) + 1e-12) / (t1 + t2)
+    path = centre_line((0, 0, 0), (600, 0, 0), [Bend(200, 30, 0, r), Bend(400, -30, 0, r)], OUT, UP)
+    assert len(path.pieces) == 4
+    _check_touching(path)

@@ -160,8 +160,10 @@ def centre_line(a: Vec3, b: Vec3, bends: list[Bend], out: Vec3, up: Vec3) -> Pat
             continue  # collinear: no arc
         start, end = _sub(v, _mul(d1, t)), _add(v, _mul(d2, t))
         inward = _unit(_sub(d2, _mul(d1, _dot(d1, d2))))
-        pieces.append(_line(cursor, start))
+        if math.dist(cursor, start) >= EPS:  # arcs that touch have no line between them
+            pieces.append(_line(cursor, start))
         pieces.append(Arc(_add(start, _mul(inward, k.radius)), start, end, k.radius, th, d1, inward))
         cursor = end
-    pieces.append(_line(cursor, b))
+    if math.dist(cursor, b) >= EPS:
+        pieces.append(_line(cursor, b))
     return Path(tuple(pieces))
