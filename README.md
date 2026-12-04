@@ -43,12 +43,16 @@ Pages 2 and 3 print at 1:1: the side elevation
 ([image](docs/example/example-diamond-page-2.png)) and the rear triangle
 ([image](docs/example/example-diamond-page-3.png)). Page 3 has the chainstay and seat stay at
 their true lengths, the seat stay's length to its tip, for a capped top its cap angle, and the
-rear dropout seen from the drive side (see [Dropouts](#dropouts)). The full-size example PDFs
-and the design files they came from:
+rear dropout seen from the drive side (see [Dropouts](#dropouts)). Page 4 is the cut list
+([image](docs/example/example-diamond-page-4.png)): a table of each tube's size, lengths, end
+cuts, twist and bends. The full-size example PDFs, their cut lists as CSV and the design files
+they came from:
 
 - Diamond: [example-diamond.pdf](docs/example/example-diamond.pdf),
+  [example-diamond-cutlist.csv](docs/example/example-diamond-cutlist.csv),
   [example-diamond.sabcad.json](docs/example/example-diamond.sabcad.json)
 - Hellenic: [example-hellenic.pdf](docs/example/example-hellenic.pdf),
+  [example-hellenic-cutlist.csv](docs/example/example-hellenic-cutlist.csv),
   [example-hellenic.sabcad.json](docs/example/example-hellenic.sabcad.json)
 
 ## Using it in the browser
@@ -293,9 +297,11 @@ SABCAD_ENGINE_DIR=~/.cache/sabcad/engine/9541e3a6e73dec813646671a36b54c2a14c3da4
     uv run --extra dev python tools/readme_shots.py
 ```
 
-The example sheets in `docs/example/` are made with `python -m sabcad --no-stl` on the two
-design files there, and the page images from the PDF with `pdftoppm -scale-to-x 1600
--scale-to-y -1 -png`.
+The example PDFs and cut list CSVs in `docs/example/` are made with `python -m sabcad
+--no-stl docs/example/example-diamond.sabcad.json` and the same for `example-hellenic`, and the
+diamond's four page images from its PDF with `pdftoppm -scale-to-x 1600 -scale-to-y -1 -png
+docs/example/example-diamond.pdf docs/example/example-diamond-page`. A test fails when they
+are out of date.
 
 ## Status and limitations
 

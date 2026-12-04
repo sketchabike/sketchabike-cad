@@ -28,7 +28,7 @@ DEPLOY_NAMES = re.compile(r"(Caddyfile[^/]*|[^/]*Containerfile|Dockerfile)$")
 # their own notices), JSON, Markdown and the other documents, images, generated files (the
 # lock of the Python environment) and the licence text itself.
 NOT_SOURCE_FOLDERS = ("web/vendor/",)
-NOT_SOURCE_SUFFIXES = {".json", ".md", ".png", ".pdf", ".lock"}
+NOT_SOURCE_SUFFIXES = {".json", ".csv", ".md", ".png", ".pdf", ".lock"}
 NOT_SOURCE_NAMES = {"LICENSE", ".gitignore"}
 
 # What may come before the two lines (Python's encoding line: PEP 263).

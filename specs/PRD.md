@@ -909,14 +909,16 @@ IDs are stable; every test names the requirement it covers.
   - web page screenshots in `docs/img/`: the editor with the side view, the rear tab with a
     warning, the 3D tab, and page 1 of a downloaded PDF. They are taken from the deployed page
     at a fixed viewport by `tools/readme_shots.py`;
-  - the example layout sheet: page images of the default diamond, with the default tapered
+  - the example layout sheet: page images (1 to 4, page 4 the cut list) of the default diamond, with the default tapered
     stays (5.2), 1600 px wide, made from the PDF with `pdftoppm`.
 
-  Under `docs/example/` it links the example PDFs and the design files they were made
+  Under `docs/example/` it links the example PDFs, their cut list CSVs (FR-35) and the design files they were made
   from (named `*.sabcad.json`): the defaults, design names "Example diamond" and "Example
   Hellenic", in the current format. They are regenerated whenever the drawing or the defaults
   change (with the tapered default stays, 5.2, since the version-5 format), and a test
-  checks that each example design file loads and passes validation. A test checks that the
+  checks that each example design file loads and passes validation, and a test keeps the
+  examples current: the committed PDF's page count and text (not the date) and the committed CSV
+  equal what the command line makes from the design now. A test checks that the
   screenshots exist; their pixels are not compared.
 
 ### 6.7 Web version

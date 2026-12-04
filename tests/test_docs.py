@@ -4,8 +4,12 @@
 """README and its examples (PRD FR-24, FR-25)."""
 
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
+import pdf_tools
 import pytest
 
 from sabcad import design_io
@@ -68,3 +72,38 @@ def test_readme_links_resolve():
     missing = [t for t in targets
                if (t[1:] not in anchors if t.startswith("#") else not (REPO / t).is_file())]
     assert missing == []
+
+
+REGENERATE = (
+    "Regenerate the examples: for each design in docs/example/, run `python -m sabcad "
+    "--no-stl docs/example/<stem>.sabcad.json`, then for the diamond `pdftoppm -scale-to-x "
+    "1600 -scale-to-y -1 -png docs/example/example-diamond.pdf "
+    "docs/example/example-diamond-page` (see the README), and commit the results.")
+
+
+def _page_texts(pdf: Path) -> list[str]:
+    """Each page's text without the title block's date line, the one thing that varies by
+    day."""
+    count = len(pdf_tools.page_sizes_pt(pdf))
+    return [re.sub(r"Date: \d{4}-\d{2}-\d{2}", "", pdf_tools.text(pdf, n))
+            for n in range(1, count + 1)]
+
+
+@pytest.mark.parametrize("stem", sorted(EXAMPLES))
+def test_example_outputs_are_current(stem, tmp_path):
+    """FR-25: the committed example PDF has the page count and the text, and the committed
+    cut list CSV the bytes, that the command line makes from the example design now."""
+    folder = REPO / "docs" / "example"
+    design = tmp_path / f"{stem}.sabcad.json"
+    shutil.copy(folder / f"{stem}.sabcad.json", design)
+    run = subprocess.run([sys.executable, "-m", "sabcad", "--no-stl", str(design)],
+                         capture_output=True, text=True, cwd=REPO)
+    assert run.returncode == 0, run.stderr
+    committed, fresh = folder / f"{stem}.pdf", tmp_path / f"{stem}.pdf"
+    assert len(pdf_tools.page_sizes_pt(committed)) == len(pdf_tools.page_sizes_pt(fresh)), \
+        f"{stem}.pdf has a stale page count. {REGENERATE}"
+    assert _page_texts(committed) == _page_texts(fresh), \
+        f"{stem}.pdf text is stale. {REGENERATE}"
+    csv_name = f"{stem}-cutlist.csv"
+    assert (folder / csv_name).read_bytes() == (tmp_path / csv_name).read_bytes(), \
+        f"{csv_name} is stale or missing. {REGENERATE}"
