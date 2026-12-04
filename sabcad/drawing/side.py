@@ -126,7 +126,7 @@ class _Body:
         """The edge as (distance along the centre line, point) pairs, from t0 (default 0) to
         t1 (default the length), with a point wherever the profile bends between them."""
         t0, t1 = 0.0 if t0 is None else t0, self.length if t1 is None else t1
-        inner = [d for d, _ in (self.profile or ()) if t0 < d < t1]
+        inner = [d for d, _ in (self.profile or ()) if t0 + 1e-9 < d < t1 - 1e-9]
 
         def point(d: float) -> Point:
             off = side * self.r_at(d)

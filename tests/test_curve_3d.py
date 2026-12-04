@@ -7,11 +7,12 @@
 The oracles do not use the sweep code: a bent tube's volume is its cross-section area times
 its developed length (Pappus; with a taper, the integral of the area along it), its extents
 are the drawings' (the 2D outlines are built from the same centre line by different code),
-and the straight designs' STLs are pinned by SHA-256 taken before the sweep existed.
+and the straight designs' STLs are pinned by SHA-256 of their facets (see `stl_digest`).
 """
 
 import hashlib
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -29,18 +30,34 @@ pytestmark = pytest.mark.pythonscad
 
 FACET = math.sin(2 * math.pi / FN) * FN / (2 * math.pi)  # 48-gon area / circle area
 
-# stl_bytes' SHA-256 of designs with no bend, taken at bd3dd3a (before the sweep).
+def stl_digest(data: bytes) -> str:
+    """SHA-256 of an ASCII STL's facets, independent of their order: the 3D engine writes the
+    same facets in an order that depends on the designs it built before in the process (the
+    facet sets are identical, bit for bit), so each facet is written from its least vertex,
+    and the facets are sorted."""
+    nums = [c for m in re.findall(rb"vertex\s+(\S+)\s+(\S+)\s+(\S+)", data) for c in m]
+    facets = []
+    for i in range(0, len(nums), 9):
+        vertices = [tuple(nums[i + j:i + j + 3]) for j in (0, 3, 6)]
+        k = vertices.index(min(vertices))
+        facets.append(b" ".join(c for v in vertices[k:] + vertices[:k] for c in v))
+    return hashlib.sha256(b"\n".join(sorted(facets))).hexdigest()
+
+
+# `stl_digest` of designs with no bend, at a seat stay offset of 25 (then the default). The
+# first recording was the byte SHA-256 taken at bd3dd3a, before the sweep; these are the same
+# STLs (a fresh process gives the same bytes), in the order-free form.
 STRAIGHT_STL_SHA256 = {
-    "default": ("320f90821ab3ff2a114d864e0fb14754abbeee720d16f6389092327e52cc80a3", {}),
-    "straight_stays": ("42ffee8b72d49a376db8a640893d9efd0321cd6fadf1a5142f4ef7e78edb47a6",
+    "default": ("1167bff5065d49a444c531db7e1936432af1ba7fb06bb94b5d9f2fc8fb131a50", {}),
+    "straight_stays": ("d2b5cc3ff55beb33841e27be8518696a8c8eaf295e85b55cd4e7f042ec1a1f37",
                        STRAIGHT_STAYS),
-    "capped": ("9acc6f542a95e8bf807c2fccc4629bf916dabc7e7620e09c47c1d86ee5a92cad",
+    "capped": ("d14672a48046d5fe9c2df1e7d5c5f13ae75a7d30d87cc58ea79786bab3a581f1",
                dict(ss_top_style="capped", ss_cap_angle=20.0)),
-    "butted": ("3650d5b110b5803072b4a190d4c927aeac8326cd73990842a2a8908f18356aac",
+    "butted": ("be4989c01bca4c370396e259c64f0e745bb3873680975abc3656b45e64696f38",
                dict(ss_top_style="butted", ss_cap_angle=25.0, ss_overlap=4.0)),
-    "track_plate": ("214048e5d9af3a4007e3872c2f83420b034b3b2da220382bb9d4b12dd37d95f6",
+    "track_plate": ("b4dfe7921f4cfd31c0c81e6955c86c10fbd3f4bdd00ed476dc85adeefcfcc0a9",
                     dict(rear_dropout="track", front_dropout="plate")),
-    "hellenic": ("6e28dca70a9e4c48dc4e6bd5041f5d51cef4e22918e262d5cb12b216b8a5ce1e",
+    "hellenic": ("d6b52b7f708effe68d5cc0ab3fcdee67a6dfd46f679380a7d8579fdfe8fce915",
                  dict(layout="hellenic")),
 }
 
@@ -52,7 +69,7 @@ def test_straight_stl_unchanged(name, tmp_path):
     digest, changes = STRAIGHT_STL_SHA256[name]
     # Recorded at a seat stay offset of 25, then the default: pinned.
     values = dict(defaults(), seat_stay_offset=25.0, **changes)
-    assert hashlib.sha256(stl_bytes(solve(values), values, tmp_path)).hexdigest() == digest
+    assert stl_digest(stl_bytes(solve(values), values, tmp_path)) == digest
 
 
 # ---- volume by Pappus ----------------------------------------------------------------------

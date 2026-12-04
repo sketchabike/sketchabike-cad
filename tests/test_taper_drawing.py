@@ -111,9 +111,7 @@ def test_degenerate_taper():
     """Review Focus 1: a taper as long as the tube, or a taper_od equal to od with a length,
     draws with no zero-length line in any outline, in the side view, the plan or the true
     views."""
-    # At a seat stay offset of 25, then the default. At 28 the first case draws a zero-length
-    # line: the profile's end is a float tie with the stay's end (PRD 5.2 note in the report).
-    base = dict(defaults(), **_OFFSET)
+    base = defaults()
     cases = [
         # taper length = the physical length of the tube
         dict(seat_stay_taper_od=12.5, seat_stay_taper_length=_physical(base, "seat_stay_l")),
@@ -130,7 +128,7 @@ def test_degenerate_taper():
         dict(rear_dropout="plate", seat_stay_taper_od=12.5, seat_stay_taper_length=100.0),
     ]
     for changes in cases:
-        views = _views(dict(changes, **_OFFSET))
+        views = _views(changes)
         lines = _outline_lines(views)
         assert lines, changes
         assert all(math.dist(ln.a, ln.b) > 1e-6 for ln in lines), changes

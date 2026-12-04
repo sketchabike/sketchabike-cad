@@ -1053,10 +1053,7 @@ def test_stay_stubs(style, stays):
         want = {frozenset([_pt(at(begin, s)), _pt(at(reach, s))]) for s in (1, -1)}
         want.add(frozenset([_pt(at(begin, 1)), _pt(at(begin, -1))]))
         edges = _group(view, f"Outline{tag}Side")
-        # A zero-length line (a profile breakpoint at the tang, a float tie with the stub's
-        # begin) is no edge: the recorded PDFs of other designs hold such lines.
-        assert {frozenset([_pt(i.a), _pt(i.b)]) for i in edges
-                if _pt(i.a) != _pt(i.b)} == want, tag
+        assert {frozenset([_pt(i.a), _pt(i.b)]) for i in edges} == want, tag
         assert all(i.style == "outline" for i in edges)
 
 

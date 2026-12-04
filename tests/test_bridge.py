@@ -257,10 +257,7 @@ def test_load_roundtrip_and_refusals(tmp_path):
 def test_stl(tmp_path):
     """FR-30: the STL passes the same check the command line applies."""
     from sabcad_3d.stl import check_stl
-    # Offset 25 as before the default moved: the 3D engine's STL bytes depend on the designs
-    # built before in the process, and the recorded digests of later tests (test_curve_3d) are
-    # of that sequence.
-    reply = run(tmp_path, op="stl", values=dict(defaults(), seat_stay_offset=25.0))
+    reply = run(tmp_path, op="stl", values=defaults())
     assert reply["file"] == "Untitled.stl"
     check_stl(tmp_path / reply["file"])
     assert sorted(p.name for p in tmp_path.iterdir()) == ["Untitled.stl", "reply.json"]
