@@ -346,6 +346,16 @@ def tube_band(frame: Frame, tube: str, *, start: str) -> list[Point]:
     return [r[0] for r in rows] + [r[1] for r in reversed(rows)]
 
 
+def band_pieces(band: list[Point]) -> list[list[Point]]:
+    """The convex counter-clockwise pieces of a `tube_band`: itself when it has 4 points,
+    else (6 points: the taper, then the straight part) a quadrilateral for each, which are
+    convex whether the tube narrows or flares. The pieces share their edge across the
+    tube, so a segment inside the band is hidden by one or the other."""
+    if len(band) == 4:
+        return [band]
+    return [[band[0], band[1], band[4], band[5]], [band[1], band[2], band[3], band[4]]]
+
+
 def hidden_by(segments: list[Segment], covers: list[list[Point]]) -> list[Segment]:
     """The parts of `segments` outside every cover polygon."""
     for cover in covers:

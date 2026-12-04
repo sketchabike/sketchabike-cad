@@ -70,7 +70,7 @@ from sabcad.drawing.primitives import (
     bbox,
     text_box,
 )
-from sabcad.drawing.side import _Body, _outline
+from sabcad.drawing.side import _Body, _outline, _tube_body
 from sabcad.dropouts import (
     HANGER_HOLE_D,
     PLATE,
@@ -84,6 +84,7 @@ from sabcad.dropouts import (
     plate_mid,
     shape_polygons,
     tube_band,
+    band_pieces,
     tube_end,
 )
 from sabcad.model import Frame
@@ -177,13 +178,14 @@ def stay_angle(frame: Frame) -> float:
 
 class _Stub(NamedTuple):
     """A stay's stub in the side plane: from the axle along the unit `u` to `reach`; its
-    edges run from `begin` (the tube end, or the axle for `plate`) to `reach`."""
+    edges run from `begin` (the tube end, or the axle for `plate`) to `reach`, along the
+    stay's `body`, the stay from the axle to its far node with its profile."""
 
     axle: Point
     u: Point
     begin: float
     reach: float
-    r: float
+    body: _Body
 
 
 def _stub(frame: Frame, tube: str, plate: bool) -> _Stub:
@@ -197,7 +199,18 @@ def _stub(frame: Frame, tube: str, plate: bool) -> _Stub:
     reach = min(STAY_REACH, run)  # a stay shorter than the stub stops at its far node
     if begin >= reach:
         raise ValueError(f"The {tube} is no longer than its dropout tang.")
-    return _Stub(axle, u, begin, reach, t.od / 2)
+    return _Stub(axle, u, begin, reach, _stay_body(frame, t, axle, far))
+
+
+def _stay_body(frame: Frame, tube, rear: Point, other: Point) -> _Body:
+    """The stay drawn from its dropout end `rear` to its other end `other`, with its
+    profile (the tubes run from the other end to the dropout end)."""
+    body = _tube_body(frame, tube, other, rear)
+    if body.profile is None:
+        return _Body(rear, other, tube.od / 2)
+    length = body.length
+    return _Body(rear, other, tube.od / 2,
+                 [(length - d, r) for d, r in reversed(body.profile)])
 
 
 def _dropout_side(frame: Frame, style: str, old: float, thickness: float) -> View:
@@ -224,7 +237,8 @@ def _dropout_side(frame: Frame, style: str, old: float, thickness: float) -> Vie
         circles = [Circle(hole[0].centre, HANGER_HOLE_D / 2, "outline")
                    for hole in shape.cutouts[1:]]
     bands = [tube_band(frame, f"{name}_r", start=start) for name in stubs]
-    outline = [Line(a, b, "outline") for a, b in hidden_by(segments, bands)] + circles
+    covers = [piece for band in bands for piece in band_pieces(band)]  # each convex
+    outline = [Line(a, b, "outline") for a, b in hidden_by(segments, covers)] + circles
 
     items: list = [Marked("OutlineDropoutSide", outline)]
     for name, tag in (("chainstay", "Chainstay"), ("seat_stay", "SeatStay")):
@@ -239,13 +253,12 @@ def _dropout_side(frame: Frame, style: str, old: float, thickness: float) -> Vie
 
 
 def _stub_edges(stub: _Stub) -> list:
-    """The stay's two edges, OD apart, from `begin` to `reach`, with a square line across
-    the beginning."""
-    n = (-stub.u[1], stub.u[0])
-    a = _at(stub.axle, stub.u, stub.begin)
-    b = _at(stub.axle, stub.u, stub.reach)
-    return [Line(_at(a, n, side * stub.r), _at(b, n, side * stub.r), "outline")
-            for side in (1, -1)] + [Line(_at(a, n, stub.r), _at(a, n, -stub.r), "outline")]
+    """The stay's two edges, an OD apart, from `begin` to `reach` along its profile, with a
+    square line across the beginning."""
+    edges = [[p for _, p in stub.body.edge_points(side, stub.begin, stub.reach)]
+             for side in (1, -1)]
+    return [Line(p, q, "outline") for edge in edges for p, q in zip(edge, edge[1:])
+            ] + [Line(edges[0][0], edges[1][0], "outline")]
 
 
 def _stay_angle_dim(frame: Frame, stubs: dict, axle: Point) -> list:
@@ -281,7 +294,7 @@ def _plan(frame: Frame, rear_old: float, thickness: float, shell_od: float,
     for name, tag in (("chainstay", "Chainstay"), ("seat_stay", "SeatStay")):
         for side in "lr":
             t = tubes[f"{name}_{side}"]
-            body = _Body(_xy(n[t.start]), _xy(n[t.end]), t.od / 2)
+            body = _tube_body(frame, t, _xy(n[t.start]), _xy(n[t.end]))
             if name == "seat_stay":
                 seat_stays.append(body)
             suffix = side.upper()
@@ -368,7 +381,7 @@ def _true_view(frame: Frame, tube: str, tag: str, top: _Top | None = None) -> Vi
     other3, rear3 = n[t.start], n[t.end]  # stays run from the front end to the dropout
     horizontal = math.hypot(other3[0] - rear3[0], other3[1] - rear3[1])
     rear, other = (0.0, rear3[2]), (horizontal, other3[2])
-    body = _Body(rear, other, t.od / 2)  # its normal n points up: horizontal > 0
+    body = _stay_body(frame, t, rear, other)  # its normal n points up: horizontal > 0
     length = body.length
 
     # The angle to horizontal is drawn at the dropout end: a horizontal ray forward and an
@@ -377,7 +390,7 @@ def _true_view(frame: Frame, tube: str, tag: str, top: _Top | None = None) -> Vi
     rises = other[1] > rear[1]
     angle = math.degrees(math.atan2(abs(other[1] - rear[1]), horizontal))
     side = 1.0 if rises else -1.0  # length dimensions: left of rear->other if rising
-    offset = side * (t.od / 2 + TRUE_OFFSET)
+    offset = side * (body.r + TRUE_OFFSET)
     if top is None:
         outline = _outline(body)
         lengths = [Marked(f"Dim{tag}True", linear_dim(rear, other, offset, mm_label(length)))]
@@ -397,7 +410,7 @@ def _true_view(frame: Frame, tube: str, tag: str, top: _Top | None = None) -> Vi
     if rises:
         at, away = (ANGLE_RADIUS, rear[1]), (0, -1)
     else:  # clear of the stay's upper edge, which is on the ray when the stay is flat
-        at, away = (ANGLE_RADIUS, rear[1] + t.od / 2), (0, 1)
+        at, away = (ANGLE_RADIUS, rear[1] + body.r), (0, 1)
     angle_items.append(label_at(at, away, deg_label(angle)))
     items.append(Marked(f"Dim{tag}Angle", angle_items))
     if top is not None and top.cap is not None:
@@ -411,11 +424,17 @@ def _top_end(body: _Body, cap: float) -> list:
     edge (+n) ends (OD/2) tan(cap) short of the node, the lower edge as far past it, and the
     cap joins them (sabcad.stay_tops.cap_offset); 0 is square at the node. The dropout end
     is left open."""
-    k = cap_offset(2 * body.r, cap)
+    k = cap_offset(2 * body.r_at(body.length), cap)  # the cap is on the top end's diameter
     (upper_start, upper_node), (lower_start, lower_node) = body.edge(1), body.edge(-1)
     upper_end, lower_end = _at(upper_node, body.u, -k), _at(lower_node, body.u, k)
-    return [Line(upper_start, upper_end, "outline"), Line(lower_start, lower_end, "outline"),
-            Line(upper_end, lower_end, "outline")]
+    if body.profile is None:
+        return [Line(upper_start, upper_end, "outline"),
+                Line(lower_start, lower_end, "outline"), Line(upper_end, lower_end, "outline")]
+    # A tapered stay: each edge follows the profile up to the cap line.
+    upper = [p for _, p in body.edge_points(1, 0.0, body.length - k)][:-1] + [upper_end]
+    lower = [p for _, p in body.edge_points(-1)] + [lower_end]
+    return [Line(p, q, "outline") for edge in (upper, lower) for p, q in zip(edge, edge[1:])
+            if math.dist(p, q) > 1e-9] + [Line(upper_end, lower_end, "outline")]
 
 
 def _stay_lengths(body: _Body, top: _Top, offset: float, tag: str) -> list:
@@ -435,7 +454,7 @@ def _stay_lengths(body: _Body, top: _Top, offset: float, tag: str) -> list:
     square end (cap angle 0, or butted) has it on the dimension's side."""
     rear, cap = body.a, top.cap or 0.0
     edge = -math.copysign(1.0, cap) if abs(cap) > ZERO_ANGLE else math.copysign(1.0, offset)
-    tip_point = _at(_at(rear, body.u, top.tip), body.n, edge * body.r)
+    tip_point = _at(_at(rear, body.u, top.tip), body.n, edge * body.r_at(top.tip))
     lengths = [(mm_label(body.length), body.b, f"Dim{tag}True"),
                ("TIP " + mm_label(top.tip), tip_point, f"Dim{tag}Tip")]
     if top.tip < body.length - 1e-9:
@@ -453,7 +472,7 @@ def _cap_angle(body: _Body, away: float, cap: float) -> list:
     its side away from the cap line, as the angle to horizontal's is. At 0° the two lines
     are one and there is no arc; the label goes where a negative angle's would (ahead of
     a rising stay)."""
-    node, r = body.b, body.r
+    node, r = body.b, body.r_at(body.length)  # the top end's radius
     square = math.degrees(math.atan2(away * body.n[1], away * body.n[0]))
     to_edge = r / math.cos(math.radians(cap))  # the node to the cap's end, along the cap
     radius = to_edge + CAP_REACH

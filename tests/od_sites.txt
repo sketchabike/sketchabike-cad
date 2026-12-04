@@ -19,10 +19,10 @@ sabcad/tapers.py:69 inputs: end_od, taper_od where the tube tapers at that end
 sabcad/tapers.py:70 inputs: end_od, od where it does not
 sabcad/tapers.py:77 straight od: od_at_point of a straight tube
 sabcad/tapers.py:94 straight od: od_at_node of a straight tube
-sabcad/tapers.py:114 inputs: attach reads taper_od
-sabcad/tapers.py:116 straight od: attach tests the tube is straight
-sabcad/tapers.py:117 straight od: attach gives a straight tube its own od as taper_od
-sabcad/tapers.py:125 profile: attach stores taper_od
+sabcad/tapers.py:144 inputs: attach reads taper_od
+sabcad/tapers.py:146 straight od: attach tests the tube is straight
+sabcad/tapers.py:147 straight od: attach gives a straight tube its own od as taper_od
+sabcad/tapers.py:155 profile: attach stores taper_od
 
 # Built from the inputs.
 sabcad/solve.py:114 straight od: Tube.od of a main tube, its far end (taper_od carries the other)
@@ -40,14 +40,10 @@ sabcad/validate.py:452 profile: seat stay OD at its top end (the stay-top warnin
 sabcad/validate.py:453 profile: receiving tube OD at the stay top's joint point
 sabcad/dropouts.py:324 straight od: tube_band of a straight tube, the rectangle's width
 
-# Drawings: Task 3 draws the profile outlines.
-sabcad/drawing/rear.py:200 Task 3: stay stub half-width at the dropout end
-sabcad/drawing/rear.py:284 Task 3: rear view tube body
-sabcad/drawing/rear.py:371 Task 3: rear view tube body
-sabcad/drawing/rear.py:380 Task 3: dimension offset from the tube edge
-sabcad/drawing/rear.py:400 Task 3: dimension at the tube edge
-sabcad/drawing/side.py:182 Task 3: side view tube body
-sabcad/drawing/side.py:225 Task 3: steerer body
+# Drawings: they draw the profile (sabcad.tapers.outline_profile); the OD is the line's fallback.
+sabcad/drawing/rear.py:210 straight od: a straight stay's body, drawn at its own od (no profile)
+sabcad/drawing/rear.py:212 straight od: a tapered stay's body, r is replaced by its widest profile radius
+sabcad/drawing/side.py:148 straight od: a tube's body, r is replaced by its widest profile radius when it tapers
 sabcad/drawing/sheet.py:88 inputs: BB shell OD, not a tube
 sabcad/drawing/sheet.py:92 inputs: BB shell OD, not a tube
 

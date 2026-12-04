@@ -84,24 +84,69 @@ def _tag(name: str) -> str:
 
 
 class _Body:
-    """A tube in the side view: centre line a->b and radius r."""
+    """A tube in the side view: centre line a->b and radius r. A tapered tube has a
+    `profile`, (distance from a, radius) pairs from 0 to its length, straight between
+    them; its `r` is then its largest radius, which is what clearances are measured from."""
 
-    def __init__(self, a: Point, b: Point, r: float):
+    def __init__(self, a: Point, b: Point, r: float,
+                 profile: list[tuple[float, float]] | None = None):
         self.a, self.b, self.r = a, b, r
+        self.profile = profile
+        if profile:
+            self.r = max(radius for _, radius in profile)
         self.length = math.dist(a, b)
         if self.length == 0:
             raise ValueError("a drawn tube needs non-zero length")
         self.u = ((b[0] - a[0]) / self.length, (b[1] - a[1]) / self.length)
         self.n = (-self.u[1], self.u[0])
 
+    def r_at(self, d: float) -> float:
+        """The radius a distance d along the centre line from a."""
+        if not self.profile:
+            return self.r
+        for (d0, r0), (d1, r1) in zip(self.profile, self.profile[1:]):
+            if d <= d1:
+                return r0 if d1 == d0 else r0 + (r1 - r0) * (d - d0) / (d1 - d0)
+        return self.profile[-1][1]
+
     def edge(self, side: int) -> tuple[Point, Point]:
+        """The edge's two ends (a straight tube's whole edge)."""
+        if self.profile:
+            (_, p0), *_, (_, p1) = self.edge_points(side)
+            return p0, p1
         off = side * self.r
         return ((self.a[0] + off * self.n[0], self.a[1] + off * self.n[1]),
                 (self.b[0] + off * self.n[0], self.b[1] + off * self.n[1]))
 
+    def edge_points(self, side: int, t0: float | None = None,
+                    t1: float | None = None) -> list[tuple[float, Point]]:
+        """The edge as (distance along the centre line, point) pairs, from t0 (default 0) to
+        t1 (default the length), with a point wherever the profile bends between them."""
+        t0, t1 = 0.0 if t0 is None else t0, self.length if t1 is None else t1
+        inner = [d for d, _ in (self.profile or ()) if t0 < d < t1]
+
+        def point(d: float) -> Point:
+            off = side * self.r_at(d)
+            x, y = self.b if d == self.length else (self.a[0] + d * self.u[0],
+                                                    self.a[1] + d * self.u[1])
+            return (x + off * self.n[0], y + off * self.n[1])
+
+        return [(d, point(d)) for d in [t0, *inner, t1]]
+
     def side_of(self, p: Point) -> int:
         """+1 if p is left of the centre line, else -1."""
         return 1 if (p[0] - self.a[0]) * self.n[0] + (p[1] - self.a[1]) * self.n[1] > 0 else -1
+
+
+def _tube_body(frame: Frame, tube, a: Point, b: Point, f0: float = 0.0,
+               f1: float = 1.0) -> _Body:
+    """The tube drawn from a to b, its projection of the part f0..f1 of the tube (the
+    fractions of sabcad.tapers.outline_profile), with its profile when it tapers."""
+    from sabcad.tapers import outline_profile
+    profile = outline_profile(frame, tube, f0, f1)
+    length = math.dist(a, b)
+    return _Body(a, b, tube.od / 2,
+                 None if profile is None else [(f * length, od / 2) for f, od in profile])
 
 
 def _t_on_body_edge(p0: Point, u: Point, receiver: _Body, toward: Point) -> float | None:
@@ -148,15 +193,100 @@ def _trim(body: _Body, side: int, start, end) -> tuple[Point, Point]:
     return ((p0[0] + t0 * u[0], p0[1] + t0 * u[1]), (p0[0] + t1 * u[0], p0[1] + t1 * u[1]))
 
 
+def _crossing(p: Point, q: Point, c: Point, d: Point) -> float | None:
+    """Where the segment p -> q meets the line through c -> d, as a fraction of p -> q."""
+    ex, ey, fx, fy = q[0] - p[0], q[1] - p[1], d[0] - c[0], d[1] - c[1]
+    denom = ex * fy - ey * fx
+    if abs(denom) < 1e-12:
+        return None
+    s = ((c[0] - p[0]) * fy - (c[1] - p[1]) * fx) / denom
+    return s if 0 <= s <= 1 else None
+
+
+def _receiver_line(receiver: _Body, toward: Point) -> list[Point]:
+    """The receiver's edge facing `toward`, its first and last segments running on without
+    end: as a line, which is all a straight receiver is."""
+    pts = [p for _, p in receiver.edge_points(receiver.side_of(toward))]
+    far = 1e6
+    first = (pts[0][0] - far * receiver.u[0], pts[0][1] - far * receiver.u[1])
+    last = (pts[-1][0] + far * receiver.u[0], pts[-1][1] + far * receiver.u[1])
+    return [first, pts[0], *pts[1:-1], pts[-1], last] if len(pts) > 1 else pts
+
+
+def _circle_ts(p: Point, q: Point, centre: Point, r: float) -> list[float]:
+    """The fractions of the segment p -> q where it crosses the circle."""
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    wx, wy = p[0] - centre[0], p[1] - centre[1]
+    a, b, c = dx * dx + dy * dy, 2 * (wx * dx + wy * dy), wx * wx + wy * wy - r * r
+    disc = b * b - 4 * a * c
+    if a == 0 or disc < 0:
+        return []
+    roots = [(-b - math.sqrt(disc)) / (2 * a), (-b + math.sqrt(disc)) / (2 * a)]
+    return [s for s in roots if 0 <= s <= 1]
+
+
+def _trim_edge(body: _Body, side: int, start, end) -> list[Point]:
+    """One edge of a tapered `body` (or one meeting a tapered receiver) as a polyline,
+    trimmed at the start and end receivers (None, _Body or circle). The same rules as
+    `_trim`, along the profile: the start receiver trims at the edge's first meeting with
+    its facing edge, the end receiver at its first meeting after that, a circle at the
+    last place the edge leaves it."""
+    pts = body.edge_points(side)
+
+    def meetings(receiver, toward) -> list[float]:
+        """Distances along the body where its edge meets the receiver, in order."""
+        found = []
+        for (d0, p), (d1, q) in zip(pts, pts[1:]):
+            if isinstance(receiver, _Body):
+                line = _receiver_line(receiver, toward)
+                fractions = [s for c, d in zip(line, line[1:])
+                             if (s := _crossing(p, q, c, d)) is not None
+                             and _on_segment(p, q, s, c, d)]
+            else:
+                fractions = _circle_ts(p, q, *receiver)
+            found += [d0 + s * (d1 - d0) for s in fractions]
+        return sorted(found)
+
+    t0, t1 = 0.0, body.length
+    if start is not None:
+        found = meetings(start, body.b)
+        if isinstance(start, _Body):
+            found = [t for t in found if 0 <= t < body.length][:1]
+        else:
+            found = [found[-1]] if found and found[-1] < body.length else []
+        t0 = found[0] if found else t0
+    if isinstance(end, _Body):
+        found = [t for t in meetings(end, body.a) if t0 < t <= body.length]
+        t1 = found[0] if found else t1
+    return [p for _, p in body.edge_points(side, t0, t1)]
+
+
+def _on_segment(p: Point, q: Point, s: float, c: Point, d: Point) -> bool:
+    """Whether the point at fraction s of p -> q is within the segment c -> d."""
+    x, y = p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1])
+    fx, fy = d[0] - c[0], d[1] - c[1]
+    k = ((x - c[0]) * fx + (y - c[1]) * fy) / (fx * fx + fy * fy)
+    return -1e-9 <= k <= 1 + 1e-9
+
+
+def _tapered(*bodies) -> bool:
+    return any(isinstance(b, _Body) and b.profile for b in bodies)
+
+
 def _outline(body: _Body, start=None, end=None, caps: tuple[bool, bool] = (False, False)):
-    """Both edges (trimmed) and the requested square end caps."""
-    left = _trim(body, 1, start, end)
-    right = _trim(body, -1, start, end)
-    items = [Line(*left, "outline"), Line(*right, "outline")]
-    if caps[0]:
-        items.append(Line(left[0], right[0], "outline"))
-    if caps[1]:
-        items.append(Line(left[1], right[1], "outline"))
+    """Both edges (trimmed) and the requested square end caps. A tapered tube's edges are
+    polylines along its profile, with no zero-length segment."""
+    if not _tapered(body, start, end):
+        left = _trim(body, 1, start, end)
+        right = _trim(body, -1, start, end)
+        items = [Line(*left, "outline"), Line(*right, "outline")]
+        ends = [(left[0], right[0]), (left[1], right[1])]
+    else:
+        left, right = (_trim_edge(body, s, start, end) for s in (1, -1))
+        items = [Line(p, q, "outline") for edge in (left, right)
+                 for p, q in zip(edge, edge[1:]) if math.dist(p, q) > 1e-9]
+        ends = [(left[0], right[0]), (left[-1], right[-1])]
+    items += [Line(*ends[i], "outline") for i in (0, 1) if caps[i]]
     return items
 
 
@@ -179,7 +309,7 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
 
     def body(name: str) -> _Body:
         t = tubes[name]
-        return _Body(n[t.start], n[t.end], t.od / 2)
+        return _tube_body(frame, t, n[t.start], n[t.end])
 
     tt, dt, st, ht = (body(t) for t in ("top_tube", "down_tube", "seat_tube", "head_tube"))
     cs, ss, fb = (body(t) for t in ("chainstay_l", "seat_stay_l", "fork_blade_l"))
@@ -222,7 +352,10 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
         items.append(Marked("OutlineBbShell", [Circle(*shell, "outline")]))
     steerer = tubes["steerer"]
     if n["steerer_top"] != n["head_tube_top"]:
-        visible = _Body(n["head_tube_top"], n["steerer_top"], steerer.od / 2)
+        visible = _tube_body(frame, steerer, n["head_tube_top"], n["steerer_top"],
+                             math.dist(frame.nodes[steerer.start],
+                                       frame.nodes["head_tube_top"])
+                             / math.dist(frame.nodes[steerer.start], frame.nodes[steerer.end]))
         items.append(Marked("OutlineSteerer", _outline(visible, caps=(False, True))))
 
     items.append(Marked("AxleRear", axle_mark(n["rear_axle"])))

@@ -601,8 +601,9 @@ IDs are stable; every test names the requirement it covers.
     this page only; the 1:1 pages show it in full **[P]**.
   - Pages 2 and 3: the side elevation (FR-18) and rear triangle (FR-19), each sized to fit its
     content at exactly 1:1. No tiling. **[U]**
-- FR-18. Page 2, side elevation (1:1): tube centre lines, tube outlines at outside diameter,
-  fork, axle position marks (no wheels), and dimensions and angles for: seat and head
+- FR-18. Page 2, side elevation (1:1): tube centre lines, tube outlines at outside diameter
+  (a tapered tube's edges follow its profile, a polyline with a bend where the taper ends,
+  and a joint is trimmed on the receiving tube's profile edge; see 5.2), fork, axle position marks (no wheels), and dimensions and angles for: seat and head
   angles, seat tube length, top tube length, head tube length, chainstay length, BB drop,
   fork length and rake, stack, reach, wheelbase. **[U]** (list **[P]**)
   Drawing conventions **[P]**: side view maps model x→x, z→y; one chainstay, seat
@@ -646,6 +647,10 @@ IDs are stable; every test names the requirement it covers.
 - FR-19. Page 3, rear triangle (1:1): a top-down plan (stays, BB shell, dropouts, O.L.D., centre
   spacings) plus a true-length view of one chainstay and one seat stay, each in its own
   plane, with true length and angles dimensioned. **[U]**
+  Tube outlines in the plan, the true-length views and the dropout side view's stubs follow
+  the tapered profile (FR-21); in the true-length seat stay the cap is drawn at the top end's
+  diameter. In the dropout side view a stay hides the plate's outline under its profile
+  band, which is concave for a flared stay, so it hides in two convex parts **[P]**.
   The dropout side view **[U]** / **[P]**:
   - A fourth view, first on page 3, left of the plan: the drive-side rear dropout at 1:1, in
     true shape. Model (x, z) maps to drawing (x, y) as on page 2: front to the right, seen
@@ -677,6 +682,7 @@ IDs are stable; every test names the requirement it covers.
   the dropout (see the dropout view, page 3)." It wraps like a warning, never widens the block,
   and applies with every rear dropout style. **[P]**
 - FR-21. Page layout is deterministic **[P]**:
+  - tube outlines on every page follow each tube's taper (5.2): each edge is a polyline through the profile's bends (none where the diameter is constant, and no zero-length segment when the taper ends at the tube's end or its end diameter equals its diameter) **[P]**;
   - margin 15 mm on all sides; title block band 50 mm high along the bottom, full width; its frame is 45 mm high, leaving the band's top 5 mm empty so drawings never touch the frame **[P]**. 50 mm is the minimum: the band grows by one row for each extra number row (the number columns grow downward, never adding a column) for each warning row (FR-5) and, on pages 2 and 3, for each row of the note (FR-20), and on page 1 (fixed A4) the drawing area shrinks to match, which can change the overview scale **[U]**. With the PRD defaults page 1 is at 1:8 (derived) **[P]**; the page widens if a narrow drawing would leave the title block too little room **[P]**;
   - page width and height = content bounding box + margins + title block, rounded up to whole mm;
   - maximum 5000 mm per side; larger is an error;

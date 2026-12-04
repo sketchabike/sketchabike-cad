@@ -96,6 +96,36 @@ def od_at_node(frame: Frame, tube: Tube, node: str) -> float:
                                  _physical_end(frame, tube, node)))
 
 
+def outline_profile(frame: Frame, tube: Tube, f0: float = 0.0,
+                    f1: float = 1.0) -> list[tuple[float, float]] | None:
+    """The tube's outline as (fraction, OD) breakpoints for a drawing, or None when it is
+    straight. Fractions are of the node-to-node length from `tube.start` to `tube.end`,
+    restricted to the part f0..f1 and rescaled so that part runs 0..1. The ends of the part
+    are always there; between them, only where the profile bends (the taper's flat start at
+    a tang, and its far end). A projection is linear, so a drawing scales these by its own
+    length for the tube."""
+    if tube.taper_node is None:
+        return None
+    length = math.dist(frame.nodes[tube.start], frame.nodes[tube.end])
+    from_start = tube.taper_node == tube.start
+
+    def fraction(d: float) -> float:
+        return d / length if from_start else 1 - d / length
+
+    def distance(f: float) -> float:
+        return f * length if from_start else (1 - f) * length
+
+    bends = [tube.taper_offset, tube.taper_offset + tube.taper_length]
+    fractions = sorted([f0, f1] + [f for f in map(fraction, bends) if f0 < f < f1])
+    kept: list[float] = []
+    for f in fractions:
+        if not kept or f - kept[-1] > 1e-9:
+            kept.append(f)
+        elif f == f1 and len(kept) > 1:  # a bend within 1e-9 of the end is the end
+            kept[-1] = f1
+    return [((f - f0) / (f1 - f0), od_at(tube, distance(f))) for f in kept]
+
+
 def physical_length(frame: Frame, tube: Tube) -> float:
     """The tube's length between its physical ends: a stay or blade stops at its tang."""
     return math.dist(_physical_end(frame, tube, tube.start),
