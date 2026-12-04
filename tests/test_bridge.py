@@ -220,7 +220,7 @@ def test_pdf_page_too_large_is_a_problem(tmp_path):
     "- " line without the dash) and no file is written."""
     reply = run(tmp_path, op="pdf", values=HUGE, today="2026-12-01")
     assert reply == {"id": 7, "ok": False, "problems": [
-        "PDF not built (PageTooLarge: page would be 5795 x 1928 mm; the limit is "
+        "PDF not built (PageTooLarge: page would be 5795 x 1934 mm; the limit is "
         "5000 mm per side)"]}
     assert [p.name for p in tmp_path.iterdir()] == ["reply.json"]
 

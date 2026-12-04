@@ -4,6 +4,8 @@
 """The layout sheet PDF (FR-17, FR-20): page 1 the overview (the side elevation fitted to
 A4 at 1:N), page 2 the side elevation at 1:1, page 3 the rear triangle at 1:1."""
 
+from dataclasses import replace
+
 from sabcad import __version__
 from sabcad.drawing.primitives import TEXT_SIZE, View
 from sabcad.drawing.rear import rear_views
@@ -11,6 +13,10 @@ from sabcad.drawing.side import side_view
 from sabcad.model import Frame
 from sabcad.pdf.page import TitleBlock, layout_page, overview_page
 from sabcad.pdf.writer import render_pdf
+
+# The note on pages 2 and 3 (FR-20): the stays are drawn to the axle centre.
+STAY_NOTE = ("Stays are drawn centre to centre to the axle; cut them to fit the dropout "
+             "(see the dropout view, page 3).")
 
 # Title block labels for Frame.numbers (PRD 5.3), in display order. Lengths in mm.
 NUMBER_LABELS = {
@@ -66,7 +72,7 @@ def make_pdf(frame: Frame, values: dict, today: str) -> bytes:
     """The layout sheet for a solved frame: page 1 the overview, the side elevation drawn
     at 1:N to fit A4 (FR-17); page 2 the side elevation at 1:1; page 3 the rear triangle
     at 1:1 (plan and true-length stays); each with the title block, which carries the
-    frame's design warnings (FR-5). Sizes the Frame does not carry (BB shell, O.L.D.,
+    frame's design warnings (FR-5); pages 2 and 3 add the stay note (FR-20). Sizes the Frame does not carry (BB shell, O.L.D.,
     dropout thickness) come from the design's values. The 1:1 pages are laid out first,
     so a page too large for FR-21 is reported as such."""
     title = TitleBlock(
@@ -86,6 +92,7 @@ def make_pdf(frame: Frame, values: dict, today: str) -> bytes:
                       bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"],
                       ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
                       rear_dropout=values["rear_dropout"])
-    side_page = layout_page([side_at(TEXT_SIZE)], title)
-    rear_page = layout_page(rear, title)
+    page_title = replace(title, notes=(STAY_NOTE,))  # a copy: page 1 keeps `title`
+    side_page = layout_page([side_at(TEXT_SIZE)], page_title)
+    rear_page = layout_page(rear, page_title)
     return render_pdf([overview_page(side_at, title), side_page, rear_page])

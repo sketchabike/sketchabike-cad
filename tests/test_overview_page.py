@@ -42,7 +42,7 @@ from sabcad.drawing.primitives import (
     text_width,
 )
 from sabcad.drawing.rear import rear_views
-from sabcad.drawing.sheet import make_pdf, title_numbers
+from sabcad.drawing.sheet import STAY_NOTE, make_pdf, title_numbers
 from sabcad.drawing.side import side_view
 from sabcad.outputs import check_pdf
 from sabcad.params import defaults
@@ -142,11 +142,12 @@ def test_one_to_one_pages_unchanged(name):
     """FR-17, FR-22: pages 2 and 3 are the 1:1 side elevation and rear triangle exactly as
     the 1:1 layout makes them on its own (layout_page of side_view and rear_views at the
     FR-21 text size): the same content streams, byte for byte, and the same page sizes.
-    The overview is added in front and changes nothing on them."""
+    The overview is added in front and changes nothing on them. Both carry the stay note."""
     frame, path, streams = _render(name)
     v = CASES[name]
     title = TitleBlock(v["design_name"], TODAY, frame.layout, __version__,
-                       title_numbers(frame.numbers), tuple(w.message for w in frame.warnings))
+                       title_numbers(frame.numbers), tuple(w.message for w in frame.warnings),
+                       (STAY_NOTE,))  # the note row of pages 2 and 3 (FR-20)
     alone = render_pdf([
         layout_page([side_view(frame, bb_shell_od=v["bb_shell_od"])], title),
         layout_page(rear_views(frame, rear_old=v["rear_old"],
@@ -159,6 +160,17 @@ def test_one_to_one_pages_unchanged(name):
     assert streams[1:] == pdf_tools.content_streams(alone)
     boxes = re.findall(rb"/MediaBox \[[^\]]*\]", path.read_bytes())
     assert boxes[1:] == re.findall(rb"/MediaBox \[[^\]]*\]", alone)
+
+
+@pytest.mark.parametrize("name", list(CASES))
+def test_overview_has_no_stay_note(name):
+    """FR-17, FR-20: the stay note is on pages 2 and 3 only: page 1's text has none of it,
+    whatever the design, and its band is as the numbers and warnings make it."""
+    _, path, streams = _render(name)
+    assert "Stays are drawn" not in pdf_tools.text(path, 1)
+    assert STAY_NOTE.split()[0] not in [t for _, t, *_ in pdf_tools.text_runs(streams[0])]
+    for page in (2, 3):
+        assert "Stays are drawn" in pdf_tools.text(path, page)
 
 
 # --- FR-17 scale ----------------------------------------------------------------------------

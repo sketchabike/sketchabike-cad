@@ -28,12 +28,14 @@ on rows 6 mm apart:
     |               |                  |                             |
     | Warning: <message, wrapped to the block's width>               |
     | Warning: <message>                                             |
+    | <note, on pages 2 and 3: wrapped like a warning, plain text>   |
 
 The info and scale sections take five rows. The numbers fill at most three columns (a
 fourth does not fit page 1's A4), so each column has as many rows as they need, six at
 least. Under them, each design warning, "Warning: <message>" (FR-5), starts a row of its
 own and wraps at word boundaries onto as many rows as it needs: warnings never widen the
-block. Six rows make the minimum band, 50 mm; each row beyond them adds 6 mm.
+block. Pages 2 and 3 add a plain note (FR-20) under the warnings, wrapped the same way and
+never widening the block. Six rows make the minimum band, 50 mm; each row beyond them adds 6 mm.
 
 Page 1, the overview (FR-17), is always landscape A4 instead: the side view drawn at
 1:N, its text 3 mm on the paper, centred above the title block band, which takes the
@@ -100,6 +102,7 @@ class TitleBlock:
     version: str
     numbers: dict[str, float]
     warnings: tuple[str, ...] = ()  # design warning messages (FR-5)
+    notes: tuple[str, ...] = ()  # plain note rows under the warnings, pages 2 and 3 (FR-20)
 
 
 @dataclass(frozen=True)
@@ -136,7 +139,7 @@ def _wrap(text: str, room: float, size: float) -> list[str]:
     lines: list[str] = []
     for word in text.split():
         if text_width(word, size) > room:
-            raise PageTooLarge(f"the warning word {word!r} is {text_width(word, size):.0f} mm "
+            raise PageTooLarge(f"the title block word {word!r} is {text_width(word, size):.0f} mm "
                                f"wide; the title block has {room:.0f} mm for text inside its "
                                f"padding")
         if lines and text_width(f"{lines[-1]} {word}", size) <= room:
@@ -158,6 +161,17 @@ def _warning_lines(title: TitleBlock, width: float, size: float) -> list[str]:
     return rows
 
 
+def _note_lines(title: TitleBlock, width: float, size: float) -> list[str]:
+    """The note rows of a block `width` wide: each note, as it is, wrapped like a warning
+    (no prefix). ValueError for a note with no text (a programming error)."""
+    rows = []
+    for note in title.notes:
+        if not note.strip():
+            raise ValueError(f"a title block note has no text: {title.notes!r}")
+        rows += _wrap(note, width - 2 * _PAD, size)
+    return rows
+
+
 def _number_rows(numbers: dict[str, float]) -> int:
     """Rows per column of numbers: enough for NUMBER_COLUMNS columns, MIN_ROWS at least."""
     return max(MIN_ROWS, math.ceil(len(numbers) / NUMBER_COLUMNS))
@@ -171,9 +185,10 @@ def _number_columns(numbers: dict[str, float]) -> list[list[tuple[str, str]]]:
 
 def title_height(title: TitleBlock, width: float, size: float = TEXT_SIZE) -> float:
     """Height of the band of a title block `width` wide with text `size` (FR-21): the
-    number rows, then the warning rows, MIN_TITLE_HEIGHT for MIN_ROWS rows and TITLE_ROW
-    more for each row beyond them."""
-    rows = _number_rows(title.numbers) + len(_warning_lines(title, width, size))
+    number rows, then the warning rows, then the note rows, MIN_TITLE_HEIGHT for MIN_ROWS
+    rows and TITLE_ROW more for each row beyond them."""
+    rows = (_number_rows(title.numbers) + len(_warning_lines(title, width, size))
+            + len(_note_lines(title, width, size)))
     return MIN_TITLE_HEIGHT + TITLE_ROW * (rows - MIN_ROWS)
 
 
@@ -251,8 +266,8 @@ def title_block_items(title: TitleBlock, x0: float, y0: float, width: float,
     """Frame, info, scale section, numbers and warning rows for a title block at (x0, y0),
     `width` wide, its text `size` mm, in a band title_height tall. The scale section is the
     1:1 ruler and print note (FR-20), or, given `bar`, the scale bar at 1:`bar` and the
-    overview's heading in the note's place (FR-17). The warning rows (FR-5) come last,
-    under the number rows, across the block."""
+    overview's heading in the note's place (FR-17). The warning rows (FR-5) come under the
+    number rows, across the block, and the note rows last, in the same plain text."""
     top = y0 + title_height(title, width, size) - _CLEARANCE  # frame top
     corners = [(x0, y0), (x0 + width, y0), (x0 + width, top), (x0, top)]
     items: list = [Polyline(corners, "outline", closed=True)]
@@ -262,7 +277,8 @@ def title_block_items(title: TitleBlock, x0: float, y0: float, width: float,
     for i, line in enumerate(_info_lines(title)):
         items.append(Text((x, first - i * TITLE_ROW), line, size=size))
     under = first - _number_rows(title.numbers) * TITLE_ROW  # the first warning row
-    for i, line in enumerate(_warning_lines(title, width, size)):
+    warning_rows = _warning_lines(title, width, size)
+    for i, line in enumerate(warning_rows + _note_lines(title, width, size)):
         items.append(Text((x, under - i * TITLE_ROW), line, size=size))
     info, scale_w, columns = _title_sections(title, bar, size)
 

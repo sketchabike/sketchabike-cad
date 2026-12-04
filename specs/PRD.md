@@ -615,8 +615,12 @@ IDs are stable; every test names the requirement it covers.
   `Sketch-A-Bike CAD 0.1.0`) on every page, on one row; the block has the same number of rows
   and the same height as before. The PDF document info carries `Sketch-A-Bike CAD` as Creator
   and Producer. **[P]**
+  Pages 2 and 3 (not page 1) also carry a plain note row under the block's other rows, in the
+  same text as the number rows: "Stays are drawn centre to centre to the axle; cut them to fit
+  the dropout (see the dropout view, page 3)." It wraps like a warning, never widens the block,
+  and applies with every rear dropout style. **[P]**
 - FR-21. Page layout is deterministic **[P]**:
-  - margin 15 mm on all sides; title block band 50 mm high along the bottom, full width; its frame is 45 mm high, leaving the band's top 5 mm empty so drawings never touch the frame **[P]**. 50 mm is the minimum: the band grows by one row for each extra number row (the number columns grow downward, never adding a column) and for each warning row (FR-5), and on page 1 (fixed A4) the drawing area shrinks to match, which can change the overview scale **[U]**. With the PRD defaults page 1 is at 1:8 (derived) **[P]**; the page widens if a narrow drawing would leave the title block too little room **[P]**;
+  - margin 15 mm on all sides; title block band 50 mm high along the bottom, full width; its frame is 45 mm high, leaving the band's top 5 mm empty so drawings never touch the frame **[P]**. 50 mm is the minimum: the band grows by one row for each extra number row (the number columns grow downward, never adding a column) for each warning row (FR-5) and, on pages 2 and 3, for each row of the note (FR-20), and on page 1 (fixed A4) the drawing area shrinks to match, which can change the overview scale **[U]**. With the PRD defaults page 1 is at 1:8 (derived) **[P]**; the page widens if a narrow drawing would leave the title block too little room **[P]**;
   - page width and height = content bounding box + margins + title block, rounded up to whole mm;
   - maximum 5000 mm per side; larger is an error;
   - line weights: outlines 0.35 mm, centre lines 0.25 mm dash-dot, dimensions 0.18 mm;

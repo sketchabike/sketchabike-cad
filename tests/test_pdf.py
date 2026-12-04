@@ -17,7 +17,7 @@ import pytest
 from data.reference_frames import HW1, HW2
 from sabcad.drawing.primitives import (Arc, Circle, Line, Marked, Polyline, Text, View,
                                         text_width)
-from sabcad.drawing.sheet import make_pdf
+from sabcad.drawing.sheet import STAY_NOTE, make_pdf
 from sabcad.model import warning_line
 from sabcad.params import by_name, defaults
 from sabcad.pdf.page import (
@@ -26,9 +26,11 @@ from sabcad.pdf.page import (
     TITLE_ROW,
     PageTooLarge,
     TitleBlock,
+    _note_lines,
     _wrap,
     layout_page,
     overview_page,
+    shortened_title,
     title_block_items,
     title_height,
     title_min_width,
@@ -339,11 +341,28 @@ def test_pdf_warning_on_every_page(tmp_path):
 def _warning_rows(stream) -> list:
     """Every row of a page's warnings area, top to bottom, as (text, origin, size): the
     texts that start at the title block's left padding (5 mm inside its frame), less the
-    four info lines above them. Continuation rows of a wrapped warning are among them."""
+    four info lines above them and the stay note's rows below (_note_rows). Continuation
+    rows of a wrapped warning are among them."""
+    rows = _left_rows(stream)[4:]
+    return rows[:len(rows) - len(_note_rows(stream))]
+
+
+def _left_rows(stream) -> list:
+    """Every row at the title block's left padding, top to bottom: (text, origin, size)."""
     x0 = pdf_tools.title_frame(stream)[0]
     left = [(text, origin, size) for tags, text, size, origin, _ in pdf_tools.text_runs(stream)
             if not tags and abs(origin[0] - (x0 + 5)) < 1e-3]
-    return sorted(left, key=lambda run: -run[1][1])[4:]
+    return sorted(left, key=lambda run: -run[1][1])
+
+
+def _note_rows(stream) -> list:
+    """The rows of the stay note (FR-20) at the end of the block's left rows: the last rows
+    that read as STAY_NOTE once joined; none on a page without it."""
+    rows = _left_rows(stream)
+    for k in range(1, len(rows) + 1):
+        if " ".join(text for text, _, _ in rows[-k:]) == STAY_NOTE:
+            return rows[-k:]
+    return []
 
 
 def _assert_warning_lines_clear(path, lines):
@@ -382,8 +401,10 @@ def _assert_warning_lines_clear(path, lines):
         baselines = [y for _, (_, y), _ in rows]
         assert [a - b for a, b in zip(baselines, baselines[1:])] == pytest.approx(
             [TITLE_ROW] * (len(rows) - 1), abs=1e-3)
+        notes = [origin for _, origin, _ in _note_rows(stream)]
         assert not rows or baselines[-1] == pytest.approx(
-            min(y for tags, _, _, (_, y), _ in found if not tags), abs=1e-3)
+            min(origin[1] for tags, _, _, origin, _ in found
+                if not tags and origin not in notes), abs=1e-3)
 
 
 @pytest.mark.parametrize("ref", [HW1, HW2], ids=["HW-1", "HW-2"])
@@ -415,8 +436,9 @@ def test_three_warnings_three_rows(tmp_path):
     path = _sheet(tmp_path, THREE_WARNINGS, "three-warnings")
     assert pdf_tools.page_sizes_pt(path)[0] == pytest.approx(A4_PT, abs=0.01)
     _assert_warning_lines_clear(path, lines)
-    for stream in pdf_tools.content_streams(path.read_bytes()):
-        assert pdf_tools.title_frame(stream)[3] + 5 - MARGIN == pytest.approx(74.0, abs=1e-3)
+    streams = pdf_tools.content_streams(path.read_bytes())
+    for stream, band in zip(streams, (74.0, 80.0, 80.0)):  # pages 2 and 3: the stay note's row
+        assert pdf_tools.title_frame(stream)[3] + 5 - MARGIN == pytest.approx(band, abs=1e-3)
 
 
 def test_widest_overhang_warning_fits_page_1(tmp_path):
@@ -755,3 +777,179 @@ def test_pdf_info_names_the_product(tmp_path):
     assert re.search(rf"^Producer:\s+{PRODUCT}$", out, re.M)
     assert b"/Root 1 0 R /Info 6 0 R" in data  # catalog, pages, font, page, content, info
     assert b"/Kids [4 0 R]" in data
+
+
+# --- the stay note on pages 2 and 3 (FR-20, FR-21) ---------------------------------
+
+
+def _band(stream) -> float:
+    """The title block band's height, mm: its frame, the band's top 5 mm empty above it."""
+    _, y0, _, y1 = pdf_tools.title_frame(stream)
+    return y1 - y0 + 5.0
+
+
+def _note_block(**changes) -> TitleBlock:
+    return replace(_title(), numbers=_numbers(20), **changes)
+
+
+def test_pages_2_and_3_carry_stay_note(tmp_path):
+    """FR-20: pages 2 and 3 of the sheet carry the note that the stays are drawn centre to
+    centre to the axle, as Poppler reads it (rejoined across its wrapped rows); page 1
+    does not. Its wording is the one in the spec."""
+    assert STAY_NOTE == ("Stays are drawn centre to centre to the axle; cut them to fit the "
+                         "dropout (see the dropout view, page 3).")
+    path = _sheet(tmp_path, defaults(), "default")
+    streams = pdf_tools.content_streams(path.read_bytes())
+    rows = [[text for text, _, _ in _note_rows(s)] for s in streams]
+    assert rows[0] == []
+    assert [" ".join(r) for r in rows[1:]] == [STAY_NOTE, STAY_NOTE]
+    for page in (2, 3):
+        assert " ".join(pdf_tools.text(path, page).split()).count("Stays are drawn") == 1
+    assert "Stays are drawn" not in pdf_tools.text(path, 1)
+
+
+def test_page_1_still_a4_with_the_note(tmp_path):
+    """FR-17: the note leaves page 1 exactly 297 x 210 mm, with and without warnings."""
+    for values in (defaults(), THREE_WARNINGS):
+        w, h = pdf_tools.page_sizes_pt(_sheet(tmp_path, values, "a4"))[0]
+        assert (w / PT, h / PT) == pytest.approx((297.0, 210.0), abs=0.01)
+
+
+def test_note_grows_band_by_exactly_one_row(tmp_path):
+    """FR-21: the band is MIN_TITLE_HEIGHT + TITLE_ROW x (rows - MIN_ROWS), the note rows
+    coming after the warnings, so the note adds just its own wrapped rows: one at the
+    defaults on pages 2 and 3, and the same with all three warnings present. Page 1's band
+    does not grow."""
+    for values, base in ((defaults(), 56.0), (THREE_WARNINGS, 74.0)):
+        streams = pdf_tools.content_streams(_sheet(tmp_path, values, "band").read_bytes())
+        assert _band(streams[0]) == pytest.approx(base, abs=1e-3)
+        for stream in streams[1:]:
+            [row] = _note_rows(stream)  # one row
+            assert _band(stream) == pytest.approx(base + TITLE_ROW, abs=1e-3)
+    # the unit: the difference is the note's wrapped row count x TITLE_ROW, at any width
+    for width in (250.0, 400.0, 1000.0):
+        plain, noted = _note_block(), _note_block(notes=(STAY_NOTE,))
+        rows = len(_note_lines(noted, width, 3.5))
+        assert title_height(noted, width) - title_height(plain, width) == TITLE_ROW * rows
+    three = _note_block(warnings=("a " * 30,) * 3)
+    assert (title_height(replace(three, notes=(STAY_NOTE,)), 300.0) - title_height(three, 300.0)
+            == TITLE_ROW * len(_note_lines(replace(three, notes=(STAY_NOTE,)), 300.0, 3.5)))
+
+
+def test_note_never_widens_block():
+    """FR-21: the note wraps to the block's width like a warning, so the block's minimum
+    width is the same with and without it."""
+    for bar, size in ((None, 3.5), (5, 3.0)):
+        assert (title_min_width(_note_block(notes=(STAY_NOTE,)), bar, size)
+                == title_min_width(_note_block(), bar, size))
+    wide, narrow = _note_lines(_note_block(notes=(STAY_NOTE,)), 1000.0, 3.5), \
+        _note_lines(_note_block(notes=(STAY_NOTE,)), 150.0, 3.5)
+    assert len(wide) == 1 and len(narrow) > 1
+    assert all(text_width(line, 3.5) <= 150.0 - 10.0 for line in narrow)
+    assert " ".join(narrow) == STAY_NOTE
+
+
+def test_note_wraps_like_a_warning():
+    """FR-21: an unbreakable word in a note raises PageTooLarge, as in a warning."""
+    title = _note_block(notes=("x" * 400,))
+    with pytest.raises(PageTooLarge, match="wide; the title block has"):
+        _note_lines(title, 300.0, 3.5)
+    with pytest.raises(PageTooLarge):
+        title_height(title, 300.0)
+
+
+def test_empty_note_raises():
+    """A note with no text is a programming error, as an empty warning is."""
+    for note in ("", "   "):
+        with pytest.raises(ValueError, match="no text"):
+            _note_lines(_note_block(notes=(note,)), 300.0, 3.5)
+        with pytest.raises(ValueError, match="no text"):
+            title_height(_note_block(notes=(note,)), 300.0)
+
+
+def test_note_is_plain(tmp_path):
+    """FR-20: the note is plain text like the number rows, not the warnings' style: the
+    same size, anchor and angle, no marked group, and the page has no colour operators
+    at all (the PDF is black on white)."""
+    title = _note_block(warnings=("A warning.",), notes=(STAY_NOTE,))
+    items = title_block_items(title, MARGIN, MARGIN, 400.0)
+    texts = [i for i in items if isinstance(i, Text)]
+    note = [t for t in texts if t.text in _note_lines(title, 400.0, 3.5)]
+    number = next(t for t in texts if t.text == "Number 0")
+    assert len(note) == 1 and type(note[0]) is Text
+    assert (note[0].size, note[0].anchor, note[0].angle_deg) == (
+        number.size, "start", number.angle_deg)
+    path = _sheet(tmp_path, HW1["values"], "plain")
+    for stream in pdf_tools.content_streams(path.read_bytes()):
+        drawn = re.sub(pdf_tools.TEXT_OBJECT, "", stream.removeprefix("0 G 0 g\n"))
+        assert not re.search(r"\b(rg|RG|g|G|k|K|sc|SC|scn|SCN)\b", drawn)
+    for stream in pdf_tools.content_streams(path.read_bytes())[1:]:
+        [(tags, *_)] = [r for r in pdf_tools.text_runs(stream) if r[1] == _note_rows(stream)[0][0]]
+        assert not tags
+
+
+def test_note_rows_follow_warning_rows():
+    """FR-21: the note rows start under the last warning row, one row apart, with no
+    prefix, and the block's last rows."""
+    title = _note_block(warnings=("One.", "Two."), notes=(STAY_NOTE,))
+    width = 150.0
+    items = title_block_items(title, MARGIN, MARGIN, width)
+    ys = {t.text: t.at[1] for t in items if isinstance(t, Text) and t.at[0] == MARGIN + 5.0}
+    warn = [ys["Warning: One."], ys["Warning: Two."]]
+    lines = _note_lines(title, width, 3.5)
+    assert len(lines) > 1 and not lines[0].startswith("Warning")
+    assert [ys[line] for line in lines] == pytest.approx(
+        [warn[1] - TITLE_ROW * (i + 1) for i in range(len(lines))])
+    assert min(ys.values()) == ys[lines[-1]]
+    assert MARGIN < ys[lines[-1]]
+
+
+def test_note_does_not_leak_to_page_1():
+    """FR-17: a title block without notes stays without them through shortened_title (which
+    copies it with replace()), and the overview made from it has no note row; the sheet's
+    page 1 is checked whole in test_pages_2_and_3_carry_stay_note."""
+    title = _note_block()
+    assert title.notes == ()
+    assert shortened_title(title, 5, 3.0, 297.0 - 30).notes == ()
+    long_name = replace(title, design_name="N" * 200)
+    assert shortened_title(long_name, 5, 3.0, 297.0 - 30).notes == ()
+    page = overview_page(_small_overview, title)
+    assert not any(isinstance(i, Text) and "Stays are drawn" in i.text for i in page.items)
+
+
+def test_note_labels_clear(tmp_path):
+    """FR-18 legibility: on pages 2 and 3 every note row lies inside the frame, clear of
+    every other text and drawn line, a row (6 mm) apart and the block's last rows, at the
+    defaults, with three warnings and with the plate dropout; page 3 wrapped narrow too."""
+    for name, values in (("defaults", defaults()), ("three", THREE_WARNINGS),
+                         ("plate", dict(defaults(), rear_dropout="plate"))):
+        path = _sheet(tmp_path, values, name)
+        streams = pdf_tools.content_streams(path.read_bytes())
+        for stream in streams[1:]:
+            x0, y0, x1, y1 = pdf_tools.title_frame(stream)
+            found, paths, rows = (pdf_tools.text_runs(stream), pdf_tools.stroked_paths(stream),
+                                  _note_rows(stream))
+            assert rows
+            for text, origin, size in rows:
+                quad = pdf_tools.run_quad(origin, 0, text_width(text, size), size, 0.2)
+                assert all(x0 <= x <= x1 and y0 <= y <= y1 for x, y in quad), text
+                for _, other, other_size, other_origin, angle in found:
+                    if (other, other_origin) != (text, origin):
+                        box = pdf_tools.run_quad(other_origin, angle,
+                                                 text_width(other, other_size), other_size, 0.2)
+                        assert not pdf_tools.overlap(quad, box), (text, other)
+                for tags, _, closed, pts in paths:
+                    for seg in zip(pts, pts[1:] + (pts[:1] if closed else [])):
+                        assert not pdf_tools.overlap(quad, list(seg)), (text, tags)
+            ys = [origin[1] for _, origin, _ in rows]
+            assert ys == pytest.approx([ys[0] - TITLE_ROW * i for i in range(len(ys))])
+            assert ys[-1] == pytest.approx(
+                min(o[1] for tags, _, _, o, _ in found if not tags), abs=1e-3)
+
+
+def test_note_with_plate_style(tmp_path):
+    """FR-20: the plate dropout style (a wider page 3) still carries the note on page 3
+    and on page 2."""
+    path = _sheet(tmp_path, dict(defaults(), rear_dropout="plate"), "plate")
+    for stream in pdf_tools.content_streams(path.read_bytes())[1:]:
+        assert " ".join(t for t, _, _ in _note_rows(stream)) == STAY_NOTE
