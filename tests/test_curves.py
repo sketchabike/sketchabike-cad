@@ -167,7 +167,7 @@ def test_straight_numbers_unchanged(layout, taper):
     """Review focus 1: with every offset 0 every number equals the value recorded before
     curves (tests/data/straight_numbers.json), exactly; chord_length is new and equals the
     tube length; no tube carries a bend."""
-    changes = {"layout": layout}
+    changes = {"layout": layout, "seat_stay_offset": 25.0}  # as recorded: then the default
     if taper == "plain":
         changes.update(chainstay_taper_length=0.0, seat_stay_taper_length=0.0)
     frame = solved(**changes)

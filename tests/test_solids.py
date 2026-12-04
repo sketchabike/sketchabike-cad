@@ -490,7 +490,9 @@ def test_defaults_unchanged(layout, stays):
     straight; the default stay tapers (PRD 5.2), so for it the volume is that less what the
     taper removes (`_taper_delta`, from the inputs)."""
     tapered = stays == "tapered"
-    _, values, parts = _model(layout, **PLATES, **({} if tapered else STRAIGHT_STAYS))
+    # The volumes were measured at a seat stay offset of 25, then the default: pinned.
+    _, values, parts = _model(layout, seat_stay_offset=25.0, **PLATES,
+                              **({} if tapered else STRAIGHT_STAYS))
     assert (values["ss_overlap"], values["ss_top_style"], values["ss_cap_angle"]) == \
         (8.0, "capped", 0.0)
     for stay in STAYS:
@@ -500,14 +502,14 @@ def test_defaults_unchanged(layout, stays):
         assert _volume(parts[stay]) == pytest.approx(want, rel=1e-6), stay
 
 
-@pytest.mark.parametrize("layout, hand_tip", [("diamond", 492.2717), ("hellenic", 585.3380)])
+@pytest.mark.parametrize("layout, hand_tip", [("diamond", 490.3887), ("hellenic", 585.3380)])
 @pytest.mark.parametrize("stay", STAYS)
 def test_cap_plane_tilt(layout, hand_tip, stay):
     """FR-5a: a capped stay is cut by the cap plane. At ss_overlap 2 and a cap angle of +30
     degrees the tilted cap's far edge is clear of the tube the stays join (the seat tube on
     a diamond, the top tube on a Hellenic). So the stay's farthest material along its axis
     from its dropout end, read from the solid's mesh, is the hand value L + (OD/2) tan 30,
-    within 0.01 mm: 487.6529 + 8 tan 30 = 492.2717 (diamond) and 580.7191 + 8 tan 30 =
+    within 0.01 mm: 485.7699 + 8 tan 30 = 490.3887 (diamond) and 580.7191 + 8 tan 30 =
     585.3380 (Hellenic), with L the stay's true length between its solved nodes. That is the
     length to tip (seat_stay_tip). The cap face is that plane: at points on it across the
     stay, outside the joined tube by MARGIN, MARGIN beyond the plane is empty and MARGIN
@@ -535,8 +537,8 @@ def test_cap_plane_tilt(layout, hand_tip, stay):
 
 # The length to tip at ss_overlap 12, capped at -30 degrees (diamond, PRD defaults
 # otherwise), from the independent sampling oracle `_oracle_tip` in tests/test_stay_tops.py,
-# which samples the bar's end without length_to_tip: 492.99734764.
-ORACLE_TIP_12_MINUS_30 = 492.9973
+# which samples the bar's end without length_to_tip: 491.11566468.
+ORACLE_TIP_12_MINUS_30 = 491.1157
 
 
 @pytest.mark.parametrize("stay", STAYS)
@@ -1130,7 +1132,9 @@ def test_plate_style_unchanged(layout, name, stays):
     taper removes (`_taper_delta`, from the inputs) and its box lies inside the straight
     one's; every other part is as measured."""
     tapered = stays == "tapered"
-    _, values, parts = _model(layout, **PLATES, **({} if tapered else STRAIGHT_STAYS))
+    # Measured at a seat stay offset of 25, then the default: pinned.
+    _, values, parts = _model(layout, seat_stay_offset=25.0, **PLATES,
+                              **({} if tapered else STRAIGHT_STAYS))
     volume, low, size = PARTS_BEFORE_DROPOUT_STYLES[layout, name]
     base = name.rsplit("_", 1)[0]
     stay = tapered and base in ("chainstay", "seat_stay")

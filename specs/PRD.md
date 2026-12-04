@@ -146,7 +146,7 @@ They are checked against BikeCAD's conventions when the BikeCAD format is examin
 | `lower_stack` | Crown race seat to head tube bottom face, along the axis | 12 |
 | `rear_wheel_radius`, `front_wheel_radius` | Outside radius of wheel plus tyre; used for BB height and trail only | 340, 340 |
 | `layout` | `diamond` or `hellenic` | diamond |
-| `seat_stay_offset` (diamond) | Seat stay/seat tube intersection, along the seat tube, from the seat tube/top tube intersection: down toward the BB when positive, up the seat tube extension when negative | 25 |
+| `seat_stay_offset` (diamond) | Seat stay/seat tube intersection, along the seat tube, from the seat tube/top tube intersection: down toward the BB when positive, up the seat tube extension when negative | 28 |
 | `hellenic_offset` (Hellenic) | Seat stay/top tube intersection forward of the seat tube/top tube intersection, along the top tube | 120 |
 
 Tube sizes, typed per tube **[U]**: outside diameter and optional wall for top tube, down
@@ -368,13 +368,15 @@ IDs are stable; every test names the requirement it covers.
     below the seat tube's top end; it must be at least 1 mm below it, along the seat tube
     (...)." The solid's top is the rim of its end plane through the top node: a capped stay's
     cap at its full extent (`ss_cap_angle`), a butted stay's square end, or a wrap-around's
-    ring tube (its radius above the ring's plane);
+    ring tube (its radius above the ring's plane). The check counts the end's full rim,
+    including any part that the mitre to the seat tube later removes: it is conservative, and
+    may refuse a few extreme designs whose mitred top is actually lower;
   - the stay's solid within 1 mm of the BB shell's outer surface (a cylinder of
     `bb_shell_od` and `bb_shell_width`, centred on the BB): "The seat stay's solid is G mm from
     the BB shell's outer surface; it must be at least 1 mm clear of it (...).";
   the offset beyond the seat tube (above) and the near-parallel refusal (FR-5a) apply to a
   negative offset as they do to a positive one. A wrap-around above the top tube is also
-  refused when it comes within 1 mm of the top tube, below.
+  refused when it cuts into the top tube, below.
   And **[P]**, for a wrap-around seat stay top (FR-5a), the style input named first in each,
   in the same words:
   - the Hellenic layout: "A wrap-around seat stay top needs the diamond layout, as the stays
@@ -399,10 +401,13 @@ IDs are stable; every test names the requirement it covers.
     guard: with a round ring V's centre is √((s/2)² + t²), never less than s/2, which is that
     distance);
   - the wrap's surface (the ring, the joins and the stay's legs, each at its outside diameter
-    there) within 1 mm of the top tube or the down tube, the least distance between centre
-    lines less the two radii, "The wrap-around seat stay overlaps the {tube} by G mm; it needs
-    at least 1 mm (...)" or "... clears the {tube} by only G mm ...", naming the offset, the
-    join radius, the overlap, the stay's and that tube's ODs and what places that tube;
+    there) cutting into the top tube, or within 1 mm of the down tube, the least distance
+    between centre lines less the two radii. The wrap may touch the top tube, or be brazed to
+    it: it is refused there only at a surface distance below 0, "The wrap-around seat stay cuts
+    into the top tube by G mm; it may touch it but not cut in (...)". The down tube keeps its
+    1 mm: "The wrap-around seat stay overlaps the down tube by G mm; it needs at least 1 mm
+    (...)" or "... clears the down tube by only G mm ...". Each names the offset, the join
+    radius, the overlap, the stay's and that tube's ODs and what places that tube;
   - the join or a leg of the stay (not the ring, which is at the designed overlap by
     construction) inside the seat tube by more than `ss_overlap`;
   - a taper longer than the stay up to the ring (the taper must end before the ring): the
@@ -534,8 +539,8 @@ IDs are stable; every test names the requirement it covers.
     join plus πs/2.
     Numbers: `tube_length:seat_stay_l` and `_r` are the whole tube's developed length;
     `seat_stay_tip` is absent. `ss_cap_angle` is ignored. The refusals are in FR-5. At the
-    default `seat_stay_offset` of 25 mm the ring would overlap the top tube by about 1.3 mm,
-    so a wrap-around needs an offset of about 27.4 mm or more at the defaults (more for a larger top tube) **[P]**.
+    default `seat_stay_offset` of 28 mm the wrap clears the top tube; it is refused only when
+    it cuts in, which at the other defaults is below an offset of about 26.4 mm **[P]**.
   - The cap angle is measured from square to the stay **[U]**. A positive angle tilts the cap
     toward level, in the stay's side-view plane **[P]**. For a bent stay (5.2) "the stay" is
     its end leg at the top node: the cap plane, and the plane of a butted top, pass through

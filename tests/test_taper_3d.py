@@ -74,7 +74,9 @@ def test_tapered_tube_volume(at_start):
 def test_straight_stl_unchanged():
     """FR-5 straight invariance: the default design's STL has the volume and the triangle
     count it had before tubes followed their tapers."""
-    values = dict(defaults(), **STRAIGHT_STAYS)  # the default stays taper (PRD 5.2)
+    # The default stays taper (PRD 5.2). The volume and count were recorded at a seat stay
+    # offset of 25, then the default: pinned.
+    values = dict(defaults(), seat_stay_offset=25.0, **STRAIGHT_STAYS)
     data = stl_bytes(solve(values), values, Path("."))
     tris = _triangles(data)
     assert len(tris) == DEFAULT_STL_TRIANGLES
@@ -87,7 +89,7 @@ def test_default_stl_follows_the_stay_tapers():
     cylinder shell over the taper length (computed here from the default inputs); the stays'
     dropout plates change with the smaller tang (their volumes, from part_solids); the other
     parts are the same."""
-    d = defaults()
+    d = dict(defaults(), seat_stay_offset=25.0)  # DEFAULT_STL_VOLUME was recorded at 25
     straight = dict(d, **STRAIGHT_STAYS)
     tube_delta = 0.0
     for name, count in (("seat_stay", 2), ("chainstay", 2)):

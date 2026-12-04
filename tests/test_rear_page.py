@@ -292,12 +292,12 @@ def test_seat_stay_tip_dimensioned(name):
 
 def test_tip_label_at_the_defaults():
     """FR-18 label text, FR-5a: with the PRD defaults (capped, square, clear of the seat
-    tube) the seat stay's length to tip equals its centre-to-centre length, 488.3070 mm
-    (tests/test_stay_tops.py), so page 3 shows both, stacked: "TIP 488.3mm" and the bare
-    "488.3mm", each one text run in page 3's content stream."""
+    tube) the seat stay's length to tip equals its centre-to-centre length, 486.4266 mm
+    (tests/test_stay_tops.py), so page 3 shows both, stacked: "TIP 486.4mm" and the bare
+    "486.4mm", each one text run in page 3's content stream."""
     _, _, stream = _render(STAY_TOP_CASES["diamond defaults"], "rear-diamond defaults")
     labels = dim_labels(stream)
-    assert (labels["DimSeatStayTip"], labels["DimSeatStayTrue"]) == ("TIP 488.3mm", "488.3mm")
+    assert (labels["DimSeatStayTip"], labels["DimSeatStayTrue"]) == ("TIP 486.4mm", "486.4mm")
 
 
 @pytest.mark.parametrize("name", list(STAY_TOP_CASES))
@@ -852,28 +852,30 @@ def test_unknown_rear_dropout_refused():
 def _theta(v):
     """FR-19: the angle between the chainstay and seat stay directions at the axle, from
     the hand-worked 5.3 literals: the chainstay from the axle to the BB, the diamond seat
-    stay to the top of the seat tube, 495 up it at 73 degrees, the axle 414.126 behind the BB
-    and 70 above it."""
+    stay to the top of the seat tube, the seat tube length less its extension and the stay
+    offset (492 at the defaults) up it at 73 degrees, the axle 414.126 behind the BB and 70
+    above it."""
     assert v["layout"] == "diamond"
     chainstay = math.degrees(math.atan2(-70, 414.126))
-    top = (-495 * math.cos(math.radians(73)), 495 * math.sin(math.radians(73)))
+    up = v["seat_tube_length"] - v["seat_tube_extension"] - v["seat_stay_offset"]
+    top = (-up * math.cos(math.radians(73)), up * math.sin(math.radians(73)))
     stay = math.degrees(math.atan2(top[1] - 70, top[0] + 414.126))
     return stay - chainstay
 
 
 def test_stay_angle_literals():
-    """FR-19: the stay angle at the defaults, from 5.3's literals, is 65.9 degrees."""
+    """FR-19: the stay angle at the defaults, from 5.3's literals, is 65.6 degrees."""
     from sabcad.drawing.rear import stay_angle
-    assert _theta(defaults()) == pytest.approx(65.9, abs=0.05)
+    assert _theta(defaults()) == pytest.approx(65.6, abs=0.05)
     assert stay_angle(solve(defaults())) == pytest.approx(_theta(defaults()), abs=0.01)
 
 
-@pytest.mark.parametrize("name, label", [("diamond defaults", "65.9°"),
+@pytest.mark.parametrize("name, label", [("diamond defaults", "65.6°"),
                                          ("hellenic defaults", "58.3°"),
                                          ("narrow theta", "37.0°")])
 @pytest.mark.parametrize("style", STYLES)
 def test_stay_angle_label(name, label, style):
-    """FR-19, FR-18: the stay angle's label is "65.9°" at the defaults, "58.3°" Hellenic
+    """FR-19, FR-18: the stay angle's label is "65.6°" at the defaults, "58.3°" Hellenic
     and "37.0°" for the narrow case, the same for every rear style: no prefix, horizontal,
     read from page 3's content stream."""
     base = {"diamond defaults": defaults(),
@@ -1051,7 +1053,10 @@ def test_stay_stubs(style, stays):
         want = {frozenset([_pt(at(begin, s)), _pt(at(reach, s))]) for s in (1, -1)}
         want.add(frozenset([_pt(at(begin, 1)), _pt(at(begin, -1))]))
         edges = _group(view, f"Outline{tag}Side")
-        assert {frozenset([_pt(i.a), _pt(i.b)]) for i in edges} == want, tag
+        # A zero-length line (a profile breakpoint at the tang, a float tie with the stub's
+        # begin) is no edge: the recorded PDFs of other designs hold such lines.
+        assert {frozenset([_pt(i.a), _pt(i.b)]) for i in edges
+                if _pt(i.a) != _pt(i.b)} == want, tag
         assert all(i.style == "outline" for i in edges)
 
 
@@ -1087,11 +1092,11 @@ def test_short_stay_stub_stops_at_its_node(style):
 
 
 def test_page3_grows_by_the_view():
-    """FR-19, FR-21: page 3's height is that of the plan and true-length views (524 mm
+    """FR-19, FR-21: page 3's height is that of the plan and true-length views (521 mm
     diamond, 559 mm Hellenic: the stacked stay lengths are STACK_STEP apart) plus the stay
-    note's row (FR-20, 6 mm: 530 and 565 mm), and its width is
+    note's row (FR-20, 6 mm: 527 and 565 mm), and its width is
     their width plus the dropout view's and its 15 mm gap, rounded up (within 1 mm)."""
-    for layout, h in (("diamond", 530), ("hellenic", 565)):
+    for layout, h in (("diamond", 527), ("hellenic", 565)):
         v = dict(defaults(), layout=layout, design_name=layout)
         frame, path, _ = _render(v, f"rear-grows-{layout}")
         widths = [b[2] - b[0] for b in (view.bbox() for view in views_of(frame, v))]

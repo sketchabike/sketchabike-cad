@@ -313,7 +313,8 @@ def _hand_stay_angle(v: dict) -> float:
 # on the seat tube's line, so in side view the stay runs along the tube; the stays' sideways
 # spread is closed with the largest tubes (spacing 60 + 30 - 2 = 88 at the top, 96 at the
 # dropout, on a 90 mm O.L.D.), and the chainstays need an overhang (-10) to reach the shell.
-NEAR_PARALLEL = dict(defaults(), **STRAIGHT_STAYS, seat_angle=45.0, chainstay_length=99.0, bb_drop=70.0,
+# The case was tuned at a seat stay offset of 25 (then the default), so it is pinned there.
+NEAR_PARALLEL = dict(defaults(), **STRAIGHT_STAYS, seat_stay_offset=25.0, seat_angle=45.0, chainstay_length=99.0, bb_drop=70.0,
                      cs_inset_bb=-10.0, seat_tube_od=60.0, seat_stay_od=30.0, ss_overlap=1.0,
                      rear_old=90.0, cs_spacing_dropout=90.0, ss_spacing_dropout=96.0)
 STAY_ANGLE_INPUTS = ("layout", "seat_angle", "chainstay_length", "bb_drop", "seat_stay_offset")

@@ -6,7 +6,7 @@
 It is closed on load; its fields are a grid of one row per tube (name, tapered end, end
 diameter, taper length) whose inputs keep their ids and their full labels; on a phone each
 tube's fields stack under its name. Typing in it updates the drawing like any other input,
-and a version-4 design file loaded and saved again is written as version 6.
+and a version-4 design file loaded and saved again is written as version 7.
 """
 
 import json
@@ -131,7 +131,7 @@ def _v4_file(tmp_path):
     """A version-4 file, the defaults without taper or bend keys, as format 4 wrote them, and the
     values it migrates to: every taper straight."""
     values = {k: v for k, v in defaults().items()
-              if "_taper_" not in k and "_bend" not in k}
+              if "_taper_" not in k and "_bend" not in k and k != "ss_wrap_radius"}
     path = tmp_path / "old.sabcad.json"
     path.write_text(json.dumps({"format_version": 4, "values": values}), encoding="utf-8")
     migrated = dict(defaults())
@@ -142,7 +142,7 @@ def _v4_file(tmp_path):
 
 
 def test_v4_file_round_trip(page, site, tmp_path):
-    """FR-13, FR-30: a version-4 file loads straight, saves as format 6, and loading the
+    """FR-13, FR-30: a version-4 file loads straight, saves as format 7, and loading the
     saved file gives the same drawing."""
     path, migrated = _v4_file(tmp_path)
     open_ready(page, site)
@@ -153,7 +153,7 @@ def test_v4_file_round_trip(page, site, tmp_path):
     first = side_is(page, migrated)
     saved = Path(download(page, "Save JSON").path())
     text = saved.read_text(encoding="utf-8")
-    assert json.loads(text)["format_version"] == 6
+    assert json.loads(text)["format_version"] == 7
     assert text == to_json(migrated)
     page.goto(site)
     wait_text(page, "#numbers", core_text(migrated))
@@ -183,7 +183,8 @@ def test_invalid_taper_while_closed_shows_problem_only(page, site):
 def _v4_autosave(**changed) -> dict:
     """What autosave stored before tapers: the form's values without the taper keys."""
     values = {**defaults(), **changed}
-    return {k: v for k, v in values.items() if "_taper_" not in k and "_bend" not in k}
+    return {k: v for k, v in values.items()
+            if "_taper_" not in k and "_bend" not in k and k != "ss_wrap_radius"}
 
 
 def _as_shown(values: dict) -> dict:

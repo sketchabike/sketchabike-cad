@@ -39,7 +39,7 @@ Seat tube length (mm): 540.0
 Head tube length (mm): 140.0
 Chainstay tube, true 3D (mm): 423.0
 Chainstay spacing at BB (mm): 40.1
-Seat stay tube, true 3D (mm): 488.3
+Seat stay tube, true 3D (mm): 486.4
 Seat stay spacing at top (mm): 28.6
 Seat stay overlap (mm): 8.0
 Fork blade tube, true 3D (mm): 370.4
@@ -257,7 +257,10 @@ def test_load_roundtrip_and_refusals(tmp_path):
 def test_stl(tmp_path):
     """FR-30: the STL passes the same check the command line applies."""
     from sabcad_3d.stl import check_stl
-    reply = run(tmp_path, op="stl", values=defaults())
+    # Offset 25 as before the default moved: the 3D engine's STL bytes depend on the designs
+    # built before in the process, and the recorded digests of later tests (test_curve_3d) are
+    # of that sequence.
+    reply = run(tmp_path, op="stl", values=dict(defaults(), seat_stay_offset=25.0))
     assert reply["file"] == "Untitled.stl"
     check_stl(tmp_path / reply["file"])
     assert sorted(p.name for p in tmp_path.iterdir()) == ["Untitled.stl", "reply.json"]

@@ -50,7 +50,8 @@ def test_straight_stl_unchanged(name, tmp_path):
     """FR-5 straight invariance: with every offset 0 the STL is byte for byte what it was
     before bent tubes (a straight tube keeps its cylinder and cone path)."""
     digest, changes = STRAIGHT_STL_SHA256[name]
-    values = dict(defaults(), **changes)
+    # Recorded at a seat stay offset of 25, then the default: pinned.
+    values = dict(defaults(), seat_stay_offset=25.0, **changes)
     assert hashlib.sha256(stl_bytes(solve(values), values, tmp_path)).hexdigest() == digest
 
 

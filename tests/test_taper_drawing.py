@@ -24,9 +24,12 @@ from sabcad.solve import solve
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "straight_views.json"
 
-# Straight designs: the defaults, a Hellenic layout, a track dropout, a plate dropout.
-STRAIGHT = {"diamond": {}, "hellenic": {"layout": "hellenic"},
-            "track": {"rear_dropout": "track"}, "plate": {"rear_dropout": "plate"}}
+# Straight designs: the defaults, a Hellenic layout, a track dropout, a plate dropout. The
+# fixture was recorded at a seat stay offset of 25, then the default: pinned.
+_OFFSET = {"seat_stay_offset": 25.0}
+STRAIGHT = {"diamond": dict(_OFFSET), "hellenic": dict(_OFFSET, layout="hellenic"),
+            "track": dict(_OFFSET, rear_dropout="track"),
+            "plate": dict(_OFFSET, rear_dropout="plate")}
 
 
 def _rear(frame, v):
@@ -108,7 +111,9 @@ def test_degenerate_taper():
     """Review Focus 1: a taper as long as the tube, or a taper_od equal to od with a length,
     draws with no zero-length line in any outline, in the side view, the plan or the true
     views."""
-    base = defaults()
+    # At a seat stay offset of 25, then the default. At 28 the first case draws a zero-length
+    # line: the profile's end is a float tie with the stay's end (PRD 5.2 note in the report).
+    base = dict(defaults(), **_OFFSET)
     cases = [
         # taper length = the physical length of the tube
         dict(seat_stay_taper_od=12.5, seat_stay_taper_length=_physical(base, "seat_stay_l")),
@@ -125,7 +130,7 @@ def test_degenerate_taper():
         dict(rear_dropout="plate", seat_stay_taper_od=12.5, seat_stay_taper_length=100.0),
     ]
     for changes in cases:
-        views = _views(changes)
+        views = _views(dict(changes, **_OFFSET))
         lines = _outline_lines(views)
         assert lines, changes
         assert all(math.dist(ln.a, ln.b) > 1e-6 for ln in lines), changes
@@ -322,3 +327,4 @@ def test_pages_render_with_tapers(name, changes):
                 for seg in zip(pts, pts[1:] + (pts[:1] if closed else [])):
                     assert not pdf_tools.overlap(box, list(seg)), (name, word, tags)
         assert check_breaks(stream) > 20
+

@@ -558,34 +558,37 @@ const autosave = {
 // Autosaved values of an older format become the current set, as the core migrates a design
 // file of that version (FR-13, design_io): a chain of upgrades, oldest first. A set is
 // upgraded only if it is exactly the parameters of its format (every one but those of the
-// groups added since, and nothing else); it then goes through every upgrade from there on.
-// The key names and defaults come from the groups of params, never from a list here. Any
-// other values are returned as they are, for fits to judge.
+// inputs added since, and nothing else); it then goes through every upgrade from there on.
+// The key names and defaults come from params: the inputs of a group an upgrade adds, or, for
+// an input added to an existing group, the one name an upgrade lists. Any other values are
+// returned as they are, for fits to judge.
 //   Version 4 -> 5 adds the Tapers group: per tube its default tapered end, its outside
 //     diameter as stored (a number or the text typed) as the end diameter, and a length of 0.
 //   Version 5 -> 6 adds the Curves group: every key at its default (offsets 0, no bend).
+//   Version 6 -> 7 adds ss_wrap_radius, in the Rear triangle group, at its default (30).
 const UPGRADES = [
-  {adds: 'Tapers', fill: (p, values) => {
+  {adds: (p) => p.group === 'Tapers', fill: (p, values) => {
     const tube = p.name.replace(/_taper_(end|od|length)$/, '');
     if (p.name === `${tube}_taper_end`) return p.default;
     if (p.name === `${tube}_taper_od`) return values[`${tube}_od`];
     return 0;
   }},
-  {adds: 'Curves', fill: (p) => p.default},
+  {adds: (p) => p.group === 'Curves', fill: (p) => p.default},
+  {adds: (p) => p.name === 'ss_wrap_radius', fill: (p) => p.default},
 ];
 
 function upgradeAutosave(params, values) {
   if (typeof values !== 'object' || values === null || Array.isArray(values)) return values;
   for (let first = 0; first < UPGRADES.length; first++) {
-    const newer = new Set(UPGRADES.slice(first).map((u) => u.adds));
-    const old = params.filter((p) => !newer.has(p.group));
+    const newer = UPGRADES.slice(first).map((u) => u.adds);
+    const old = params.filter((p) => !newer.some((adds) => adds(p)));
     if (Object.keys(values).length !== old.length
         || !old.every((p) => Object.hasOwn(values, p.name))) {
       continue;
     }
     let upgraded = {...values};
     for (const {adds, fill} of UPGRADES.slice(first)) {
-      const added = params.filter((p) => p.group === adds);
+      const added = params.filter(adds);
       upgraded = {...upgraded, ...Object.fromEntries(added.map((p) => [p.name, fill(p, upgraded)]))};
     }
     return upgraded;

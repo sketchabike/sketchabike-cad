@@ -171,7 +171,7 @@ def test_cap_angle_drawn_only_when_capped(page, site):
 
 def test_seat_stay_top_inputs(page, site):
     """FR-5a, FR-15b, FR-30: the Rear triangle group holds the three inputs: the overlap
-    (8.00), the top style (a choice, Capped or Butted, Capped chosen) and the cap angle
+    (8.00), the top style (a choice, Capped, Butted or Wrap-around, Capped chosen) and the cap angle
     (0.00). The overlap's and the cap angle's tooltips give the range, then the hint on its
     own line."""
     page.set_viewport_size({"width": 1280, "height": 800})
@@ -187,7 +187,7 @@ def test_seat_stay_top_inputs(page, site):
                  "sideways overlap of each stay on the tube it joins")
     expect(style).to_have_value("capped")
     assert style.evaluate("(s) => [...s.options].map((o) => [o.value, o.text])") == [
-        ["capped", "Capped"], ["butted", "Butted"]]
+        ["capped", "Capped"], ["butted", "Butted"], ["wraparound", "Wrap-around"]]
     expect(angle).to_have_value("0.00")
     expect(angle).to_have_attribute(
         "title", "-30 to 60 deg, in steps of 0.01\n"

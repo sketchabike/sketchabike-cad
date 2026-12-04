@@ -21,12 +21,14 @@ from sabcad.validate import check
 
 TODAY = "2026-12-04"
 BENT = dict(seat_stay_bend1_offset=9.0, seat_stay_bend2_offset=-6.0)
+# The recorded values were made at a seat stay offset of 25, then the default; the two cases
+# that did not set it pin it, so the baseline still shows nothing else moved.
 CASES = {
-    "diamond-default": {},
+    "diamond-default": dict(seat_stay_offset=25.0),
     "diamond-offset-0-ext-60": dict(seat_stay_offset=0.0, seat_tube_extension=60.0),
     "diamond-offset-100": dict(seat_stay_offset=100.0),
     "diamond-offset-300": dict(seat_stay_offset=300.0),
-    "diamond-capped-12.5-bent": dict(ss_cap_angle=12.5, **BENT),
+    "diamond-capped-12.5-bent": dict(ss_cap_angle=12.5, seat_stay_offset=25.0, **BENT),
     "diamond-butted": dict(ss_top_style="butted", seat_stay_offset=60.0),
     "hellenic-default": dict(layout="hellenic"),
 }

@@ -196,7 +196,7 @@ def test_design_numbers_at_the_defaults():
     39.7 degrees, t = 10.8 mm for rho = 30, V's centre 17.9 mm from the axis against 14.3
     needed. They aim the stay at L; the stay aims at V, so the construction's own turn is
     about a degree larger (40.6), t 11.1 and V 18.1: within a degree and half a millimetre."""
-    v = dict(defaults(), ss_top_style="wraparound")  # offset 25: solve only, no refusals
+    v = dict(defaults(), ss_top_style="wraparound", seat_stay_offset=25.0)  # solve only
     nodes = solve(v).nodes
     a, top = nodes["ss_dropout_l"], nodes["ss_top_l"]
     theta_l = math.acos(dot(unit(sub(top, a)), FORWARD))
@@ -446,38 +446,47 @@ def _clear(**changes):
     return check(vals(**changes))
 
 
-def test_top_tube_clearance_limit():
-    """FR-5: the ring or a join within 1 mm of the top tube is refused. The limit in
-    seat_stay_offset is located by search, then checked by hand: at the limit the surface
-    distance (dense samples of the path against the top tube's segment, less the radii 14.3 and
-    8) is 1 mm; just beyond it the design is refused, naming the style input first, and just
-    short of it, accepted."""
-    def accepted(offset):
-        frame, problems = check(vals(seat_stay_offset=offset))
-        assert all("top tube" in p.message for p in problems), messages(problems)
-        return frame is not None
-    good, bad = _edge(accepted, 20.0, 60.0)  # accepted from `good` up
-    v = vals(seat_stay_offset=good)
+def _oracle_gap(offset):
+    """The surface distance of the wrap to the top tube at this offset, by the dense-sampling
+    oracle (not the validator)."""
+    v = vals(seat_stay_offset=offset)
     frame = solve(v)
-    gap = _surface_gap_to_tube(wrap.wrap_path(frame.nodes, v), frame.nodes["st_tt"],
-                               frame.nodes["tt_ht"], 28.6)
-    assert gap == pytest.approx(1.0, abs=0.01)
-    limit = (good + bad) / 2
-    inside, problems = check(vals(seat_stay_offset=round(limit + 0.01, 2)))
-    assert inside is not None, messages(problems)
-    outside, problems = check(vals(seat_stay_offset=round(limit - 0.01, 2)))
-    assert outside is None
+    return _surface_gap_to_tube(wrap.wrap_path(frame.nodes, v), frame.nodes["st_tt"],
+                                frame.nodes["tt_ht"], 28.6)
+
+
+def _offset_with_gap(target):
+    """The seat_stay_offset at which the oracle's surface distance to the top tube is `target`
+    (the distance grows with the offset), by bisection on the oracle."""
+    lo, hi = 20.0, 60.0
+    assert _oracle_gap(lo) < target < _oracle_gap(hi)
+    while hi - lo > 1e-7:
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if _oracle_gap(mid) < target else (lo, mid)
+    return (lo + hi) / 2
+
+
+@pytest.mark.parametrize("gap", [0.0, 0.5])
+def test_wrap_may_touch_the_top_tube(gap):
+    """FR-5: a wrap touching the top tube (surface distance 0) or nearer than 1 mm (0.5) is
+    accepted; the offsets are found by the oracle."""
+    offset = _offset_with_gap(gap + 0.003)  # a hair clear, for the oracle's own sampling slack
+    assert _oracle_gap(offset) == pytest.approx(gap, abs=0.01)
+    frame, problems = check(vals(seat_stay_offset=offset))
+    assert frame is not None, messages(problems)
+
+
+def test_wrap_cutting_into_the_top_tube_is_refused():
+    """FR-5: cutting in (surface distance -0.1 mm by the oracle) is refused, naming the style
+    input first and saying it cuts into the top tube."""
+    offset = _offset_with_gap(-0.1)
+    assert _oracle_gap(offset) == pytest.approx(-0.1, abs=0.01)
+    frame, problems = check(vals(seat_stay_offset=offset))
+    assert frame is None
     found = [p for p in problems if "top tube" in p.message]
     assert len(found) == 1 and found[0].params[0] == "ss_top_style"
     assert {"seat_stay_offset", "top_tube_od", "ss_wrap_radius"} <= set(found[0].params)
-    assert "overlaps" in found[0].message or "clears" in found[0].message
-
-
-def test_top_tube_clearance_default_offset_is_refused():
-    """At the default offset (25) the ring would cut the top tube: refused, by 1.3 mm."""
-    frame, problems = check(vals(seat_stay_offset=25.0))
-    assert frame is None
-    assert "overlaps the top tube by 1.3 mm" in messages(problems)[0]
+    assert "cuts into the top tube by 0.1 mm" in found[0].message
 
 
 def test_down_tube_clearance_limit():
@@ -717,7 +726,8 @@ def test_capped_and_butted_numbers_are_unchanged(key):
     """Capped and butted designs, straight and bent, on both layouts, give exactly the numbers
     and warnings recorded before wrap-around existed (tests/data/top_style_numbers.json)."""
     layout, style, shape = key.split("-")
-    v = dict(defaults(), layout=layout, ss_top_style=style,
+    # The recording was made at a seat stay offset of 25, then the default: pinned.
+    v = dict(defaults(), layout=layout, ss_top_style=style, seat_stay_offset=25.0,
              ss_cap_angle=12.5 if style == "capped" else 0.0)
     if shape == "bent":
         v.update(seat_stay_bend1_offset=9.0, seat_stay_bend2_offset=-6.0)

@@ -207,17 +207,17 @@ def test_spacing_at_or_below_zero_drawn_crossed():
 
 def test_seat_stay_tip_number():
     """FR-5a: the numbers carry seat_stay_tip, the seat stay's length to its tip (reference
-    values): at the defaults, capped and square, the stay's true length, 488.3070 on a
-    diamond and 581.2686 on a Hellenic; at overlap 2 with the cap at +30 degrees, 492.2717.
+    values): at the defaults, capped and square, the stay's true length, 486.4266 on a
+    diamond and 581.2686 on a Hellenic; at overlap 2 with the cap at +30 degrees, 490.3887.
     A butted top ignores the cap angle."""
     f = solve(defaults())
-    assert f.numbers["seat_stay_tip"] == pytest.approx(488.3070, abs=0.01)
+    assert f.numbers["seat_stay_tip"] == pytest.approx(486.4266, abs=0.01)
     assert f.numbers["seat_stay_tip"] == pytest.approx(f.numbers["tube_length:seat_stay_l"],
                                                        abs=1e-9)
     hellenic = solve(dict(defaults(), layout="hellenic"))
     assert hellenic.numbers["seat_stay_tip"] == pytest.approx(581.2686, abs=0.01)
     tilted = solve(dict(defaults(), ss_overlap=2.0, ss_cap_angle=30.0))
-    assert tilted.numbers["seat_stay_tip"] == pytest.approx(492.2717, abs=0.01)
+    assert tilted.numbers["seat_stay_tip"] == pytest.approx(490.3887, abs=0.01)
     butted = solve(dict(defaults(), ss_overlap=2.0, ss_cap_angle=30.0, ss_top_style="butted"))
     assert butted.numbers["seat_stay_tip"] == pytest.approx(
         butted.numbers["tube_length:seat_stay_l"], abs=1e-9)

@@ -41,7 +41,9 @@ _TUBES = tuple(p.name[:-5] for p in PARAMS if p.name.endswith("_wall"))
 F1_SPARE = 1.0  # mm: a tube must be longer than its tang by more than this
 SLOT_CLEARANCE = 1.5  # mm: the slot's edge clears a stay or blade by at least this
 BEND_CLEARANCE = 1.0  # mm: left and right bent tubes clear each other by at least this
-WRAP_CLEARANCE = 1.0  # mm: a wrap-around clears the top tube and the down tube by at least this
+# A wrap-around clears the down tube by at least this (surface to surface); it may touch the
+# top tube, and is refused there only when it cuts in (a clearance of 0).
+WRAP_CLEARANCE = {"top_tube": 0.0, "down_tube": 1.0}  # mm
 JOIN_CLEARANCE = 1.0  # mm: a seat stay's solid clears the seat tube's top end and the BB shell by this
 # An arc of radius R cut into steps of at most ARC_STEP of turn is off its chords by at most
 # its sagitta, R (1 - cos(ARC_STEP / 2)) (0.0076 mm at R = 200, 0.038 mm at R = 1000): the
@@ -473,8 +475,8 @@ def _wrap_problems(values: dict, frame: Frame) -> list[Problem]:
     named first, in this order: the join's start is too near the dropout tang (with no seat
     stay bend, the join is the stay's first arc: F3, FR-11); the join's corner V is closer to
     the seat tube's axis than the stay's overlap allows; the wrap's surface within
-    WRAP_CLEARANCE of the top tube or the down tube; the join or a leg of the stay inside the
-    seat tube by more than the designed overlap. Centre-line distances are taken on the
+    WRAP_CLEARANCE of the down tube, or cutting into the top tube; the join or a leg of the
+    stay inside the seat tube by more than the designed overlap. Centre-line distances are taken on the
     polyline of the path (curves.polyline), less each tube's radius at the closest points: a
     surface clearance."""
     geo = wrap_geometry(frame.nodes, values)
@@ -530,16 +532,21 @@ def _wrap_problems(values: dict, frame: Frame) -> list[Problem]:
         tube = next(t for t in frame.tubes if t.name == name)
         gap, radii = closest((n[pair[0]], n[pair[1]]), lambda p, t=tube: od_at_point(n, t, p),
                              skip_ring=False)
-        if gap - radii < WRAP_CLEARANCE - _EPS:
+        need = WRAP_CLEARANCE[name]
+        if gap - radii < need - _EPS:
             names = ("ss_top_style", "seat_stay_offset", "ss_wrap_radius", "ss_overlap",
                      "seat_stay_od", *places, *_bend_labels(values, "seat_stay"))
             names = tuple(dict.fromkeys(names))
             tube_name = name.replace("_", " ")
-            what = f"overlaps the {tube_name} by {radii - gap:.1f} mm" if gap < radii \
-                else f"clears the {tube_name} by only {gap - radii:.1f} mm"
-            problems.append(Problem(
-                names, f"The wrap-around seat stay {what}; it needs at least "
-                       f"{_fmt(WRAP_CLEARANCE)} mm ({', '.join(names)})."))
+            if need == 0.0:
+                message = (f"The wrap-around seat stay cuts into the {tube_name} by "
+                           f"{radii - gap:.1f} mm; it may touch it but not cut in")
+            else:
+                what = f"overlaps the {tube_name} by {radii - gap:.1f} mm" if gap < radii \
+                    else f"clears the {tube_name} by only {gap - radii:.1f} mm"
+                message = (f"The wrap-around seat stay {what}; it needs at least "
+                           f"{_fmt(need)} mm")
+            problems.append(Problem(names, f"{message} ({', '.join(names)})."))
 
     gap, radii = closest((n["bb"], n["seat_tube_top"]),
                          lambda p: od_at_point(n, seat, p), skip_ring=True)

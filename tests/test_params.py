@@ -86,7 +86,7 @@ def test_defaults_match_prd():
     assert d["seat_tube_length"] == 540 and d["top_tube_length"] == 550
     assert d["chainstay_length"] == 420 and d["bb_drop"] == 70
     assert d["rear_wheel_radius"] == 340 == d["front_wheel_radius"]
-    assert d["seat_stay_offset"] == 25 and d["hellenic_offset"] == 120
+    assert d["seat_stay_offset"] == 28 and d["hellenic_offset"] == 120
     assert d["rear_old"] == 135 and d["front_old"] == 100
     assert d["top_tube_od"] == 28.6 and d["top_tube_wall"] == 0.8
     assert d["steerer_wall"] == 2.0 and d["bb_shell_width"] == 68.0
@@ -191,7 +191,7 @@ EXPECTED = {
     "lower_stack": (12, 0, 300, "Front end"),
     "rear_wheel_radius": (340, 100, 500, "Geometry"),
     "front_wheel_radius": (340, 100, 500, "Geometry"),
-    "seat_stay_offset": (25, -300, 2000, "Rear triangle"),
+    "seat_stay_offset": (28, -300, 2000, "Rear triangle"),
     "hellenic_offset": (120, 0, 300, "Rear triangle"),
 }
 

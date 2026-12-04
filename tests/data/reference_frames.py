@@ -45,9 +45,11 @@ def _values(**overrides):
 # (specs/reference-frames.md, note on O.L.D. and FR-11): stay ends at y = +-64.5 on the
 # rear plate mid-plane (123 / 2 + 6 / 2), fork blade ends at y = +-(94 / 2 + 6 / 2) = +-50;
 # and the chainstay inset at the BB shell face, -2.98 (an overhang), which gives a derived
-# spacing at the BB just under 48 mm (PRD 5.4).
+# spacing at the BB just under 48 mm (PRD 5.4). The seat stay offset is 25, the value the
+# hand-worked seat stay junction and lengths were worked at; the PRD default has since moved
+# to 28.
 HW_INPUTS = _values(rear_old=123, front_old=94, cs_spacing_dropout=129,
-                    ss_spacing_dropout=129, cs_inset_bb=-2.98)
+                    ss_spacing_dropout=129, cs_inset_bb=-2.98, seat_stay_offset=25)
 
 HW1 = {
     "values": dict(HW_INPUTS, layout="diamond"),

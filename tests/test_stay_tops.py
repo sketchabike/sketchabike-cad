@@ -239,13 +239,13 @@ def test_cap_angle_of_90_or_more_refused():
 def test_length_to_tip_square():
     """FR-5a: at cap angle 0 the end is square at the top node. At the default overlap the
     stay's centre line is on the tube's surface, so part of the end's rim is outside the
-    tube, and the tip is the stay's true length: 488.3070 on a diamond and 581.2686 on a
+    tube, and the tip is the stay's true length: 486.4266 on a diamond and 581.2686 on a
     Hellenic (the top tube receives). A butted end is square at the node whatever the cap
     angle."""
     frame = _frame()
     stay = _stay(frame)
     length = math.dist(stay["dropout_end"], stay["top_node"])
-    assert _tip(frame) == pytest.approx(488.3070, abs=0.01)
+    assert _tip(frame) == pytest.approx(486.4266, abs=0.01)
     assert _tip(frame) == pytest.approx(length, abs=1e-9)
     for angle in (-30.0, 0.0, 45.0, 60.0):
         assert _tip(frame, "butted", angle) == pytest.approx(length, abs=1e-9), angle
@@ -254,12 +254,12 @@ def test_length_to_tip_square():
 
 def test_length_to_tip_tilted():
     """FR-5a: with overlap 2 the tilted cap's far edge is clear of the tube at +-30 degrees,
-    so the tip is L + 8 tan 30 = 492.2717 (L 487.6529), exactly, either way."""
+    so the tip is L + 8 tan 30 = 490.3887 (L 485.7699), exactly, either way."""
     frame = _frame(2.0)
     stay = _stay(frame)
     exact = math.dist(stay["dropout_end"], stay["top_node"]) + 8 * math.tan(math.radians(30))
     for angle in (-30.0, 30.0):
-        assert _tip(frame, "capped", angle) == pytest.approx(492.2717, abs=0.01), angle
+        assert _tip(frame, "capped", angle) == pytest.approx(490.3887, abs=0.01), angle
         assert _tip(frame, "capped", angle) == pytest.approx(exact, abs=1e-9), angle
 
 

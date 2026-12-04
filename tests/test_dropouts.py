@@ -20,10 +20,10 @@ T = 6.0  # the default plate thickness
 
 # The reference tube ends at the defaults, left side (x, y, z), diamond and Hellenic.
 REF_ENDS = {"chainstay_l": (-379.86, 66.32, 64.21),
-            "seat_stay_l": (-397.57, 67.05, 94.78),
+            "seat_stay_l": (-397.46, 67.03, 94.70),
             "fork_blade_l": (581.36, 51.54, 97.16)}
 HELLENIC_SEAT_STAY = (-394.42, 67.60, 92.43)
-REF_RADII = {"chainstay_l": 7.77, "seat_stay_l": 4.32, "fork_blade_l": 8.89}
+REF_RADII = {"chainstay_l": 7.77, "seat_stay_l": 4.30, "fork_blade_l": 8.89}
 
 
 def _old(tube):

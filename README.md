@@ -137,7 +137,7 @@ numbers are defined in section 5.3. Three sets of inputs need a word:
 
   The stays' centre spacing at the top follows from these and is shown as "Seat stay spacing
   at top". Page 3 of the PDF also dimensions the seat stay's length to its tip, labelled "TIP"
-  (e.g. "TIP 488.3mm"), beside the bare centre-to-centre length, and, for a capped top, the
+  (e.g. "TIP 486.4mm"), beside the bare centre-to-centre length, and, for a capped top, the
   cap angle.
 
   Each stay must overlap its tube by at least 1 mm on both sides. An overlap so large that a

@@ -187,7 +187,9 @@ def test_v4_file_migrates_straight(layout):
     """FR-13: a version-4 file loads, gains every taper key as straight, solves as before,
     and saves as version 7 (which also gives it every bend key, straight, and the wrap
     radius)."""
-    values = dict(defaults(), layout=layout, chainstay_od=23.5, head_tube_od=40.0)
+    # V4_NUMBERS were recorded at a seat stay offset of 25, then the default: pinned.
+    values = dict(defaults(), layout=layout, chainstay_od=23.5, head_tube_od=40.0,
+                  seat_stay_offset=25.0)
     v4 = {k: v for k, v in values.items()
           if "_taper_" not in k and "_bend" not in k and k != "ss_wrap_radius"}
     assert len(v4) == len(values) - 24 - 24 - 1
