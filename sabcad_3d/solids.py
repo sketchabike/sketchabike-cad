@@ -49,6 +49,7 @@ from pythonscad import cube, cylinder, export, polygon, polyhedron
 from sabcad.curves import path_of
 from sabcad.dropouts import (PLATE, PLATE_HEIGHT, PLATE_LENGTH, TANG_TUBES, Shape,
                                dropout_shape, plate_mid, shape_polygons, tube_end)
+from sabcad.joints import MITRES
 from sabcad.layouts import LAYOUTS
 from sabcad.model import Frame, Vec3
 from sabcad.outputs import write_checked
@@ -70,18 +71,6 @@ CAP_OVERRUN = 1.0  # mm a capped tube runs past its cap plane before the plane c
 # bend takes 7 rings, a 90 degree one 30.
 SWEEP_STEP = math.radians(3.0)
 
-# Mitred tube -> ((node at the joint, receiver), ...) (PRD 6.3, 3D conventions). The
-# "stay receiver" is the layout's receiving tube (Layout.receiving_tube): the seat tube on
-# a diamond, the top tube on a Hellenic.
-MITRES = {
-    "seat_tube": (("bb", "bb_shell"),),
-    "down_tube": (("bb", "bb_shell"), ("dt_ht", "head_tube")),
-    "top_tube": (("st_tt", "seat_tube"), ("tt_ht", "head_tube")),
-    "chainstay_l": (("cs_bb_l", "bb_shell"),),
-    "chainstay_r": (("cs_bb_r", "bb_shell"),),
-    "seat_stay_l": (("ss_top_l", "stay receiver"),),
-    "seat_stay_r": (("ss_top_r", "stay receiver"),),
-}
 # Tubes whose start (their top node) is a seat stay top, capped or butted (FR-5a).
 STAY_TOPS = ("seat_stay_l", "seat_stay_r")
 
