@@ -488,7 +488,9 @@ def test_down_tube_clearance_limit():
 
     def accepted(offset):
         frame, problems = check(vals(**base, seat_stay_offset=offset))
-        assert all("down tube" in p.message for p in problems), messages(problems)
+        # Near the BB the shell's own 1 mm clearance (the seat stay offset's limit) also speaks.
+        assert all("down tube" in p.message or "BB shell" in p.message
+                   for p in problems), messages(problems)
         return frame is not None
     good, bad = _edge(accepted, 200.0, 300.0)  # accepted up to `good`
     v = vals(**base, seat_stay_offset=good)

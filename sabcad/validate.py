@@ -19,12 +19,13 @@ from sabcad.dropouts import (
     tang_circle,
     tube_band,
 )
-from sabcad.curves import active, arc_middles, bend_names, path_of, polyline
+from sabcad.curves import ARC_STEP, BendError, active, arc_middles, bend_names, leg_direction, path_of, polyline
 from sabcad.layouts import LAYOUTS
 from sabcad.model import DesignWarning, Frame, SolveError, Vec3
 from sabcad.params import BENDABLE, PARAMS, by_name
+from sabcad.search import golden_argmax
 from sabcad.solve import solve
-from sabcad.stay_tops import WRAPAROUND, stay_top_warnings
+from sabcad.stay_tops import WRAPAROUND, built_cap_angle, cap_normal, cap_offset, stay_top_warnings
 from sabcad.tapers import (
     developed_length,
     end_od,
@@ -41,7 +42,11 @@ F1_SPARE = 1.0  # mm: a tube must be longer than its tang by more than this
 SLOT_CLEARANCE = 1.5  # mm: the slot's edge clears a stay or blade by at least this
 BEND_CLEARANCE = 1.0  # mm: left and right bent tubes clear each other by at least this
 WRAP_CLEARANCE = 1.0  # mm: a wrap-around clears the top tube and the down tube by at least this
-POLYLINE_SLACK = 0.002  # mm: an arc cut into 1 degree steps is off its chords by less than this
+JOIN_CLEARANCE = 1.0  # mm: a seat stay's solid clears the seat tube's top end and the BB shell by this
+# An arc of radius R cut into steps of at most ARC_STEP of turn is off its chords by at most
+# its sagitta, R (1 - cos(ARC_STEP / 2)) (0.0076 mm at R = 200, 0.038 mm at R = 1000): the
+# slack of a check made on the polyline is this factor times the largest radius it covers.
+SAGITTA = 1 - math.cos(ARC_STEP / 2)
 SHARP_RADIUS = 3.0  # a bend radius below this many outside diameters is warned
 TANGENT_WARN_DEG = 15.0  # an end tangent further than this off its chord is warned
 # Per tube with a tang: its end, its dropout input, and its words in the texts.
@@ -323,7 +328,122 @@ def _post_solve(values: dict, frame: Frame) -> list[Problem]:
     problems += _bend_problems(values, frame)
     if values["ss_top_style"] == WRAPAROUND:
         problems += _wrap_problems(values, frame)
+    if frame.layout == "diamond" and values["seat_stay_offset"] <= frame.numbers["seat_tube_ctc"]:
+        problems += _stay_join_problems(values, frame)
     return problems
+
+
+def _unit(v: Vec3) -> Vec3:
+    length = math.sqrt(sum(x * x for x in v))
+    return tuple(x / length for x in v)
+
+
+def _stay_top_height(values: dict, frame: Frame) -> float:
+    """How far up the seat tube's axis (mm from the BB) the highest point of the diamond seat
+    stay's solid reaches near the seat tube (FR-5). The end of a capped or butted stay is a
+    plane through its top node L (a butted one square to the end leg, a capped one turned by the
+    cap angle: stay_tops.cap_normal), a disc of the stay's top radius r: the highest point of
+    that disc is on its rim, u.L + r sqrt(1 - (u.n)^2) for the axis u and the plane's normal n,
+    which counts the cap's full extent. A wrap-around's top is its ring's tube: the ring lies
+    square to the axis through L, so r above L."""
+    n = frame.nodes
+    axis = _unit(tuple(t - b for t, b in zip(n["seat_tube_top"], n["bb"])))
+    height = sum((p - b) * a for p, b, a in zip(n["ss_top_l"], n["bb"], axis))
+    r = end_od(values, "seat_stay", "top") / 2
+    if values["ss_top_style"] == WRAPAROUND:
+        return height + r
+    left = next(t for t in frame.tubes if t.name == "seat_stay_l")
+    angle = built_cap_angle(values["ss_top_style"], values["ss_cap_angle"]) or 0.0
+    normal = cap_normal(leg_direction(n, left, at_dropout=False), angle)
+    across = sum(a * b for a, b in zip(axis, normal))
+    return height + r * math.sqrt(max(0.0, 1 - across * across))
+
+
+def _stay_segments(values: dict, frame: Frame):
+    """The left diamond seat stay's solid as (p0, p1, od): straight segments of its centre line
+    from its top end to its dropout end, `od(t)` the outside diameter at the fraction t of
+    one. A capped stay's top reaches past its node by cap_offset: that stretch is a segment
+    of its own. A wrap-around is the whole wrap path (the right stay mirrors the left)."""
+    n = frame.nodes
+    left = next(t for t in frame.tubes if t.name == "seat_stay_l")
+    if values["ss_top_style"] == WRAPAROUND:
+        path = wrap_geometry(n, values).path
+        total = path.length
+        points = polyline(path)
+
+        def mirrored(a, b):
+            return lambda t: od_along(left, min(a + t * (b - a), total - a - t * (b - a)), total)
+
+        return [(p0, p1, mirrored(a, b)) for (a, p0), (b, p1) in zip(points, points[1:])]
+    segments = [(p0, p1, lambda t, f=f, p0=p0, p1=p1: f(t, tuple(a + t * (b - a)
+                                                                 for a, b in zip(p0, p1))))
+                for p0, p1, f in _stay_pieces(frame, left, "l")]
+    angle = built_cap_angle(values["ss_top_style"], values["ss_cap_angle"])
+    if angle:
+        past = abs(cap_offset(end_od(values, "seat_stay", "top"), angle))
+        leg = leg_direction(n, left, at_dropout=False)
+        top = n["ss_top_l"]
+        start = tuple(t - past * d for t, d in zip(top, leg))
+        segments.insert(0, (start, top, lambda t: end_od(values, "seat_stay", "top")))
+    return segments
+
+
+def _shell_distance(point: Vec3, bb: Vec3, radius: float, half_width: float) -> float:
+    """The distance from `point` to the BB shell: a solid cylinder along y centred on the BB."""
+    x, y, z = (p - b for p, b in zip(point, bb))
+    return math.hypot(max(0.0, math.hypot(x, z) - radius), max(0.0, abs(y) - half_width))
+
+
+def _stay_shell_gap(values: dict, frame: Frame) -> float:
+    """The least gap (mm) between the left diamond seat stay's solid and the BB shell's outer
+    surface: per segment the distance of its centre line to the shell (a convex function of the
+    point, so golden-section search finds its least) less the stay's radius there. A segment
+    that cannot come within 5 mm (the distance is 1-Lipschitz) is skipped."""
+    bb = frame.nodes["bb"]
+    radius, half = values["bb_shell_od"] / 2, values["bb_shell_width"] / 2
+    best = math.inf
+    for p0, p1, od in _stay_segments(values, frame):
+        def gap(t, p0=p0, p1=p1, diameter=od):
+            point = tuple(a + t * (b - a) for a, b in zip(p0, p1))
+            return _shell_distance(point, bb, radius, half) - diameter(t) / 2
+        reach = math.dist(p0, p1) / 2
+        if (gap(0.0) + gap(1.0)) / 2 - reach - 5 > best:
+            continue
+        best = min(best, gap(0.0), gap(1.0), gap(golden_argmax(lambda t: -gap(t), 0.0, 1.0, 1e-9)))
+    return best
+
+
+def _stay_join_problems(values: dict, frame: Frame) -> list[Problem]:
+    """The diamond seat stays may join anywhere on the seat tube (FR-5): the highest point of
+    the stay's solid must be at least JOIN_CLEARANCE below the seat tube's top end, measured
+    along its axis, and the stay's solid at least JOIN_CLEARANCE from the BB shell's outer
+    surface. For a bend that does not fit, _bend_problems has the word."""
+    n = frame.nodes
+    cap = ("ss_cap_angle",) if values["ss_top_style"] == "capped" else ()
+    names = ("seat_stay_offset", "seat_tube_length", "seat_tube_extension", "ss_top_style", *cap,
+             *LAYOUTS["diamond"].stay_angle_inputs, "seat_stay_od", "ss_overlap", "seat_tube_od",
+             *_taper_names(values, "seat_stay"), *_bend_labels(values, "seat_stay"))
+    names = tuple(dict.fromkeys(names))
+    problems: list[Problem] = []
+    try:
+        clear = values["seat_tube_length"] - _stay_top_height(values, frame)
+        if clear < JOIN_CLEARANCE - _EPS:
+            where = f"{clear:.1f} mm below" if clear >= 0 else f"{-clear:.1f} mm above"
+            problems.append(Problem(
+                names, f"The seat stay's solid reaches {where} the seat tube's top end; it must "
+                       f"be at least {_fmt(JOIN_CLEARANCE)} mm below it, along the seat tube "
+                       f"({', '.join(names)})."))
+        gap = _stay_shell_gap(values, frame)
+        if gap < JOIN_CLEARANCE - _EPS:
+            shell = (*names, "bb_shell_od", "bb_shell_width")
+            where = f"{gap:.1f} mm from" if gap >= 0 else f"{-gap:.1f} mm into"
+            problems.append(Problem(
+                shell, f"The seat stay's solid is {where} the BB shell's outer surface; it must "
+                       f"be at least {_fmt(JOIN_CLEARANCE)} mm clear of it ({', '.join(shell)})."))
+    except BendError:
+        pass  # _bend_problems reports it
+    return problems
+
 
 
 def _axis_distance(frame: Frame, point: Vec3) -> float:
@@ -423,7 +543,9 @@ def _wrap_problems(values: dict, frame: Frame) -> list[Problem]:
 
     gap, radii = closest((n["bb"], n["seat_tube_top"]),
                          lambda p: od_at_point(n, seat, p), skip_ring=True)
-    if gap - radii < -values["ss_overlap"] - _EPS - POLYLINE_SLACK:
+    slack = SAGITTA * max((p.radius for p in path.pieces
+                           if hasattr(p, "radius") and p is not geo.ring), default=0.0)
+    if gap - radii < -values["ss_overlap"] - _EPS - slack:
         names = ("ss_top_style", "ss_overlap", "seat_tube_od", "seat_stay_od", "ss_wrap_radius",
                  "seat_stay_offset", *_bend_labels(values, "seat_stay"))
         problems.append(Problem(

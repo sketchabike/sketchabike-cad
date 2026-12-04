@@ -622,8 +622,8 @@ def test_out_of_range_values_named(name, bad):
 
 
 def test_seat_stay_offset_out_of_range_named():
-    """FR-5: 600 is out of range and reported by name."""
-    assert [p.params for p in _problems(seat_stay_offset=600)] == [("seat_stay_offset",)]
+    """FR-5: 2001 is out of range and reported by name."""
+    assert [p.params for p in _problems(seat_stay_offset=2001)] == [("seat_stay_offset",)]
 
 
 def _only(problems, *names):

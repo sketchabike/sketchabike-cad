@@ -146,7 +146,7 @@ They are checked against BikeCAD's conventions when the BikeCAD format is examin
 | `lower_stack` | Crown race seat to head tube bottom face, along the axis | 12 |
 | `rear_wheel_radius`, `front_wheel_radius` | Outside radius of wheel plus tyre; used for BB height and trail only | 340, 340 |
 | `layout` | `diamond` or `hellenic` | diamond |
-| `seat_stay_offset` (diamond) | Seat stay/seat tube intersection below the seat tube/top tube intersection, along the seat tube | 25 |
+| `seat_stay_offset` (diamond) | Seat stay/seat tube intersection, along the seat tube, from the seat tube/top tube intersection: down toward the BB when positive, up the seat tube extension when negative | 25 |
 | `hellenic_offset` (Hellenic) | Seat stay/top tube intersection forward of the seat tube/top tube intersection, along the top tube | 120 |
 
 Tube sizes, typed per tube **[U]**: outside diameter and optional wall for top tube, down
@@ -165,7 +165,8 @@ Defaults and ranges of the tube and rear-triangle inputs (implemented in
 `sabcad/params.py`, the single source). Lengths in mm. A wall of 0 means a solid tube.
 Other lengths in the table above: range 1-2000, except `bb_drop` 0-200; `fork_rake`,
 `lower_stack`, `seat_tube_extension`, `top_tube_head_offset`, `down_tube_head_offset`,
-`seat_stay_offset`, `hellenic_offset` 0-300; wheel radii 100-500. Angles 45-89.
+`hellenic_offset` 0-300; `seat_stay_offset` −300 to 2000 (the real limits are FR-5's: the
+stays clear the seat tube's top end and the BB shell); wheel radii 100-500. Angles 45-89.
 Every number input in this section, lengths and angles alike, has step 0.01 (FR-15b).
 
 | Input | Default | Range |
@@ -306,7 +307,8 @@ within 1.5 mm on every frame).
     touch each other at the BB;
   - chainstays too short for the inset to be defined;
   - a chainstay at least as wide as the BB shell, which has no defined joint on it.
-- Diamond seat stays end on the seat tube at `seat_stay_offset`. Hellenic seat stays pass
+- Diamond seat stays end on the seat tube at `seat_stay_offset`, anywhere between its top end
+  and the BB (FR-5), in every top style. Hellenic seat stays pass
   either side of the seat tube and end on the top tube at `hellenic_offset`.
 - Fork blades are raked at the crown **[U]**: each blade is a straight line from the crown
   (at the crown race seat height, blade spacing apart) to its front dropout.
@@ -357,6 +359,22 @@ IDs are stable; every test names the requirement it covers.
   the stays join it, its profile at the stay top node's place on its centre line; for a tube
   that tapers that needs the solved frame, so the check runs after the solve, with the same
   text and the taper inputs also named **[P]**.
+  And **[P]**, for a diamond seat stay (any top style) wherever `seat_stay_offset` puts it
+  (negative: up the seat tube extension; the 300 mm cap is gone), each naming `seat_stay_offset`,
+  `seat_tube_length`, `seat_tube_extension`, `ss_top_style` (and `ss_cap_angle` when capped), the
+  inputs that place and size the stay and its bends, and for the second the BB shell's:
+  - the highest point of the stay's solid near the seat tube within 1 mm of the seat tube's top
+    end (or above it), measured along the seat tube's axis: "The seat stay's solid reaches G mm
+    below the seat tube's top end; it must be at least 1 mm below it, along the seat tube
+    (...)." The solid's top is the rim of its end plane through the top node: a capped stay's
+    cap at its full extent (`ss_cap_angle`), a butted stay's square end, or a wrap-around's
+    ring tube (its radius above the ring's plane);
+  - the stay's solid within 1 mm of the BB shell's outer surface (a cylinder of
+    `bb_shell_od` and `bb_shell_width`, centred on the BB): "The seat stay's solid is G mm from
+    the BB shell's outer surface; it must be at least 1 mm clear of it (...).";
+  the offset beyond the seat tube (above) and the near-parallel refusal (FR-5a) apply to a
+  negative offset as they do to a positive one. A wrap-around above the top tube is also
+  refused when it comes within 1 mm of the top tube, below.
   And **[P]**, for a wrap-around seat stay top (FR-5a), the style input named first in each,
   in the same words:
   - the Hellenic layout: "A wrap-around seat stay top needs the diamond layout, as the stays

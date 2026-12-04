@@ -36,9 +36,9 @@ sabcad/solve.py:174 inputs: BB shell OD, not a tube
 sabcad/solve.py:257 straight od: the chainstay OD input, compared with its BB-end OD to name the diameter a refusal used
 sabcad/solve.py:287 profile: seat stay OD at its top end (cap reach, tip)
 sabcad/solve.py:289 profile: receiving tube OD at the stay top's joint point
-sabcad/validate.py:272 straight od: far-side overlap of a straight receiving tube (its OD is the profile everywhere)
-sabcad/validate.py:754 profile: seat stay OD at its top end (the stay-top warnings)
-sabcad/validate.py:755 profile: receiving tube OD at the stay top's joint point
+sabcad/validate.py:277 straight od: far-side overlap of a straight receiving tube (its OD is the profile everywhere)
+sabcad/validate.py:876 profile: seat stay OD at its top end (the stay-top warnings)
+sabcad/validate.py:877 profile: receiving tube OD at the stay top's joint point
 sabcad/dropouts.py:324 straight od: tube_band of a straight tube, the rectangle's width
 
 # Drawings: they draw the profile (sabcad.tapers.outline_profile); the OD is the line's fallback.
@@ -63,6 +63,7 @@ sabcad/cutlist.py:251 straight od: the size label of a straight tube
 
 # Wrap-around seat stays: the ring is at the stay's large OD, whatever its taper (FR-5a).
 sabcad/solve.py:166 straight od: a wrap's seat stay OD at the ring (its large end, the taper being refused at the top)
-sabcad/validate.py:141 straight od: the wrap's join radius is at least the seat stay's large OD
-sabcad/validate.py:376 straight od: the wrap's seat stay radius at the ring and the join (its large end)
+sabcad/validate.py:146 straight od: the wrap's join radius is at least the seat stay's large OD
+sabcad/validate.py:496 straight od: the wrap's seat stay radius at the ring and the join (its large end)
+sabcad/validate.py:403 inputs: BB shell OD, not a tube
 sabcad/wrap.py:91 straight od: the wrap's stay tube, its large end (the taper starts at its dropout end)

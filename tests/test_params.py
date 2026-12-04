@@ -191,7 +191,7 @@ EXPECTED = {
     "lower_stack": (12, 0, 300, "Front end"),
     "rear_wheel_radius": (340, 100, 500, "Geometry"),
     "front_wheel_radius": (340, 100, 500, "Geometry"),
-    "seat_stay_offset": (25, 0, 300, "Rear triangle"),
+    "seat_stay_offset": (25, -300, 2000, "Rear triangle"),
     "hellenic_offset": (120, 0, 300, "Rear triangle"),
 }
 
@@ -233,9 +233,10 @@ def test_chainstay_inset_replaces_spacing_input():
 
 def test_hints():
     """FR-15b, FR-5a: a hint is optional. Only the inputs that need explaining have one: the
-    chainstay inset (its sign), the seat stay overlap and the seat stay cap angle."""
+    seat stay offset (its sign), the chainstay inset (its sign), the seat stay overlap and the
+    seat stay cap angle."""
     assert [p.name for p in params.PARAMS if p.hint is not None] == [
-        "cs_inset_bb", "ss_overlap", "ss_cap_angle", "ss_wrap_radius"]
+        "seat_stay_offset", "cs_inset_bb", "ss_overlap", "ss_cap_angle", "ss_wrap_radius"]
 
 
 def test_seat_stay_top_inputs():

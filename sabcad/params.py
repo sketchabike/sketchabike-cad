@@ -178,7 +178,8 @@ PARAMS: tuple[Param, ...] = (
     _mm("steerer_length_above", "Steerer length above head tube", 30, 0, 300,
         "Front end"),
     _mm("chainstay_length", "Chainstay length", 420, 1, 2000, "Rear triangle"),
-    _mm("seat_stay_offset", "Diamond seat stay offset", 25, 0, 300, "Rear triangle"),
+    _mm("seat_stay_offset", "Diamond seat stay offset", 25, -300, 2000, "Rear triangle",
+        hint="down the seat tube from the top tube joint; negative: up the extension"),
     _mm("hellenic_offset", "Hellenic seat stay offset", 120, 0, 300, "Rear triangle"),
     _mm("rear_old", "Rear O.L.D.", 135, 90, 200, "Rear triangle"),
     # FR-5, PRD 5.4: the chainstay centre spacing at the BB is derived from this inset.
