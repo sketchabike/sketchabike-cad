@@ -15,7 +15,7 @@ from sabcad.curves import bend_axes
 from sabcad.dropouts import TANG_DISTANCE
 from sabcad.params import defaults
 from sabcad.solve import solve
-from sabcad.validate import check
+from sabcad.validate import check, dropout_problems, first_arc_start
 
 OFFSET, RADIUS = 20.0, 150.0
 CASES = {
@@ -74,15 +74,14 @@ def problem_messages(values):
 @pytest.mark.parametrize("base", list(CASES))
 def test_tang_on_an_arc_is_refused_just_inside_the_limit(base):
     """FR-5: a first arc that starts less than the tang distance + 1 mm from the dropout is
-    refused, in F1's wording, naming the first bend's position, radius and offset and the
-    style input."""
+    refused, in F1's wording, naming the style input first, then the first bend's position, radius and offset."""
     tang = TANG_DISTANCE[base]
     pos = pos_for(base, tang + 1.0) - 0.05
     start, values = arc_start(base, pos)
     assert start < tang + 1.0
     case = CASES[base]
-    names = (f"{base}_bend1_pos", f"{base}_bend1_radius", f"{base}_bend1_offset",
-             f"{case['end']}_dropout")
+    names = (f"{case['end']}_dropout", f"{base}_bend1_pos", f"{base}_bend1_radius",
+             f"{base}_bend1_offset")
     assert problem_messages(values) == [
         f"The {case['plural']}' first bend starts {start:.1f} mm from the dropout along the "
         f"tube; the {case['end']} dropout's {tang:g} mm tang needs more than {tang + 1:g} mm "
@@ -123,5 +122,18 @@ def test_with_two_bends_the_first_one_is_named():
                   chainstay_bend2_plane=0.0, chainstay_bend2_radius=RADIUS)
     _, problems = check(values)
     [problem] = [p for p in problems if "first bend starts" in p.message]
-    assert problem.params[:3] == ("chainstay_bend1_pos", "chainstay_bend1_radius",
-                                  "chainstay_bend1_offset")
+    assert problem.params == ("rear_dropout", "chainstay_bend1_pos", "chainstay_bend1_radius",
+                              "chainstay_bend1_offset")
+
+
+def test_a_tube_that_trips_f2_and_f3_gets_only_f2():
+    """FR-5: the dropout rules are F1, then F2, then F3, one problem per tube: a chainstay
+    whose slot runs into it (F2, BB drop 210 on a 250 mm chainstay) and whose first
+    arc starts on the tang (F3) is refused for the slot only."""
+    values = dict(defaults(), chainstay_length=250, bb_drop=210, chainstay_taper_length=0.0,
+                  seat_stay_taper_length=0.0, chainstay_bend1_pos=25.0,
+                  chainstay_bend1_offset=20.0, chainstay_bend1_radius=40.0)
+    frame = solve(values)
+    assert first_arc_start(frame, "chainstay") < TANG_DISTANCE["chainstay"] + 1.0  # F3 applies
+    messages = [p.message for p in dropout_problems(values, frame)]
+    assert len(messages) == 1 and "axle slot runs into the chainstay" in messages[0]

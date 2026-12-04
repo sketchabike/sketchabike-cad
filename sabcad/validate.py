@@ -476,7 +476,7 @@ def _tang_on_an_arc(values: dict, frame: Frame, tube: str) -> Problem | None:
     end, style_input, plural, _ = _DROPOUT_TUBES[tube]
     k, _ = min(active(values, tube), key=lambda kb: kb[1].pos)
     pos, offset, _, radius = bend_names(tube, k)
-    names = (pos, radius, offset, style_input)
+    names = (style_input, pos, radius, offset)
     return Problem(names, f"The {plural}' first bend starts {start:.1f} mm from the dropout "
                           f"along the tube; the {end} dropout's {_fmt(tang)} mm tang needs more "
                           f"than {_fmt(tang + F1_SPARE)} mm ({', '.join(names)}).")
@@ -485,13 +485,13 @@ def _tang_on_an_arc(values: dict, frame: Frame, tube: str) -> Problem | None:
 def dropout_problems(values: dict, frame: Frame) -> list[Problem]:
     """The dropout refusals (FR-5), for the left side (the right mirrors it) and the ends
     whose style is not `plate`: F1 for each tube too short for its tang, then F2, in the same
-    order, for each tube F1 did not refuse, then F3 (a bend that puts the tang on an arc). One
-    problem per tube pair."""
+    order, for each tube F1 did not refuse, then F3 (a bend that puts the tang on an arc) for each tube neither refused. One problem per
+    tube pair."""
     tubes = [t for t, (_, style_input, _, _) in _DROPOUT_TUBES.items()
              if values[style_input] != PLATE]
     f1 = {t: _tang_too_long(values, frame, t) for t in tubes}
     f2 = {t: _slot_runs_into(values, frame, t) for t in tubes if not f1[t]}
-    f3 = {t: _tang_on_an_arc(values, frame, t) for t in tubes if not f1[t]}
+    f3 = {t: _tang_on_an_arc(values, frame, t) for t in tubes if not (f1[t] or f2.get(t))}
     return [p for p in (*f1.values(), *f2.values(), *f3.values()) if p]
 
 

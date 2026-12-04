@@ -404,9 +404,10 @@ IDs are stable; every test names the requirement it covers.
     dropout node, measured along its centre line (the same margin as the rule above), so that
     the tang always lies on the first straight leg: "The {chainstays|seat stays|fork
     blades}' first bend starts A mm from the dropout along the tube; the {rear|front}
-    dropout's D mm tang needs more than D+1 mm ({t}_bend{k}_pos, {t}_bend{k}_radius,
-    {t}_bend{k}_offset, {rear|front}_dropout)." k is the bend nearest the dropout. Checked
-    for a tube F1 did not refuse. A `plate` dropout has no tang, so no such rule **[P]**.
+    dropout's D mm tang needs more than D+1 mm ({rear|front}_dropout,
+    {t}_bend{k}_pos, {t}_bend{k}_radius, {t}_bend{k}_offset)." k is the bend nearest the
+    dropout. Checked only for a tube neither of the two other rules refused: one problem per
+    tube pair, in the order F1, F2, this one. A `plate` dropout has no tang, so no such rule **[P]**.
   - An axle slot that runs into a stay or blade: in the side plane, the slot's centre segment
     comes within half the slot width + 1.5 mm of a tang circle or of a tube's band (OD wide,
     from its tube end to its far node): "The {rear|front} dropout's axle slot runs into the
