@@ -571,7 +571,7 @@ IDs are stable; every test names the requirement it covers.
   side stays. The chainstay dimension sits at least 40 mm below the stay, further when its
   label would otherwise cross the BB-drop extension line. Stacked parallel dimensions (the rear plan's spacings, and the
   seat stay's centre-to-centre length and its TIP length) are 24 mm apart, so their enlarged on-screen labels (FR-28)
-  do not overlap at Fit in a 1280 × 720 window, now that the Rear drawing carries the dropout view: 22 mm is the
+  do not overlap at the whole-drawing view (Reset view) in a 1280 × 720 window, now that the Rear drawing carries the dropout view: 22 mm is the
   smallest that clears every tested case, plus 2 mm of margin **[U]**.
   This applies to every page and to the on-screen drawings (FR-28).
   Label text **[U]**: a length is its value to 0.1 followed by "mm" with no space (e.g.
@@ -693,7 +693,7 @@ from a link with nothing to install.
     the whole-drawing view; once zoomed in far enough that the label's true size (3.5 mm,
     FR-21) is larger, it is shown at that size. Each label is scaled about its own anchor
     point. The PDF and the SVG text sizes are unchanged. **[U]**
-    The on-screen views use a 25 mm margin around the drawing, so labels enlarged at Fit are
+    The on-screen views use a 25 mm margin around the drawing, so labels enlarged at the whole-drawing view are
     not clipped; this holds for a drawing pane of a 1280 × 720 window or larger. In smaller
     windows labels may touch until zoomed in. The PDF margins are unchanged. **[P]**
   - The newest values always win: every request carries an increasing id, and a reply older

@@ -91,7 +91,7 @@ from sabcad.stay_tops import built_cap_angle, cap_offset
 
 DIM_GAP = 15.0  # first dimension line this far from the feature it measures
 # Stacked parallel dimension lines this far apart (FR-18): their labels, enlarged on
-# screen at Fit (FR-28), still clear each other.
+# screen at the whole-drawing view (FR-28), still clear each other.
 STACK_STEP = 24.0
 CLEAR = 3.0  # a dimension kept this far from the BB shell zone
 TRUE_OFFSET = 12.0  # length dimension this far beyond the stay's outline

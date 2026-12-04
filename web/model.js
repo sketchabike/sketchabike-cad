@@ -57,7 +57,7 @@ export class ModelView {
     this.scene.add(this.camera);
     this.material = new MeshStandardMaterial({color: STEEL, metalness: 0.1, roughness: 0.5});
     this.mesh = null;
-    this.chosen = false;  // the user has turned, zoomed or panned since the last fit
+    this.chosen = false;  // the user has turned, zoomed or panned since the last reset
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.addEventListener('start', () => { this.chosen = true; });
     this.controls.addEventListener('change', () => this.draw());

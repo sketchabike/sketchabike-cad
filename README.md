@@ -63,7 +63,7 @@ with its unit. Hover over an input for its range. The drawing and the numbers fo
 type.
 
 **Views.** The Side and Rear tabs show the same drawings as the PDF, without the title blocks.
-Wheel or pinch to zoom, drag to pan, and "Fit" shows the whole drawing again. The 3D tab shows
+Wheel or pinch to zoom, drag to pan, and "Reset view" shows the whole drawing again. The 3D tab shows
 the model; it needs a browser with WebGL 2, and without it the drawings and downloads still
 work.
 

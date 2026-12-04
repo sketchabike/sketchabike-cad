@@ -341,7 +341,7 @@ const spread = (points) => Math.hypot(points[0].x - points[1].x, points[0].y - p
 // One drawing view (Side or Rear): the bridge's SVG, shown as it comes. The wheel or a pinch
 // zooms about the pointer, dragging pans, fit() shows the whole drawing again. A view the
 // user chose is kept when a new drawing comes. The labels' smallest size follows every zoom,
-// Fit, new drawing and change of the view's size, which includes the view being shown.
+// Reset view, new drawing and change of the view's size, which includes the view being shown.
 class SvgView {
   constructor(host) {
     this.host = host;
@@ -1197,7 +1197,7 @@ menu.addEventListener('keydown', (event) => {
   menu.open = false;
   menu.querySelector('summary').focus();
 });
-$('fit-view').addEventListener('click', () => {
+$('reset-view').addEventListener('click', () => {
   const tab = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
   (views[tab.dataset.view] ?? model).fit();
 });

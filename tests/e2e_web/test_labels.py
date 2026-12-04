@@ -134,13 +134,13 @@ def settled_labels(svg, timeout_s: float = 5.0) -> list[dict]:
         svg.page.wait_for_timeout(50)
 
 
-def assert_readable_at_fit(svg) -> float:
+def assert_readable_at_whole_view(svg) -> float:
     """At the whole-drawing view every label's true size is below MIN_PX and it is shown at
     MIN_PX. Returns the drawing's pixels per mm."""
     labels = settled_labels(svg)
     assert labels, "the drawing has labels"
     for label in labels:
-        assert label["truePx"] < MIN_PX, f"{label['text']!r} is readable unscaled at Fit"
+        assert label["truePx"] < MIN_PX, f"{label['text']!r} is readable unscaled at the whole-drawing view"
         assert MIN_PX - size_tolerance(label) <= label["shownPx"] <= MIN_PX + 0.5, label
     return labels[0]["pxPerMm"]
 
@@ -175,34 +175,34 @@ def show_side(page):
     return side
 
 
-def test_labels_readable_at_fit(page, site):
-    """FR-28: at the whole-drawing view (Fit) every label of the Side and Rear drawings is
+def test_labels_readable_at_whole_view(page, site):
+    """FR-28: at the whole-drawing view (Reset view) every label of the Side and Rear drawings is
     shown 9 px tall, though its true 3.5 mm is smaller on screen. This holds for the first
-    drawing, on opening the Rear tab, after the pane is resized, after a zoom and Fit, and
+    drawing, on opening the Rear tab, after the pane is resized, after a zoom and Reset view, and
     for a new drawing of another size, in the tab shown and in the one hidden meanwhile."""
     open_ready(page, site)
     side = page.locator("#view-side svg")
-    assert_readable_at_fit(side)
-    screenshot(page, "labels-fit-side")
+    assert_readable_at_whole_view(side)
+    screenshot(page, "labels-whole-view-side")
     rear = show_rear(page)
-    wide = assert_readable_at_fit(rear)
-    screenshot(page, "labels-fit-rear")
+    wide = assert_readable_at_whole_view(rear)
+    screenshot(page, "labels-whole-view-rear")
 
     page.set_viewport_size({"width": 1000, "height": 640})
-    narrow = assert_readable_at_fit(rear)
+    narrow = assert_readable_at_whole_view(rear)
     assert narrow < wide * 0.95, "the smaller pane shows the drawing smaller"
 
     fit = rear.evaluate(VIEWBOX)
     zoom_in(page, rear, until_px=MIN_PX * 1.5)
-    page.get_by_role("button", name="Fit").click()
+    page.get_by_role("button", name="Reset view").click()
     expect(rear).to_have_attribute("viewBox", fit)
-    assert assert_readable_at_fit(rear) == pytest.approx(narrow)
+    assert assert_readable_at_whole_view(rear) == pytest.approx(narrow)
 
     retype(field(page, CHAINSTAY), "600.00")
     wait_text(page, "#numbers", core_text({**defaults(), "chainstay_length": 600.0}))
     expect(rear).not_to_have_attribute("viewBox", fit)
-    assert assert_readable_at_fit(rear) < narrow * 0.95, "the longer chainstay is drawn smaller"
-    assert_readable_at_fit(show_side(page))
+    assert assert_readable_at_whole_view(rear) < narrow * 0.95, "the longer chainstay is drawn smaller"
+    assert_readable_at_whole_view(show_side(page))
 
 
 def test_labels_true_size_when_zoomed(page, site):
@@ -297,7 +297,7 @@ def fit_boxes(page, site, view: str, changes: dict | None = None) -> tuple:
     assert page.viewport_size == DEFAULT_WINDOW
     enter(page, values)
     svg = show_rear(page) if view == "rear" else show_side(page)
-    assert_readable_at_fit(svg)
+    assert_readable_at_whole_view(svg)
     core = core_rear_svg(values) if view == "rear" else core_side_svg(values)
     return svg.evaluate(BOXES), svg, ET.fromstring(core)
 
@@ -376,9 +376,9 @@ def test_labels_readable_when_turned(page, site):
     there: with the Side view turned 30° by CSS, every label is still shown 9 px tall at Fit."""
     open_ready(page, site)
     side = page.locator("#view-side svg")
-    assert_readable_at_fit(side)
+    assert_readable_at_whole_view(side)
     page.locator("#view-side").evaluate("(e) => { e.style.transform = 'rotate(30deg)'; }")
-    page.get_by_role("button", name="Fit").click()
+    page.get_by_role("button", name="Reset view").click()
     for label in settled_labels(side):
         assert label["shownPx"] == pytest.approx(MIN_PX, abs=size_tolerance(label)), label
 
@@ -394,17 +394,17 @@ def test_no_screen_position_keeps_label_size(page, site):
     drawing, so the null is put on this one element."""
     open_ready(page, site)
     host, side = page.locator("#view-side"), page.locator("#view-side svg")
-    assert_readable_at_fit(side)
+    assert_readable_at_whole_view(side)
     before = host.evaluate(LABEL_MIN)
     assert float(before) > 0
     side.evaluate("(s) => { s.getScreenCTM = () => null; }")
-    page.get_by_role("button", name="Fit").click()
+    page.get_by_role("button", name="Reset view").click()
     page.set_viewport_size({"width": 1000, "height": 640})
     page.wait_for_timeout(200)  # the ResizeObserver runs a moment after the resize
     assert host.evaluate(LABEL_MIN) == before
     side.evaluate("(s) => { delete s.getScreenCTM; }")
-    page.get_by_role("button", name="Fit").click()
-    assert_readable_at_fit(side)
+    page.get_by_role("button", name="Reset view").click()
+    assert_readable_at_whole_view(side)
 
 
 ODD_SIZES = ("3.50", " 3.5", "0", "1e999")  # labels the core never writes

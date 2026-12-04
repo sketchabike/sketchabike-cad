@@ -200,7 +200,7 @@ def test_3d_shows_model(page, site):
     opening the tab sent the one stl request. The camera frames the model: all of it is in
     view and it fills more than half the view's width or height. It is lit: inside its edges,
     at least three grey levels each cover 2 % of it (an unlit model is one flat grey there).
-    Dragging turns it (orbit controls); Fit frames it again exactly as at first. Zoomed out as
+    Dragging turns it (orbit controls); Reset view frames it again exactly as at first. Zoomed out as
     far as the wheel goes, it is small but still drawn."""
     serve_bridge(page, slow(1.0), functions=("_stl",))
     open_ready(page, site)
@@ -229,7 +229,7 @@ def test_3d_shows_model(page, site):
     page.mouse.up()
     turned = drawn(page)
     assert turned != first
-    page.get_by_role("button", name="Fit").click()
+    page.get_by_role("button", name="Reset view").click()
     assert drawn(page) == first
     page.mouse.move(*middle)
     for _ in range(20):  # each step far beyond what the controls allow, so fully zoomed out
@@ -266,6 +266,28 @@ def test_3d_updates_after_typing(page, site):
     page.wait_for_timeout(1000)
     assert stl_id(page) == after
     assert stl_requests(page) == len(asked)
+
+
+@pytest.mark.webgl
+def test_reset_view_button(page, site):
+    """FR-28: on the 3D tab the view-reset button reads "Reset view" with the tooltip "Show
+    the whole drawing", and a click after the model is turned frames it exactly as at first."""
+    open_ready(page, site)
+    open_3d(page)
+    wait_model(page)
+    button = page.get_by_role("button", name="Reset view")
+    expect(button).to_have_text("Reset view")
+    expect(button).to_have_attribute("title", "Show the whole drawing")
+    first = drawn(page)
+    box = page.locator(f"{VIEW} canvas").bounding_box()
+    middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.move(*middle)
+    page.mouse.down()
+    page.mouse.move(middle[0] + 150, middle[1] + 40, steps=10)
+    page.mouse.up()
+    assert drawn(page) != first
+    button.click()
+    assert drawn(page) == first
 
 
 @pytest.mark.webgl

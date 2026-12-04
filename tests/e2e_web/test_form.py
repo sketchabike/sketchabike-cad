@@ -146,7 +146,7 @@ def test_form_matches_params(page, site):
 # For each option of each choice list: the width the browser needs to show that option in
 # full (a hidden copy of the list, styled the same, holding only that option, at its natural
 # width), and the list's own width. Then how far the inputs pane and the page scroll sideways.
-FIT = """() => {
+WHOLE_VIEW = """() => {
   const fits = [...document.querySelectorAll('#inputs select')].flatMap((select) => {
     const width = select.getBoundingClientRect().width;
     return [...select.options].map((option) => {
@@ -185,7 +185,7 @@ def test_choice_labels_shown_in_full(page, site, context_options):
     group is saved as a screenshot for a check by eye."""
     page.goto(site)
     page.wait_for_selector("#inputs details")
-    result = page.evaluate(FIT)
+    result = page.evaluate(WHOLE_VIEW)
     assert {name for name, *_ in result["fits"]} == {p.name for p in PARAMS if p.choices}
     cut = [(name, text, round(needed, 1), round(width, 1))
            for name, text, needed, width in result["fits"] if needed > width + 0.5]
@@ -357,9 +357,9 @@ def _box(text: str) -> list[float]:
     return [float(v) for v in text.split()]
 
 
-def test_zoom_pan_fit(page, site):
+def test_zoom_pan_reset_view(page, site):
     """FR-28: the views zoom and pan. The wheel zooms about the pointer (the drawing point
-    under it stays put), dragging moves the drawing with the pointer, and Fit restores the
+    under it stays put), dragging moves the drawing with the pointer, and Reset view restores the
     whole view."""
     open_ready(page, site)
     svg = page.locator("#view-side svg")
@@ -380,8 +380,29 @@ def test_zoom_pan_fit(page, site):
     assert svg.evaluate(TO_USER, [x + 120, y + 40]) == pytest.approx(under, abs=0.5)
     assert _box(svg.evaluate(VIEWBOX))[2:] == pytest.approx(zoomed[2:])
 
-    page.get_by_role("button", name="Fit").click()
+    page.get_by_role("button", name="Reset view").click()
     expect(svg).to_have_attribute("viewBox", fit)
+
+
+@pytest.mark.parametrize("tab", ["Side", "Rear"])
+def test_reset_view_button(page, site, tab):
+    """FR-28: the view-reset button reads "Reset view" ("fit" means rider fit in bike CAD),
+    its tooltip is "Show the whole drawing", and a click after a zoom restores the drawing's
+    first view exactly."""
+    open_ready(page, site)
+    page.get_by_role("tab", name=tab).click()
+    button = page.get_by_role("button", name="Reset view")
+    expect(button).to_have_text("Reset view")
+    expect(button).to_have_attribute("title", "Show the whole drawing")
+    expect(page.get_by_role("button", name="Fit")).to_have_count(0)
+    svg = page.locator(f"#view-{tab.lower()} svg")
+    whole = svg.evaluate(VIEWBOX)
+    area = svg.bounding_box()
+    page.mouse.move(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
+    page.mouse.wheel(0, -300)
+    expect(svg).not_to_have_attribute("viewBox", whole)
+    button.click()
+    expect(svg).to_have_attribute("viewBox", whole)
 
 
 # A test double for the Side view's screen matrix: the browser's answer for a view that is not
