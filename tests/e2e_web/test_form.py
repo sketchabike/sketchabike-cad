@@ -186,6 +186,10 @@ def test_choice_labels_shown_in_full(page, site, context_options):
     group is saved as a screenshot for a check by eye."""
     page.goto(site)
     page.wait_for_selector("#inputs details")
+    # A closed group lays out nothing (its lists measure 0 wide): open them all first.
+    for summary in page.locator("#inputs details:not([open]) > summary").all():
+        summary.click()
+    expect(page.locator("#inputs details:not([open])")).to_have_count(0)
     result = page.evaluate(OPTIONS_FIT_JS)
     assert {name for name, *_ in result["fits"]} == {p.name for p in PARAMS if p.choices}
     cut = [(name, text, round(needed, 1), round(width, 1))

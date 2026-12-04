@@ -10,6 +10,7 @@ and a version-4 design file loaded and saved again is written as version 5.
 """
 
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -158,3 +159,20 @@ def test_v4_file_round_trip(page, site, tmp_path):
     wait_text(page, "#numbers", core_text(migrated))
     assert shown(page)["seat_stay_taper_length"] == "0.00"
     side_is(page, migrated)
+
+
+def test_invalid_taper_while_closed_shows_problem_only(page, site):
+    """FR-5, FR-28, FR-33: with Tapers closed, a taper length longer than the stay shows the
+    core's refusal text in the problems area and greys the drawing. The input cannot be typed
+    into while closed, so the value arrives as an input event, as an autosaved one would.
+    Nothing opens the group, and the page raises no error (the harness fails on any)."""
+    open_ready(page, site)
+    expected = core_text({**defaults(), "seat_stay_taper_length": 2000.0})
+    assert "longer than the seat stay" in expected
+    page.locator("#param-seat_stay_taper_length").evaluate(
+        "(e) => { e.value = '2000'; e.dispatchEvent(new Event('input', {bubbles: true})); }")
+    wait_text(page, "#problems", expected)
+    expect(page.locator("#problems")).to_be_visible()
+    expect(page.locator("#drawing")).to_have_class(re.compile(r"\bstale\b"))
+    assert page.locator("#group-tapers").evaluate("(d) => d.open") is False
+    expect(page.locator(ROWS).first).to_be_hidden()

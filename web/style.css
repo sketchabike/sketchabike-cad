@@ -216,12 +216,19 @@ button[aria-busy="true"] { cursor: progress; }
 /* The Tapers grid (FR-33): a row per tube, its name then its three controls, under column
    headers; hairlines between the rows. On a phone (below) the headers go and each control
    stacks under the name with its column's name beside it. */
+.taper-grid {
+  display: grid;
+  /* The list column is as wide as its longest label (FR-33); the rows share the columns. */
+  grid-template-columns: minmax(0, 1fr) max-content 4.3rem 4.3rem;
+  column-gap: 0.5rem;
+  font-size: 0.88rem;
+}
+
 .taper-heads, .taper-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7.7rem 4.3rem 4.3rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.88rem;
 }
 
 .taper-heads {
@@ -571,8 +578,9 @@ button[aria-busy="true"] { cursor: progress; }
 
   .taper-heads { display: none; }
 
+  .taper-grid { grid-template-columns: minmax(0, 1fr) max-content; }
+
   .taper-row {
-    grid-template-columns: minmax(0, 1fr) 8rem;
     row-gap: 0.15rem;
     padding: 0.35rem 0 0.45rem;
   }

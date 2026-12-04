@@ -268,7 +268,9 @@ class Form {
       });
       rows.push(row);
     }
-    return [heads, ...rows];
+    const grid = element('div', {className: 'taper-grid'});
+    grid.append(heads, ...rows);
+    return [grid];
   }
 
   // The input or list for one parameter, registered under its name.
