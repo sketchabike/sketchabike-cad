@@ -50,6 +50,7 @@ from sabcad.drawing.primitives import (
     item_points,
     text_box,
 )
+from sabcad.curves import path_of, polyline
 from sabcad.model import Frame
 
 # Dimension placement, mm from the feature (chosen by visual check of the drawn page at
@@ -87,6 +88,8 @@ class _Body:
     """A tube in the side view: centre line a->b and radius r. A tapered tube has a
     `profile`, (distance from a, radius) pairs from 0 to its length, straight between
     them; its `r` is then its largest radius, which is what clearances are measured from."""
+
+    curved = False
 
     def __init__(self, a: Point, b: Point, r: float,
                  profile: list[tuple[float, float]] | None = None):
@@ -137,13 +140,142 @@ class _Body:
         """+1 if p is left of the centre line, else -1."""
         return 1 if (p[0] - self.a[0]) * self.n[0] + (p[1] - self.a[1]) * self.n[1] > 0 else -1
 
+    @property
+    def clearance(self) -> float:
+        """How far the tube reaches from the line through its ends: its radius, when straight."""
+        return self.r
+
+    def centre_items(self) -> list:
+        """The centre line, as a drawing item."""
+        return [Line(self.a, self.b, "centre")]
+
+
+class _Curved(_Body):
+    """A bent tube in a view: its centre line, projected, as samples (distance along the
+    tube from `a`, point, unit tangent) a degree of turn apart at most, and a sample at every
+    bend of the profile. Its edges are the centre line offset by the radius there along the
+    normal (a tube's silhouette is exactly that: a bent tube is the envelope of spheres on
+    its centre line), as polylines through the same samples. Distances are developed (true)
+    lengths, so a profile of a bent tube is in developed distance; `length` is the developed
+    length. A projected arc is not a circle unless its plane faces the view, so arcs are
+    always sampled, never drawn as Arc primitives."""
+
+    curved = True
+
+    def __init__(self, samples: list[tuple[float, Point, Point]], r: float,
+                 profile: list[tuple[float, float]] | None = None):
+        super().__init__(samples[0][1], samples[-1][1], r, profile)
+        self.samples = samples
+        self.length = samples[-1][0]
+
+    @classmethod
+    def of(cls, path, project, r: float, profile, reverse: bool = False,
+           origin: Point = (0.0, 0.0)) -> "_Curved":
+        """The samples of `path` (from the tube's dropout node) seen through `project`
+        (a linear map of a 3D point or direction to 2D, then moved by -`origin`); drawn from
+        the dropout end when `reverse`, else from the far end, where a tube's `start` is."""
+        length = path.length
+        marks = {s for s, _ in polyline(path)}
+        marks |= {length - d for d, _ in (profile or ()) if 0 < d < length}
+        marks = sorted(marks)
+        keep = [marks[0]]
+        for s in marks[1:]:
+            if s - keep[-1] > 1e-9:
+                keep.append(s)
+            else:
+                keep[-1] = s if s == length else keep[-1]
+        samples = []
+        for s in keep:
+            t = project(path.tangent_at(s))
+            norm = math.hypot(*t)
+            if norm < 1e-9:
+                raise ValueError("a bent tube seen end-on cannot be drawn in this view")
+            tangent = (t[0] / norm, t[1] / norm)
+            x, y = project(path.point_at(s))
+            samples.append((s, (x - origin[0], y - origin[1]), tangent))
+        if reverse:
+            return cls(samples, r, profile)
+        return cls([(length - s, p, (-t[0], -t[1])) for s, p, t in reversed(samples)], r,
+                   profile)
+
+    def reversed(self) -> "_Curved":
+        """The same tube drawn from its other end."""
+        length = self.length
+        profile = None if not self.profile else [(length - d, r) for d, r in
+                                                 reversed(self.profile)]
+        return _Curved([(length - d, p, (-t[0], -t[1])) for d, p, t in reversed(self.samples)],
+                       self.r, profile)
+
+    def _edge(self, i: int, side: int) -> Point:
+        d, (x, y), (tx, ty) = self.samples[i]
+        off = side * self.r_at(d)
+        return (x - off * ty, y + off * tx)
+
+    def edge(self, side: int) -> tuple[Point, Point]:
+        return self._edge(0, side), self._edge(len(self.samples) - 1, side)
+
+    def edge_points(self, side: int, t0: float | None = None,
+                    t1: float | None = None) -> list[tuple[float, Point]]:
+        t0, t1 = 0.0 if t0 is None else t0, self.length if t1 is None else t1
+        full = [(d, self._edge(i, side)) for i, (d, _, _) in enumerate(self.samples)]
+        return ([(t0, _along(full, t0))]
+                + [(d, p) for d, p in full if t0 + 1e-9 < d < t1 - 1e-9]
+                + [(t1, _along(full, t1))])
+
+    def centre_points(self, t0: float | None = None, t1: float | None = None) -> list[Point]:
+        """The centre line from distance t0 (default 0) to t1 (default the length)."""
+        t0, t1 = 0.0 if t0 is None else t0, self.length if t1 is None else t1
+        full = [(d, p) for d, p, _ in self.samples]
+        return ([_along(full, t0)] + [p for d, p in full if t0 + 1e-9 < d < t1 - 1e-9]
+                + [_along(full, t1)])
+
+    def distance_at(self, run: float) -> float:
+        """The distance along the tube where its drawn centre line has run `run` (or all of
+        it, if shorter) from `a`."""
+        total = 0.0
+        for (d0, p, _), (d1, q, _) in zip(self.samples, self.samples[1:]):
+            step = math.dist(p, q)
+            if total + step >= run:
+                return d0 + (d1 - d0) * (run - total) / step
+            total += step
+        return self.length
+
+    @property
+    def clearance(self) -> float:
+        """The farthest the outline reaches from the line through the ends (at least r)."""
+        reach = self.r
+        for side in (1, -1):
+            for _, p in self.edge_points(side):
+                reach = max(reach, abs((p[0] - self.a[0]) * self.n[0]
+                                       + (p[1] - self.a[1]) * self.n[1]))
+        return reach
+
+    def centre_items(self) -> list:
+        return [Polyline([p for _, p, _ in self.samples], "centre")]
+
+
+def _along(points: list[tuple[float, Point]], d: float) -> Point:
+    """The point at distance d on the polyline of (distance, point) pairs."""
+    for (d0, p), (d1, q) in zip(points, points[1:]):
+        if d <= d1:
+            k = 0.0 if d1 == d0 else (d - d0) / (d1 - d0)
+            return (p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k)
+    return points[-1][1]
+
 
 def _tube_body(frame: Frame, tube, a: Point, b: Point, f0: float = 0.0,
-               f1: float = 1.0) -> _Body:
+               f1: float = 1.0, axes: tuple[int, int] = (0, 2), curved: bool = True) -> _Body:
     """The tube drawn from a to b, its projection of the part f0..f1 of the tube (the
-    fractions of sabcad.tapers.outline_profile), with its profile when it tapers."""
+    fractions of sabcad.tapers.outline_profile), with its profile when it tapers. A bent tube
+    (when `curved`) is drawn along its centre line seen along the axis not in `axes` (0, 2:
+    the side, 0, 1: the plan), from a (its far node) to b (its dropout node); else, or when
+    not `curved`, along the line from a to b, with its profile along its developed length."""
     from sabcad.tapers import outline_profile
     profile = outline_profile(frame, tube, f0, f1)
+    if tube.bends and curved:
+        path = path_of(frame.nodes, tube)
+        scaled = None if profile is None else [(f * path.length, od / 2) for f, od in profile]
+        return _Curved.of(path, lambda v: (v[axes[0]], v[axes[1]]), tube.od / 2, scaled)
     length = math.dist(a, b)
     return _Body(a, b, tube.od / 2,
                  None if profile is None else [(f * length, od / 2) for f, od in profile])
@@ -270,7 +402,8 @@ def _on_segment(p: Point, q: Point, s: float, c: Point, d: Point) -> bool:
 
 
 def _tapered(*bodies) -> bool:
-    return any(isinstance(b, _Body) and b.profile for b in bodies)
+    """Whether an outline needs polylines along the profile: a tapered or bent tube."""
+    return any(isinstance(b, _Body) and (b.profile or b.curved) for b in bodies)
 
 
 def _outline(body: _Body, start=None, end=None, caps: tuple[bool, bool] = (False, False)):
@@ -322,7 +455,7 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
     # Centre lines (FR-18, FR-22): full node-to-node lengths.
     for name, b in (("top_tube", tt), ("down_tube", dt), ("seat_tube", st), ("head_tube", ht),
                     ("chainstay_l", cs), ("seat_stay_l", ss), ("fork_blade_l", fb)):
-        items.append(Marked("Centre" + _tag(name), [Line(b.a, b.b, "centre")]))
+        items.append(Marked("Centre" + _tag(name), b.centre_items()))
 
     # Steering axis: rake foot point -> crown race -> head tube bottom; head tube top ->
     # steerer top. The head tube's own centre line fills the gap (no overlapping dashes).
@@ -361,7 +494,8 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
     items.append(Marked("AxleRear", axle_mark(n["rear_axle"])))
     items.append(Marked("AxleFront", axle_mark(fa)))
 
-    radius = {"seat_tube": st.r, "head_tube": ht.r, "fork": fb.r, "chainstay": cs.r}
+    radius = {"seat_tube": st.r, "head_tube": ht.r, "fork": fb.clearance,
+              "chainstay": cs.clearance}
     items += _dimensions(items, n, num, foot, rake, fwd, radius, text_size)
     return View("side", break_dim_lines(items))
 

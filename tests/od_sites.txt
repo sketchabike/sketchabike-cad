@@ -42,11 +42,13 @@ sabcad/validate.py:569 profile: receiving tube OD at the stay top's joint point
 sabcad/dropouts.py:324 straight od: tube_band of a straight tube, the rectangle's width
 
 # Drawings: they draw the profile (sabcad.tapers.outline_profile); the OD is the line's fallback.
-sabcad/drawing/rear.py:210 straight od: a straight stay's body, drawn at its own od (no profile)
-sabcad/drawing/rear.py:212 straight od: a tapered stay's body, r is replaced by its widest profile radius
-sabcad/drawing/side.py:148 straight od: a tube's body, r is replaced by its widest profile radius when it tapers
-sabcad/drawing/sheet.py:91 inputs: BB shell OD, not a tube
-sabcad/drawing/sheet.py:95 inputs: BB shell OD, not a tube
+sabcad/drawing/rear.py:247 straight od: a straight stay's body, drawn at its own od (no profile)
+sabcad/drawing/rear.py:249 straight od: a tapered stay's body, r is replaced by its widest profile radius
+sabcad/drawing/rear.py:516 straight od: a bent stay's bend-plane body, r is replaced by its widest profile radius when it tapers
+sabcad/drawing/side.py:278 straight od: a bent tube's body, r is replaced by its widest profile radius when it tapers
+sabcad/drawing/side.py:280 straight od: a tube's body, r is replaced by its widest profile radius when it tapers
+sabcad/drawing/sheet.py:93 inputs: BB shell OD, not a tube
+sabcad/drawing/sheet.py:97 inputs: BB shell OD, not a tube
 
 # 3D model: the tube's own OD is the far, untapered diameter; its taper rides with it.
 sabcad_3d/solids.py:272 straight od: receiver of a mitre; its taper is carried with it, and the cutter follows the profile

@@ -711,7 +711,12 @@ IDs are stable; every test names the requirement it covers.
     content at exactly 1:1. No tiling. **[U]**
 - FR-18. Page 2, side elevation (1:1): tube centre lines, tube outlines at outside diameter
   (a tapered tube's edges follow its profile, a polyline with a bend where the taper ends,
-  and a joint is trimmed on the receiving tube's profile edge; see 5.2), fork, axle position marks (no wheels), and dimensions and angles for: seat and head
+  and a joint is trimmed on the receiving tube's profile edge; see 5.2; a bent tube's centre
+  line and both edges are its projection, the edges the centre line offset by the radius
+  there, parallel to the legs and concentric round the arcs, the profile measured along the
+  developed length; a projected arc is a sampled polyline, since it is not a circle unless its
+  plane faces the view; a dimension's clearance counts how far a bent tube reaches from its
+  chord) **[P]**, fork, axle position marks (no wheels), and dimensions and angles for: seat and head
   angles, seat tube length, top tube length, head tube length, chainstay length, BB drop,
   fork length and rake, stack, reach, wheelbase. **[U]** (list **[P]**)
   Drawing conventions **[P]**: side view maps model x→x, z→y; one chainstay, seat
@@ -779,6 +784,19 @@ IDs are stable; every test names the requirement it covers.
     wrap a warning onto fewer rows on page 3 **[U]**.
   - The front dropout is not drawn: 3D only, until a page details the fork **[U]**.
   - The Rear tab (FR-28) shows the view first, with the PDF's items **[P]**.
+  A bent stay (curves, 5.2) changes page 3 so **[P]**: the plan draws each stay's projected centre
+  line and edges as above; the dropout view's stub follows the end leg and then the bend, its
+  band for hiding the plate's lines made of convex pieces along it, and the stay angle is
+  between the end legs; the stay's true-length view is its developed strip (the stay
+  straightened, a tick at the start and end of each arc, the developed length, and for the seat
+  stay the length to tip and cap angle) with a bend-plane view below it for each plane its
+  bends are in (x along the chord from the dropout node, y across it; each bend's position and
+  offset dimensioned, its radius and turn stated); a stay that does not bend keeps its view
+  exactly. A bend table is added, a row for each bend point of each bent chainstay, seat stay
+  and fork blade: tube, point, position (mm along the chord), arc start and end (mm along
+  the tube from the dropout node), offset, plane, radius, turn, and the tube's developed and
+  chord lengths. The chord lengths are shown there and not in the title block (FR-21), whose
+  tube lengths are the developed lengths. A design with no bends has no table.
 - FR-20. Every 1:1 page (pages 2 and 3; the overview per FR-17) carries a 100 mm scale-check ruler, the note "Print at 100 % / actual
   size", and a title block: design name, date, layout, the product name and tool version, and the derived numbers. **[P]**
   The title block's fourth line reads `Sketch-A-Bike CAD <version>` (for example
@@ -798,6 +816,8 @@ IDs are stable; every test names the requirement it covers.
   - text: Helvetica (a standard PDF font), 3.5 mm; encoded as WinAnsi (Windows-1252), so
     every character of that set prints (including "…", "–", "’", "€" and "°"); any other
     character prints as "?" **[P]**.
+  A bent tube's chord length (`chord_length:*`) is not a title block number; the bend table of page 3 lists it (FR-19) **[P]**.
+
 - FR-22. Scale accuracy: in the PDF's own coordinates, every drawn length equals its model
   length within 0.01 mm (1 mm = 72/25.4 pt). **[P]**
 - FR-23. Written by our own dependency-free PDF writer; PythonSCAD's PDF export is not used. **[U]**
