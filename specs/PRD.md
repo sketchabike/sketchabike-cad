@@ -485,10 +485,18 @@ IDs are stable; every test names the requirement it covers.
   - One module (`sabcad.dropouts`) defines the shape, as convex pieces, for page 3 and the
     3D model; the same pieces build both, with no `hull()` **[P]**. Page 3's plan view keeps
     its 40 mm plate as a symbol for every style (FR-19) **[U]**.
-- 3D conventions **[P]**: tubes are cylinders on their centre lines. **[U]** Every tube end
-  that joins another part is mitred to it: the tube is cut by that part's outer solid (a
-  cylinder of the part's OD on its axis, long enough to clear the joint; the crown box for
-  the fork blades). Seat tube, down tube and chainstays are cut by the BB shell; top tube
+- 3D conventions **[P]**: tubes are cylinders on their centre lines; a tapered tube (5.2) is
+  a cone from its `taper_od` at its tapered end over its `taper_length`, then a cylinder of
+  its `od`, joined, and its bore is the same shape at 2 wall less (a bore running 1 mm past
+  each open end). The taper starts where the tube physically ends: a stay or blade stopping
+  at its tang tapers from the tang. A taper as long as the tube is a single cone. A tube
+  with `taper_od` equal to `od`, or a length of 0, builds as the plain cylinder, so a
+  design with every tube straight gives the same STL as before tapers **[P]**. **[U]** Every
+  tube end that joins another part is mitred to it: the tube is cut by that part's outer
+  solid (the part's own shape on its axis, a cylinder, or the cone and cylinder of a tapered
+  receiver, with the end diameters kept past its ends, long enough to clear the joint; the
+  crown box for the fork blades). A flared head tube, say, is cut into by the down tube along
+  the cone's surface. Seat tube, down tube and chainstays are cut by the BB shell; top tube
   and down tube by the head tube; the top tube's rear end by the seat tube; seat stay tops
   by the seat tube (diamond) or the top tube (Hellenic). The cut changes no centre line or
   derived number. Head tube, steerer and stay ends at the dropouts are not cut (stay ends
@@ -512,7 +520,9 @@ IDs are stable; every test names the requirement it covers.
 
   The
   BB shell is solid (no wall input); the crown is a box 20 mm along the steering axis, 30 mm
-  deep, as wide as `fork_blade_spacing_crown` + `fork_blade_od`, top face at the crown race.
+  deep, as wide as `fork_blade_spacing_crown` + the blade's OD at its crown end (`fork_blade_od`,
+  or `fork_blade_taper_od` when the blade tapers at the crown), top face at the crown race. A
+  capped seat stay's cap reach is that of its OD at its top end.
 - FR-12. STL written by the command line and by the web page's STL download, then checked:
   file exists, size > 0, valid STL header and triangle count (ASCII or binary). A failed
   check is an error. **[P]**

@@ -10,10 +10,11 @@ design values, as for the drawings.
 Parts (each a separate solid, unioned as they are):
 - every Frame tube (incl. head tube, fork blades, steerer): a cylinder of its OD from its
   start node to its end node, bored at OD - 2 wall (bore 1 mm past each end) when the
-  wall is > 0;
+  wall is > 0. A tapered tube is a cone from its taper OD at its tapered end over its taper
+  length, then a cylinder of its OD; its bore is the same shape (PRD 5.2);
 - mitres (PRD 6.3, 3D conventions): each tube end in MITRES is cut by its receiver's outer
-  solid, a cylinder of the receiver's OD on the receiver's axis, lengthened by the cut
-  tube's length at both ends so it clears the joint. The cut is kept to the tube's half at
+  solid, the receiver's own shape on its axis (a cylinder, or a cone and cylinder when it
+  tapers), lengthened by the cut tube's length at both ends so it clears the joint. The cut is kept to the tube's half at
   that end, so the lengthened receiver never removes material elsewhere on the tube. The
   BB shell is a receiver along y through bb; the fork blades are cut by the crown box.
   Bores stay open. Head tube, steerer and stay ends at the dropouts are not cut;
@@ -49,6 +50,7 @@ from sabcad.layouts import LAYOUTS
 from sabcad.model import Frame, Vec3
 from sabcad.outputs import write_checked
 from sabcad.stay_tops import built_cap_angle, cap_offset
+from sabcad.tapers import od_at_node
 from sabcad_3d.stl import check_stl
 
 FN = 48  # facets per round section (divisible by 4: extents along the axes are exact)
@@ -88,6 +90,53 @@ def _rod(start: Vec3, end: Vec3, d: float, beyond: float = 0.0):
     return _aim(rod.translate([0, 0, -beyond]), start, end)
 
 
+# A tube's taper, as tube_solid and the receivers take it: (taper_at_start, taper_od,
+# taper_length, taper_offset), or None for a straight tube.
+Taper = tuple[bool, float, float, float]
+
+
+def _taper_of(tube) -> Taper | None:
+    """The `Tube`'s taper in the form tube_solid takes, None when it is straight."""
+    if tube.taper_node is None:
+        return None
+    return (tube.taper_node == tube.start, tube.taper_od, tube.taper_length,
+            tube.taper_offset)
+
+
+def _sections(length: float, lo: float, hi: float, od: float, taper: Taper | None,
+              trim: float = 0.0) -> list[tuple[float, float, float, float]]:
+    """A tube's outer profile along its axis, z = 0 at its start and `length` at its end,
+    from z = `lo` to `hi` (past the ends, they keep the end diameter): the pieces
+    (z0, z1, d0, d1), each a cylinder or a cone, less `trim` from every diameter (twice the
+    wall, for the bore). A taper reaches the physical end, which is `end`: a stay or blade
+    that stops at its tang is built to it. Pieces of no height are dropped, and a taper
+    longer than the tube stops at the tube's far end."""
+    if taper is None or taper[2] <= 0 or math.isclose(taper[1], od, abs_tol=1e-9):
+        return [(lo, hi, od - trim, od - trim)]
+    at_start, taper_od, taper_length, _ = taper
+    reach = min(taper_length, length)
+    far_od = taper_od + (od - taper_od) * reach / taper_length
+    if at_start:
+        cuts = [(lo, 0.0, taper_od, taper_od), (0.0, reach, taper_od, far_od),
+                (reach, hi, far_od, far_od)]
+    else:
+        cuts = [(lo, length - reach, far_od, far_od), (length - reach, length, far_od, taper_od),
+                (length, hi, taper_od, taper_od)]
+    return [(z0, z1, d0 - trim, d1 - trim) for z0, z1, d0, d1 in cuts if z1 - z0 > 1e-9]
+
+
+def _lathe(sections):
+    """The union of the cylinders and cones `sections` lists, built along +z."""
+    pieces = []
+    for z0, z1, d0, d1 in sections:
+        if d0 == d1:
+            piece = cylinder(d=d0, h=z1 - z0, fn=FN)
+        else:
+            piece = cylinder(h=z1 - z0, d1=d0, d2=d1, fn=FN)
+        pieces.append(piece.translate([0, 0, z0]))
+    return functools.reduce(operator.or_, pieces)
+
+
 def cap_reach(od: float, cap_angle: float) -> float:
     """How far (mm, along the tube) a capped end reaches past its node: where the cap plane,
     turned by `cap_angle` degrees, meets the rim farthest out, (OD/2) tan|cap_angle|
@@ -106,7 +155,7 @@ def _beyond_cap_plane(cap_angle: float, depth: float, size: float):
 
 
 def tube_solid(start: Vec3, end: Vec3, od: float, wall: float,
-               cap_angle: float | None = None):
+               cap_angle: float | None = None, taper: Taper | None = None):
     """Round tube of OD `od` along start -> end, hollow at OD - 2 wall when wall > 0, its
     bore running BORE_OVERRUN past each open end.
 
@@ -124,15 +173,21 @@ def tube_solid(start: Vec3, end: Vec3, od: float, wall: float,
     cube is moved along the axis first and then turned about the tube's end (`start`, the
     frame's origin), so the bore stop's offset of one wall is a distance normal to the
     plane. The cube's side, 2 (length + run past start + OD), holds every point of the
-    tube."""
+    tube.
+
+    With a `taper` (taper_at_start, taper_od, taper_length, taper_offset; PRD 5.2) the tube
+    is a cone from taper_od at the tapered end over taper_length, then a cylinder of `od`,
+    its bore the same shape at 2 wall less. The taper reaches `end`, the tube's physical
+    end (the caller passes a tang end for a stay or blade), so the offset is not used here.
+    A cap at the start has the diameter there."""
     length = math.dist(start, end)
-    past = 0.0 if cap_angle is None else cap_reach(od, cap_angle) + CAP_OVERRUN
-    body = cylinder(d=od, h=length + past, fn=FN).translate([0, 0, -past])
-    size = 2 * (length + past + od)
+    start_od = taper[1] if taper is not None and taper[0] else od
+    past = 0.0 if cap_angle is None else cap_reach(start_od, cap_angle) + CAP_OVERRUN
+    body = _lathe(_sections(length, -past, length, od, taper))
+    size = 2 * (length + past + max(od, taper[1] if taper else od))
     if wall > 0:
         bottom = -BORE_OVERRUN if cap_angle is None else -past
-        bore = cylinder(d=od - 2 * wall, h=length + BORE_OVERRUN - bottom, fn=FN)
-        bore = bore.translate([0, 0, bottom])
+        bore = _lathe(_sections(length, bottom, length + BORE_OVERRUN, od, taper, 2 * wall))
         if cap_angle is not None:
             bore -= _beyond_cap_plane(cap_angle, wall, size)
         body -= bore
@@ -146,36 +201,44 @@ def _crown(frame: Frame, values: dict):
     bottom, top = n["head_tube_bottom"], n["head_tube_top"]
     span = math.dist(bottom, top)
     up = [(t - b) / span for b, t in zip(bottom, top)]
-    width = n["fork_crown_l"][1] - n["fork_crown_r"][1] + values["fork_blade_od"]
+    blade = next(t for t in frame.tubes if t.name == "fork_blade_l")
+    width = n["fork_crown_l"][1] - n["fork_crown_r"][1] + od_at_node(frame, blade, blade.start)
     box = cube([CROWN_DEPTH, width, CROWN_HEIGHT], center=True)
     tilt = math.degrees(math.atan2(up[0], up[2]))  # turn +z onto the steering axis
     centre = [c - u * CROWN_HEIGHT / 2 for c, u in zip(n["crown_race"], up)]
     return box.rotate([0, tilt, 0]).translate(centre)
 
 
-def _receivers(frame: Frame, values: dict) -> dict[str, tuple[Vec3, Vec3, float]]:
-    """Receiver name -> (axis start, axis end, OD): the tubes that take a mitre, the BB
-    shell (along y through bb, bb_shell_width long) and the layout's stay receiver."""
+Receiver = tuple[Vec3, Vec3, float, Taper | None]
+
+
+def _receivers(frame: Frame, values: dict) -> dict[str, Receiver]:
+    """Receiver name -> (axis start, axis end, OD, taper or None): the tubes that take a
+    mitre, the BB shell (along y through bb, bb_shell_width long) and the layout's stay
+    receiver."""
     n = frame.nodes
-    tubes = {t.name: (n[t.start], n[t.end], t.od) for t in frame.tubes}
+    tubes = {t.name: (n[t.start], n[t.end], t.od, _taper_of(t)) for t in frame.tubes}
     receivers = {name: tubes[name] for name in ("seat_tube", "top_tube", "head_tube")}
     x, y, z = n["bb"]
     half = values["bb_shell_width"] / 2
-    receivers["bb_shell"] = ((x, y - half, z), (x, y + half, z), values["bb_shell_od"])
+    receivers["bb_shell"] = ((x, y - half, z), (x, y + half, z), values["bb_shell_od"], None)
     receivers["stay receiver"] = receivers[LAYOUTS[frame.layout].receiving_tube]
     return receivers
 
 
-def _mitre_cut(near: Vec3, far: Vec3, od: float, receiver: tuple[Vec3, Vec3, float],
-               reach: float = 0.0):
+def _mitre_cut(near: Vec3, far: Vec3, od: float, receiver: Receiver, reach: float = 0.0):
     """What to remove at the `near` end of the tube near -> far: the receiver's outer
-    cylinder, lengthened by the tube's length at both ends, within the tube's near half
-    (padded past the end and toward the middle by one OD plus `reach`, how far a cap at
-    the near end reaches past it)."""
+    solid (its cone and cylinder, keeping their end diameters past the ends), lengthened by
+    the tube's length at both ends, within the tube's near half (padded past the end and
+    toward the middle by one OD plus `reach`, how far a cap at the near end reaches past it).
+    `od` is the tube's widest diameter."""
     mid = tuple((a + b) / 2 for a, b in zip(near, far))
     near_half = _rod(mid, near, od + 2, beyond=od + reach)
-    start, end, receiver_od = receiver
-    return _rod(start, end, receiver_od, beyond=math.dist(near, far)) & near_half
+    start, end, receiver_od, taper = receiver
+    beyond = math.dist(near, far)
+    length = math.dist(start, end)
+    outer = _lathe(_sections(length, -beyond, length + beyond, receiver_od, taper))
+    return _aim(outer, start, end) & near_half
 
 
 def _stay_cap_angle(values: dict) -> float | None:
@@ -228,16 +291,18 @@ def part_solids(frame: Frame, values: dict) -> dict[str, object]:
     for t in frame.tubes:
         cap_angle = stay_cap_angle if t.name in STAY_TOPS else None
         built_end = tang_ends.get(t.name, n[t.end])
-        solid = tube_solid(n[t.start], built_end, t.od, t.wall, cap_angle)
+        taper = _taper_of(t)
+        widest = t.od if taper is None else max(t.od, t.taper_od)
+        solid = tube_solid(n[t.start], built_end, t.od, t.wall, cap_angle, taper)
         for node, receiver in MITRES.get(t.name, ()):
             far = built_end if node == t.start else n[t.start]
-            reach = cap_reach(t.od, cap_angle) if node == t.start and cap_angle is not None \
-                else 0.0
-            solid -= _mitre_cut(n[node], far, t.od, receivers[receiver], reach)
+            reach = cap_reach(od_at_node(frame, t, t.start), cap_angle) \
+                if node == t.start and cap_angle is not None else 0.0
+            solid -= _mitre_cut(n[node], far, widest, receivers[receiver], reach)
         if t.name.startswith("fork_blade"):
             solid -= crown
         parts[t.name] = solid
-    parts["bb_shell"] = _rod(*receivers["bb_shell"])
+    parts["bb_shell"] = _rod(*receivers["bb_shell"][:3])
     parts["crown"] = crown
     thickness = values["dropout_thickness"]
     plate = [PLATE_LENGTH, thickness, PLATE_HEIGHT]

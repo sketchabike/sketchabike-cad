@@ -11,6 +11,7 @@ test double at the network level, not a page hook), then here with the pythonsca
 the two STL files must agree.
 """
 
+import math
 import textwrap
 import time
 import traceback
@@ -87,6 +88,36 @@ export(probe, str(out / "probe.stl"))
 '''
 
 
+# A hollow tapered tube, 500 mm long: 12.5 mm outside at one end, widening to 16 mm over
+# 300 mm, then straight; wall 0.8 mm. The outer cone and cylinder joined, less the bore (the
+# same shape 1.6 mm narrower, running 1 mm past each end), turned off the z axis and moved.
+# It needs only pythonscad; run with `out` (a Path) defined, it writes out / "probe.stl".
+TAPER_PROBE = '''\
+from pythonscad import cylinder, export
+
+FN = 48
+WALL = 0.8
+RUN = 300.0  # the cone's length
+LENGTH = 500.0
+
+
+def shape(small, big, past):
+    # The cone from `small` to `big` over RUN, the cylinder of `big` to LENGTH, and a
+    # cylinder of each end's diameter running `past` beyond.
+    solid = (cylinder(h=RUN, d1=small, d2=big, fn=FN)
+             | cylinder(d=big, h=LENGTH - RUN + past, fn=FN).translate([0, 0, RUN]))
+    if past:
+        solid |= cylinder(d=small, h=past, fn=FN).translate([0, 0, -past])
+    return solid
+
+
+outer = shape(12.5, 16.0, 0.0)
+bore = shape(12.5 - 2 * WALL, 16.0 - 2 * WALL, 1.0)
+probe = (outer - bore).rotate([0, 20, 35]).translate([5, -3, 10])
+export(probe, str(out / "probe.stl"))
+'''
+
+
 def engine_stl(page) -> Path:
     """Click STL and wait for whichever comes first: the download, or the page's "Internal
     error". On the error, fail with "engine error: " and the engine's own traceback, from
@@ -134,3 +165,36 @@ def test_engine_builds_extruded_polygons(page, site, tmp_path):
     box = bounding_box(downloaded)
     assert box == pytest.approx(bounding_box(expected), abs=0.001)
     assert box[4] - box[1] == pytest.approx(6, abs=0.001)  # the plate's thickness, along y
+
+
+def test_engine_builds_hollow_tapered_tube(page, site, tmp_path):
+    """PRD 3D conventions (tapers): the browser engine builds a hollow tapered tube, an outer
+    cone and cylinder joined, less the bore cone and cylinder, as the native module does. The
+    probe runs in the engine first (an error there fails as "engine error"), then here. The
+    two STL files agree: volume within 0.5 mm³, bounding box within 0.001 mm; and the volume
+    is the frustum-plus-cylinder shell's, within the 48-facet tolerance."""
+    serve_bridge(page, textwrap.indent(TAPER_PROBE, "    ")
+                 + '    return {"ok": True, "file": "probe.stl"}\n', functions=("_stl",))
+    open_ready(page, site)
+    web = engine_stl(page)
+    check_stl(web)
+
+    native = tmp_path / "probe.stl"
+    try:
+        exec(TAPER_PROBE, {"out": tmp_path})
+        check_stl(native)
+    except Exception:
+        pytest.fail(f"local Python error: {traceback.format_exc()}")
+
+    downloaded = triangles(web.read_bytes())
+    expected = triangles(native.read_bytes())
+    assert volume(downloaded) == pytest.approx(volume(expected), abs=0.5)
+    assert bounding_box(downloaded) == pytest.approx(bounding_box(expected), abs=0.001)
+
+    def frustum(h, d1, d2):
+        return math.pi * h / 12 * (d1 * d1 + d1 * d2 + d2 * d2)
+
+    shell = (frustum(300, 12.5, 16.0) - frustum(300, 10.9, 14.4)
+             + 200 * math.pi / 4 * (16.0**2 - 14.4**2))
+    facet = math.sin(2 * math.pi / 48) * 48 / (2 * math.pi)
+    assert volume(downloaded) == pytest.approx(shell * facet, rel=1e-3)
