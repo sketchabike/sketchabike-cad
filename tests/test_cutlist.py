@@ -38,7 +38,7 @@ Y_AXIS = (0.0, 1.0, 0.0)  # the BB shell's axis
 def d(phi, r, R, theta):
     """The plan's oracle: the distance along the tube from the node to where the line at
     angle phi round the tube leaves the receiver."""
-    return (math.sqrt(R * R - (r * math.sin(phi)) ** 2)
+    return (math.sqrt(max(0.0, R * R - (r * math.sin(phi)) ** 2))
             + r * math.cos(phi) * math.cos(theta)) / math.sin(theta)
 
 
@@ -122,12 +122,49 @@ def test_long_point_is_the_farthest_material(deg):
     assert length - mitre(u, w, r, R).long == pytest.approx(tip, abs=1e-3)
 
 
-def test_tube_wider_than_its_receiver():
-    """Lines beside the receiver never meet it and end at the node's plane: the long
-    point is the node itself; the crown is still R from the axis."""
-    m = mitre((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 22.0, 19.0)
-    assert m.long == pytest.approx(0.0, abs=1e-9)
-    assert m.short == pytest.approx(19.0, abs=1e-6)
+@pytest.mark.parametrize("deg", [60.0, 90.0, 120.0])
+def test_tube_wider_than_its_receiver(deg):
+    """Only the lines that meet the receiver (|r sin phi| < R) have a point on it: the long
+    and short points are the least and greatest d over those, finite and from the oracle."""
+    r, R, theta = 22.0, 19.0, math.radians(deg)
+    meeting = [2 * math.pi * k / BRUTE for k in range(BRUTE)
+               if abs(r * math.sin(2 * math.pi * k / BRUTE)) < R]
+    edge = math.asin(R / r)  # the lines that just touch it: the sqrt's end, where d is least
+    ds = [d(phi, r, R, theta) for phi in meeting + [edge, math.pi - edge, math.pi + edge,
+                                                    2 * math.pi - edge]]
+    m = mitre((1.0, 0.0, 0.0), (math.cos(theta), 0.0, math.sin(theta)), r, R)
+    assert m.long == pytest.approx(min(ds), abs=1e-4)
+    assert m.short == pytest.approx(max(ds), abs=1e-4)
+    assert m.wider
+
+
+def test_a_narrower_tube_is_not_wider():
+    assert not mitre((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 11.1, 19.0).wider
+
+
+def test_wider_tube_end_text_carries_the_note():
+    """A 40 mm top tube on the 28.6 mm seat tube and the 36 mm head tube: marked."""
+    frame, _, rows = rows_of(top_tube_od=40.0)
+    assert rows["Top tube"].end_a.endswith("° to Ø28.6 (tube wider than receiver)")
+    assert rows["Top tube"].end_b.endswith("° to Ø36.0 (tube wider than receiver)")
+    n = frame.nodes
+    seat_axis = unit(sub(n["seat_tube_top"], n["bb"]))
+    u = unit(sub(n["tt_ht"], n["st_tt"]))
+    theta = theta_between(u, seat_axis)
+    edge = math.asin(14.3 / 20.0)
+    meeting = [2 * math.pi * k / BRUTE for k in range(BRUTE)
+               if abs(20.0 * math.sin(2 * math.pi * k / BRUTE)) < 14.3]
+    long_a = min(d(phi, 20.0, 14.3, theta) for phi in meeting + [edge, math.pi - edge,
+                                                                  math.pi + edge, -edge])
+    seat = math.dist(n["st_tt"], n["tt_ht"])
+    head_axis = unit(sub(n["head_tube_top"], n["head_tube_bottom"]))
+    theta_b = theta_between(unit(sub(n["st_tt"], n["tt_ht"])), head_axis)
+    meeting_b = [2 * math.pi * k / BRUTE for k in range(BRUTE)
+                 if abs(20.0 * math.sin(2 * math.pi * k / BRUTE)) < 18.0]
+    edge_b = math.asin(18.0 / 20.0)
+    long_b = min(d(phi, 20.0, 18.0, theta_b) for phi in meeting_b + [
+        edge_b, math.pi - edge_b, math.pi + edge_b, -edge_b])
+    assert rows["Top tube"].cut == pytest.approx(seat - long_a - long_b, abs=1e-3)
 
 
 def test_parallel_tube_has_no_mitre():
@@ -272,11 +309,17 @@ def test_capped_stay_reaches_its_cap_plane_farthest_point(angle):
         chord - 30.0 + 8.0 * math.tan(math.radians(abs(angle))), abs=2e-3)
 
 
-def test_butted_stay_is_a_mitre_to_the_receiver():
+def test_butted_stay_ends_square():
+    """A butted top is square at its node (FR-5a): End B says so, whatever its receiver."""
+    _, _, rows = rows_of(ss_top_style="butted", ss_cap_angle=25.0)
+    assert rows["Seat stay"].end_b == "square"
+    _, _, hell = rows_of(layout="hellenic", ss_top_style="butted")
+    assert hell["Seat stay"].end_b == "square"
+
+
+def test_butted_stay_cut_is_its_tip():
     frame, _, rows = rows_of(ss_top_style="butted", ss_cap_angle=25.0)
     n = frame.nodes
-    assert rows["Seat stay"].end_b.startswith("mitre ")
-    assert rows["Seat stay"].end_b.endswith("° to Ø28.6")
     assert rows["Seat stay"].cut == pytest.approx(
         math.dist(n["ss_top_l"], n["ss_dropout_l"]) - 30.0, abs=1e-3)  # the cap angle is ignored
 
@@ -391,18 +434,6 @@ def test_hellenic_stays_meet_the_top_tube():
     assert rows["Seat stay"].cut == pytest.approx(
         math.dist(n["ss_top_l"], n["ss_dropout_l"]) - 30.0, abs=1e-3)
     assert rows["Seat tube"].end_b == "square"  # the seat tube's top is free here too
-    _, _, butted = rows_of(layout="hellenic", ss_top_style="butted", top_tube_od=30.0)
-    assert butted["Seat stay"].end_b.endswith("° to Ø30.0")  # the top tube, not the seat tube
-
-
-def test_hellenic_butt_uses_the_top_tubes_local_radius():
-    changes = dict(layout="hellenic", ss_top_style="butted", top_tube_taper_end="head",
-                   top_tube_taper_od=22.0, top_tube_taper_length=500.0)
-    frame, _, rows = rows_of(**changes)
-    n = frame.nodes
-    s = math.dist(n["tt_ht"], n["ss_top"])  # 430 mm
-    local = 22.0 + (28.6 - 22.0) * s / 500.0
-    assert rows["Seat stay"].end_b.endswith(f"° to Ø{local:.1f}")
 
 
 # ---- Review focus 4: plate dropouts --------------------------------------------------------
@@ -463,6 +494,13 @@ def test_csv_of_no_rows_is_the_header():
 
 
 # ---- the joint table -----------------------------------------------------------------------
+
+
+def test_golden_argmax_is_shared_and_public():
+    from sabcad.search import golden_argmax
+    assert golden_argmax(lambda x: -(x - 0.3) ** 2, 0.0, 1.0) == pytest.approx(0.3, abs=1e-9)
+    import sabcad.stay_tops as stay_tops
+    assert not hasattr(stay_tops, "_golden_argmax")
 
 
 def test_the_joint_table_is_in_the_core():

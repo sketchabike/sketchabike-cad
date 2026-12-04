@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""The cut list (BIKE-17): for each tube, the size, taper, centre-to-centre length, finished
+"""The cut list: for each tube, the size, taper, centre-to-centre length, finished
 cut length, the cut at each end, the twist between the mitres and the bends. Pure geometry
 from the solved frame: no engine.
 
@@ -17,7 +17,7 @@ point):
   a fishmouth; the crown, where it stops farthest from it, is the short point;
 - a cap: the cap plane's farthest point, in practice the stay's tip (stay_tops.length_to_tip,
   already in `frame.numbers["seat_stay_tip"]`, which includes the stay's offset from the
-  receiver's axis); a butted top is a mitre, its tip the same;
+  receiver's axis); a butted top is square at its node, its tip the same;
 - a tang end: the tube's physical end, `tapers.physical_length`; a plate dropout is the node;
 - a free end: the node.
 
@@ -46,7 +46,8 @@ from sabcad.drawing.bends import bend_rows
 from sabcad.joints import MITRES
 from sabcad.layouts import LAYOUTS
 from sabcad.model import Frame, Tube, Vec3
-from sabcad.stay_tops import _golden_argmax, built_cap_angle
+from sabcad.search import golden_argmax
+from sabcad.stay_tops import built_cap_angle
 from sabcad.tapers import developed_length, od_at_node, od_at_point, physical_length
 
 HEADER = ("Tube", "Qty", "Size", "Taper", "C-C (mm)", "Cut length (mm)", "End A", "End B",
@@ -91,13 +92,14 @@ class Mitre:
     short points (the least and the greatest where the tube leaves the receiver);
     `orientation` the unit direction across the tube, in the plane of the two axes, toward the
     long points; `definite` False when the tube is square to its receiver, and the direction
-    is only a line."""
+    is only a line; `wider` is True when the tube is wider than its receiver."""
 
     angle: float
     long: float
     short: float
     orientation: Vec3
     definite: bool
+    wider: bool
 
 
 def _n(x: float) -> str:
@@ -135,7 +137,7 @@ def _peak(g) -> float:
     for k, v in enumerate(values):
         before, after = values[k - 1], values[(k + 1) % SAMPLES]
         if v >= before and v >= after and (v > before or v > after):
-            best = max(best, g(_golden_argmax(g, k * step - step, k * step + step)))
+            best = max(best, g(golden_argmax(g, k * step - step, k * step + step)))
     return best
 
 
@@ -147,26 +149,35 @@ def mitre(u: Vec3, w: Vec3, r: float, R: float) -> Mitre:
     Round the tube, the line at angle phi (0 toward the receiver axis's side, in the plane
     of both axes) is `r` out from the axis, and leaves the receiver at
         d(phi) = (sqrt(R^2 - (r sin phi)^2) + r cos phi cos theta) / sin theta
-    from the node (theta between the axes) when r < R. The tube has material beyond that.
-    A line that misses the receiver, or starts outside it, has all of it from the node: 0."""
+    from the node (theta between the axes). The tube has material beyond that. A tube wider
+    than its receiver (`Mitre.wider`) has lines that miss the receiver: the long and short
+    points are found over the lines that meet it (|r sin phi| < R) only."""
     cos_t = _dot(u, w)
     sin_t = math.sqrt(max(0.0, 1 - cos_t * cos_t))
     if sin_t < math.sin(math.radians(PARALLEL_DEG)):
         raise ValueError(f"The tube is within {PARALLEL_DEG:g} degree of parallel to the "
                          f"tube it joins, so its mitre is not defined.")
     e1 = _unit(_sub(w, _scale(u, cos_t)))
-    def reach(phi: float) -> float:
+
+    def leaves(phi: float) -> float | None:
+        """d(phi), None for a line that does not meet the receiver."""
         room = R * R - (r * math.sin(phi)) ** 2
-        if room < 0:
-            return 0.0
-        root, shift = math.sqrt(room), r * math.cos(phi) * cos_t
-        near, far = (shift - root) / sin_t, (shift + root) / sin_t
-        return far if near <= 0 < far else 0.0
+        if room <= 0:
+            return None
+        return (r * math.cos(phi) * cos_t + math.sqrt(room)) / sin_t
+
+    def least(phi: float) -> float:
+        d = leaves(phi)
+        return -math.inf if d is None else -d
+
+    def greatest(phi: float) -> float:
+        d = leaves(phi)
+        return -math.inf if d is None else d
 
     toe = -1.0 if cos_t > 0 else 1.0  # the acute side reaches farthest
     definite = abs(cos_t) > DEFINITE
-    return Mitre(math.degrees(math.acos(min(1.0, abs(cos_t)))), -_peak(lambda p: -reach(p)),
-                 _peak(reach), _scale(e1, toe if definite else 1.0), definite)
+    return Mitre(math.degrees(math.acos(min(1.0, abs(cos_t)))), -_peak(least), _peak(greatest),
+                 _scale(e1, toe if definite else 1.0), definite, r > R)
 
 
 def twist(a: Mitre, b: Mitre, axis: Vec3) -> float:
@@ -215,12 +226,15 @@ def _end(frame: Frame, values: dict, tube: Tube, node: str) -> _End:
     u = leg_direction(nodes, tube, at_dropout=node == tube.end)
     cut = mitre(u, w, od_at_node(frame, tube, node) / 2, receiver_od / 2)
     label = f"mitre {_n(cut.angle)}° to Ø{_n(receiver_od)}"
+    if cut.wider:
+        label += " (tube wider than receiver)"
     if not stay_top:
         return _End(label, cut.long, cut)
-    # A seat stay top: its tip, measured from the dropout node, as the drawings have it.
+    # A seat stay top: its tip, measured from the dropout node, as the drawings have it. A
+    # butted top is square at its node (FR-5a); the receiver takes the mitre out of it.
     cap = built_cap_angle(values["ss_top_style"], values["ss_cap_angle"])
     reach = developed_length(frame, tube) - frame.numbers["seat_stay_tip"]
-    return _End(label if cap is None else f"cap {_n(cap)}°", reach, cut)
+    return _End("square" if cap is None else f"cap {_n(cap)}°", reach, cut)
 
 
 def _size(tube: Tube) -> str:

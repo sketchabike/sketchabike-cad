@@ -36,6 +36,7 @@ import math
 from enum import Enum
 
 from .model import DesignWarning, Vec3
+from .search import ANGLE_TOLERANCE, golden_argmax
 
 STYLES = ("capped", "butted")
 TOUCH_TOLERANCE = 1e-9  # mm: stays whose crossing is within this of zero touch
@@ -47,8 +48,6 @@ FULL_TOLERANCE = 1e-9
 PARALLEL_LIMIT_DEG = 1.0
 
 _ANGLE_SAMPLES = 720  # surface lines sampled around the stay before refining
-_ANGLE_TOLERANCE = 1e-12  # rad: bisection and golden-section search stop at this width
-_INVERSE_GOLDEN = (math.sqrt(5) - 1) / 2
 
 
 class TipCause(Enum):
@@ -229,7 +228,7 @@ def length_to_tip(*, dropout_end: Vec3, top_node: Vec3, stay_od: float, style: s
         after = (k + 1) % _ANGLE_SAMPLES
         if inside[k] != inside[after]:  # the rim crosses the cylinder: its end there
             low, high = angles[k], angles[k] + step
-            while high - low > _ANGLE_TOLERANCE:
+            while high - low > ANGLE_TOLERANCE:
                 middle = (low + high) / 2
                 if surface_line(middle)[1] == inside[k]:
                     low = middle
@@ -237,7 +236,7 @@ def length_to_tip(*, dropout_end: Vec3, top_node: Vec3, stay_od: float, style: s
                     high = middle
             found += [reach(low), reach(high)]
         if mitres[k] > -math.inf and mitres[k] >= max(mitres[k - 1], mitres[after]):
-            found.append(reach(_golden_argmax(mitre, angles[k] - step, angles[k] + step)))
+            found.append(reach(golden_argmax(mitre, angles[k] - step, angles[k] + step)))
     return max(found)
 
 
@@ -245,23 +244,6 @@ def _check_style(style: str) -> None:
     if style not in STYLES:
         raise ValueError(f"Unknown seat stay top style {style!r}; expected one of "
                          f"{', '.join(STYLES)} (ss_top_style).")
-
-
-def _golden_argmax(f, low: float, high: float) -> float:
-    """Where `f` is largest on [low, high], by golden-section search."""
-    left = high - (high - low) * _INVERSE_GOLDEN
-    right = low + (high - low) * _INVERSE_GOLDEN
-    f_left, f_right = f(left), f(right)
-    while high - low > _ANGLE_TOLERANCE:
-        if f_left >= f_right:
-            high, right, f_right = right, left, f_left
-            left = high - (high - low) * _INVERSE_GOLDEN
-            f_left = f(left)
-        else:
-            low, left, f_left = left, right, f_right
-            right = low + (high - low) * _INVERSE_GOLDEN
-            f_right = f(right)
-    return left if f_left >= f_right else right
 
 
 def _sub(a: Vec3, b: Vec3) -> Vec3:
