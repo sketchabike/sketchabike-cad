@@ -23,7 +23,7 @@ TUBE_NAMES = [
 ] + ["bb_shell_od", "bb_shell_width"]
 REAR_FORK_NAMES = [
     "rear_old", "front_old", "cs_inset_bb", "cs_spacing_dropout",
-    "ss_spacing_dropout", "ss_overlap", "ss_top_style", "ss_cap_angle",
+    "ss_spacing_dropout", "ss_overlap", "ss_top_style", "ss_cap_angle", "ss_wrap_radius",
     "fork_blade_spacing_crown",
     "steerer_length_above", "dropout_thickness", "rear_dropout", "front_dropout",
 ]
@@ -170,6 +170,7 @@ EXPECTED = {
     "ss_overlap": (8.0, 1, 60, "Rear triangle"),
     "ss_top_style": ("capped", None, None, "Rear triangle"),
     "ss_cap_angle": (0.0, -30, 60, "Rear triangle"),
+    "ss_wrap_radius": (30.0, 10, 200, "Rear triangle"),
     "fork_blade_spacing_crown": (70, 30, 150, "Front end"),
     "steerer_length_above": (30, 0, 300, "Front end"),
     "dropout_thickness": (6, 2, 20, "Rear triangle"),
@@ -234,7 +235,7 @@ def test_hints():
     """FR-15b, FR-5a: a hint is optional. Only the inputs that need explaining have one: the
     chainstay inset (its sign), the seat stay overlap and the seat stay cap angle."""
     assert [p.name for p in params.PARAMS if p.hint is not None] == [
-        "cs_inset_bb", "ss_overlap", "ss_cap_angle"]
+        "cs_inset_bb", "ss_overlap", "ss_cap_angle", "ss_wrap_radius"]
 
 
 def test_seat_stay_top_inputs():
@@ -252,7 +253,7 @@ def test_seat_stay_top_inputs():
         "sideways overlap of each stay on the tube it joins")
     assert row("ss_top_style") == (
         "Seat stay top", "", "capped", None, None, None, "Rear triangle",
-        ("capped", "butted"), None)
+        ("capped", "butted", "wraparound"), None)
     assert row("ss_cap_angle") == (
         "Seat stay cap angle", "deg", 0.0, -30, 60, 0.01, "Rear triangle", None,
         "0 = square to the stay; + tilts toward level; ignored when butted")
@@ -306,7 +307,8 @@ def test_choice_labels_pair_with_choices():
             assert len(p.choice_labels) == len(p.choices), p.name
             assert all(isinstance(s, str) and s for s in p.choice_labels), p.name
     assert params.by_name("layout").choice_labels == ("Diamond", "Hellenic")
-    assert params.by_name("ss_top_style").choice_labels == ("Capped", "Butted")
+    assert params.by_name("ss_top_style").choice_labels == (
+        "Capped", "Butted", "Wrap-around")
     shape = ("pick", "Pick", "", "a", None, None, None, "Layout")
     for kwargs in (dict(choices=("a", "b"), choice_labels=("A",)),
                    dict(choices=("a", "b")),

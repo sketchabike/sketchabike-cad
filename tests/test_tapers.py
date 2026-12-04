@@ -185,10 +185,12 @@ def test_refusal_bore_closed():
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
 def test_v4_file_migrates_straight(layout):
     """FR-13: a version-4 file loads, gains every taper key as straight, solves as before,
-    and saves as version 6 (which also gives it every bend key, straight)."""
+    and saves as version 7 (which also gives it every bend key, straight, and the wrap
+    radius)."""
     values = dict(defaults(), layout=layout, chainstay_od=23.5, head_tube_od=40.0)
-    v4 = {k: v for k, v in values.items() if "_taper_" not in k and "_bend" not in k}
-    assert len(v4) == len(values) - 24 - 24
+    v4 = {k: v for k, v in values.items()
+          if "_taper_" not in k and "_bend" not in k and k != "ss_wrap_radius"}
+    assert len(v4) == len(values) - 24 - 24 - 1
     loaded = design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
     for tube, (_, ends) in EXPECTED.items():
         assert loaded[f"{tube}_taper_end"] == ends[0][0]
@@ -202,13 +204,14 @@ def test_v4_file_migrates_straight(layout):
     assert {k: frame.numbers[k] for k in V4_NUMBERS[layout]} == pytest.approx(
         V4_NUMBERS[layout], rel=1e-12)
     saved = json.loads(design_io.to_json(loaded))
-    assert saved["format_version"] == 6 == design_io.FORMAT_VERSION
+    assert saved["format_version"] == 7 == design_io.FORMAT_VERSION
     assert saved["values"] == loaded
 
 
 def test_v4_file_with_taper_keys_is_refused():
     """FR-13: a version-4 file cannot carry the keys version 5 added."""
-    v4 = {k: v for k, v in defaults().items() if "_taper_" not in k and "_bend" not in k}
+    v4 = {k: v for k, v in defaults().items()
+          if "_taper_" not in k and "_bend" not in k and k != "ss_wrap_radius"}
     v4["seat_stay_taper_length"] = 10.0
     with pytest.raises(design_io.DesignError) as info:
         design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
@@ -223,7 +226,7 @@ def test_v3_still_refused():
     with pytest.raises(design_io.DesignError) as info:
         design_io.from_json(json.dumps({"format_version": 3, "values": v3}))
     missing = sorted(set(defaults()) - set(v3))
-    assert info.value.problems == ["format_version: expected 6, got 3"] + [
+    assert info.value.problems == ["format_version: expected 7, got 3"] + [
         f"{k}: missing" for k in missing]
 
 

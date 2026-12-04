@@ -38,7 +38,8 @@ from enum import Enum
 from .model import DesignWarning, Vec3
 from .search import ANGLE_TOLERANCE, golden_argmax
 
-STYLES = ("capped", "butted")
+WRAPAROUND = "wraparound"
+STYLES = ("capped", "butted", WRAPAROUND)
 TOUCH_TOLERANCE = 1e-9  # mm: stays whose crossing is within this of zero touch
 # mm: an overlap within this of the stay diameter is full (float noise: inputs have two
 # decimals, so a real shortfall is at least 0.01).

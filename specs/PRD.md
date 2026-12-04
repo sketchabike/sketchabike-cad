@@ -183,8 +183,9 @@ Every number input in this section, lengths and angles alike, has step 0.01 (FR-
 | `cs_inset_bb` | 0.5 (positive: inside the shell face; negative: overhang, FR-5) | −20 to 30 |
 | `cs_spacing_dropout`, `ss_spacing_dropout` | 141, 141 (= rear O.L.D. + plate thickness: stay ends on the plate mid-plane, FR-11) | 60-200 |
 | `ss_overlap` | 8.0 (each stay's sideways overlap on the tube it joins; equals the earlier default spacing of 28.6 with the defaults; FR-5a) | 1-60 |
-| `ss_top_style` | capped (choices: capped, butted; FR-5a) | - |
-| `ss_cap_angle` | 0 (degrees from square to the stay; + tilts toward level; ignored when butted; FR-5a) | −30 to 60 |
+| `ss_top_style` | capped (choices: capped, butted, wraparound; labels "Capped", "Butted", "Wrap-around"; wraparound is diamond only; FR-5a) | - |
+| `ss_cap_angle` | 0 (degrees from square to the stay; + tilts toward level; ignored when butted or wrap-around; FR-5a) | −30 to 60 |
+| `ss_wrap_radius` | 30 (label "Seat stay wrap join radius"; the radius of the bend where each stay turns into the ring; used only by a wrap-around; group Rear triangle; FR-5a) | 10-200 |
 | `fork_blade_spacing_crown` | 70 | 30-150 |
 | `steerer_length_above` | 30 | 0-300 |
 | `dropout_thickness` | 6 | 2-20 |
@@ -277,12 +278,12 @@ Derived numbers and their definitions:
 | `wheelbase` | Horizontal distance between the axle centres |
 | `trail` | Ground trail: (front_wheel_radius·cos(head_angle) − fork_rake) / sin(head_angle) |
 | `bb_height` | rear_wheel_radius − bb_drop |
-| `tube_length:<tube>` | Centre-line length of each tube between its end nodes (true 3D for stays and blades); for a bent stay or blade, the developed length along its curve (5.2) |
+| `tube_length:<tube>` | Centre-line length of each tube between its end nodes (true 3D for stays and blades); for a bent stay or blade, the developed length along its curve (5.2); for a wrap-around (FR-5a), both seat stays' value is the developed length of the whole wrap tube, from one dropout end to the other, ring included |
 | `chord_length:<tube>` | Each stay's and blade's node-to-node distance (true 3D), equal to its `tube_length` when straight; not listed in the numbers table or the title block |
 | `cs_spacing_bb` | Chainstay centre spacing at the BB, derived from `cs_inset_bb` (5.4); shown as "Chainstay spacing at BB" in the numbers table and the title block |
 | `ss_spacing_top` | Seat stay centre spacing at the top: receiving tube OD + `seat_stay_od` − 2·`ss_overlap` (FR-5a); shown as "Seat stay spacing at top" |
 | `ss_overlap` | The `ss_overlap` input, echoed as "Seat stay overlap" beside the spacing |
-| `seat_stay_tip` | The seat stay's length to its tip, from the dropout end to the farthest point of its top end (FR-5a); drawn on page 3 only, not listed. For a bent stay it is measured along the curve: the developed length plus what the tip adds beyond the top node for a straight stay along the stay's end leg (its last straight piece) |
+| `seat_stay_tip` | The seat stay's length to its tip, from the dropout end to the farthest point of its top end (FR-5a); drawn on page 3 only, not listed. For a bent stay it is measured along the curve: the developed length plus what the tip adds beyond the top node for a straight stay along the stay's end leg (its last straight piece). Not defined for a wrap-around, whose top is not cut: absent |
 
 These definitions were checked by hand against the published charts in
 `specs/reference-frames.md` (front centre, wheelbase, trail and effective top tube agree
@@ -356,6 +357,42 @@ IDs are stable; every test names the requirement it covers.
   the stays join it, its profile at the stay top node's place on its centre line; for a tube
   that tapers that needs the solved frame, so the check runs after the solve, with the same
   text and the taper inputs also named **[P]**.
+  And **[P]**, for a wrap-around seat stay top (FR-5a), the style input named first in each,
+  in the same words:
+  - the Hellenic layout: "A wrap-around seat stay top needs the diamond layout, as the stays
+    wrap round the seat tube (ss_top_style, layout).";
+  - `ss_wrap_radius` below `seat_stay_od` (the stay's large outside diameter; equal is
+    allowed): "Seat stay wrap join radius must be at least the seat stay outside diameter, D
+    mm (ss_top_style, ss_wrap_radius, seat_stay_od).";
+  - a seat stay that tapers at its top end (the ring is at the large outside diameter): "A
+    wrap-around seat stay has its ring at the large outside diameter, so it cannot taper at its
+    top end (ss_top_style, and the taper inputs)." (a straight stay is never refused);
+  - a ring with no radius: a derived `ss_spacing_top` of 0 or below, "The wrap's ring has no
+    radius: the seat stay spacing at the top is S mm, and must be above 0 (ss_top_style,
+    ss_overlap, seat_tube_od, seat_stay_od).";
+  - a join that does not fit: its tangent length t longer than the straight leg before it
+    (from the stay's last bend, or the dropout node), "The wrap's join does not fit: ...
+    (ss_top_style, ss_wrap_radius, the inputs that place the stay and its bends)." (equal
+    is allowed); and, with no bend, a join that starts within the dropout's tang distance + 1
+    mm of the dropout node, as for a bent stay's first arc (FR-11), naming `rear_dropout`
+    first; a `plate` dropout has no tang;
+  - the join's corner V (FR-5a) closer to the seat tube's axis than R_st + r_ss −
+    `ss_overlap`, the half of the tube's OD plus the half of the stay's, less the overlap (a
+    guard: with a round ring V's centre is √((s/2)² + t²), never less than s/2, which is that
+    distance);
+  - the wrap's surface (the ring, the joins and the stay's legs, each at its outside diameter
+    there) within 1 mm of the top tube or the down tube, the least distance between centre
+    lines less the two radii, "The wrap-around seat stay overlaps the {tube} by G mm; it needs
+    at least 1 mm (...)" or "... clears the {tube} by only G mm ...", naming the offset, the
+    join radius, the overlap, the stay's and that tube's ODs and what places that tube;
+  - the join or a leg of the stay (not the ring, which is at the designed overlap by
+    construction) inside the seat tube by more than `ss_overlap`;
+  - a taper longer than the stay up to the ring (the taper must end before the ring): the
+    taper-length rule above, measured on the wrap's developed length to the ring's start
+    less the tang.
+  A wrap-around's seat stay bends are checked as any bent stay's (a radius below the outside
+  diameter, positions, fit), on the stay to the join's corner V, and the left and right stays
+  are not checked against each other: they are one tube.
   And **[P]**, for a tube that tapers (5.2): a `<t>_wall` of at least half `<t>_taper_od`
   (the bore would close at the taper's end), "{Wall label} must be less than half the end
   diameter (<t>_wall, <t>_taper_od)."; and a `<t>_taper_length` longer than the tube's
@@ -457,8 +494,30 @@ IDs are stable; every test names the requirement it covers.
     is measured sideways at the stay top: (receiving tube OD + `seat_stay_od`)/2 − spacing/2.
     The default, 8.0 mm, reproduces the earlier default spacing of 28.6 mm, with each stay's
     centre line on the tube's surface **[P]**.
-  - The top style is chosen per design: a flat cap or butted (no cap) **[U]**. Fastback and
-    wrap-around styles follow as pieces 2 and 3 **[U]**.
+  - The top style is chosen per design: a flat cap or butted (no cap) **[U]**, or, on the
+    diamond layout only, a wrap-around **[U]**. Fastback follows as piece 2 **[U]**.
+  - Wrap-around (`wraparound`) **[P]**: the two seat stays are one continuous tube. Each stay
+    runs up from its dropout end (through any seat stay bends, 5.2), turns by a tangent join
+    arc of radius `ss_wrap_radius`, and the tube goes on as a ring, a semicircle of radius
+    s/2 about the seat tube's axis (s = `ss_spacing_top`), in the plane square to the axis
+    through the stays' top nodes L, from the left node through the front of the seat tube to
+    the right one. The overlap on the seat tube is `ss_overlap`, as for the other styles, and
+    the node L and `seat_stay_offset` keep their meaning. The ring is at the stay's large
+    outside diameter (a stay does not taper at its top end), `ss_spacing_top` is computed
+    with it, and a taper from the dropout end has finished before the ring.
+    A join is a planar arc that ends at L tangent to the ring's forward direction there (the
+    direction in the side plane square to the axis, toward the front). Its corner V is the
+    point t before L along that direction, with t = ρ·tan(θ/2) for the join radius ρ and θ the
+    turn from the stay's last straight leg into it. That leg runs to V, not to L, so its
+    direction (and θ) depends on t: the corner is the fixed point, found by iteration to 1e-12
+    mm (at the defaults θ is 40.6°, t 11.1 mm, V's centre 18.1 mm from the axis; with the stay
+    aimed at L, as a first estimate, 39.7°, 10.8 and 17.9). The path is G1 from the left
+    dropout end to the right one, and its developed length is the two legs plus ρθ for each
+    join plus πs/2.
+    Numbers: `tube_length:seat_stay_l` and `_r` are the whole tube's developed length;
+    `seat_stay_tip` is absent. `ss_cap_angle` is ignored. The refusals are in FR-5. At the
+    default `seat_stay_offset` of 25 mm the ring would overlap the top tube by about 1.3 mm,
+    so a wrap-around needs an offset of about 27.4 mm or more at the defaults (more for a larger top tube) **[P]**.
   - The cap angle is measured from square to the stay **[U]**. A positive angle tilts the cap
     toward level, in the stay's side-view plane **[P]**. For a bent stay (5.2) "the stay" is
     its end leg at the top node: the cap plane, and the plane of a butted top, pass through
@@ -639,7 +698,7 @@ IDs are stable; every test names the requirement it covers.
 
 ### 6.4 Design files and command line
 
-- FR-13. A design is a JSON file: format version (6; a version-4 or version-5 file is migrated,
+- FR-13. A design is a JSON file: format version (7; a version-4, version-5 or version-6 file is migrated,
   below; other versions are refused, FR-5;
   version 2 added `cs_inset_bb` with the chainstay spacing at the BB derived; version 3
   replaced `ss_spacing_top` with `ss_overlap` and added `ss_top_style` and `ss_cap_angle`,
@@ -658,8 +717,14 @@ IDs are stable; every test names the requirement it covers.
   its default (offsets 0, so every tube is straight), solves, draws and builds as before, and
   saves as version 6. A version-4 file migrates 4 to 5 to 6, in that order. A version-5 file
   that already carries a bend key, and a version-4 file that carries a taper or a bend key,
-  report each as an unknown key. A file below version 4 is refused, "format_version: expected
-  6, got 3", and nothing converts it **[P]**.
+  report each as an unknown key.
+  Version 7 adds `ss_wrap_radius` (5.2). A version-6 file is migrated by the core (and so in
+  the browser): it gains `ss_wrap_radius` = 30, solves, draws and builds as before (the radius
+  is used only by a wrap-around top), and saves as version 7; a version-4 or version-5 file
+  migrates on through 6 to 7, in order. A version-6 file that already carries
+  `ss_wrap_radius`, a version-5 one that carries it or a bend key, and a version-4 one that
+  carries a taper, bend or wrap key, report each as an unknown key. A file below version 4 is
+  refused, "format_version: expected 7, got 3", and nothing converts it **[P]**.
   Its other fields:
   `design_name` (text, FR-15c/FR-20),
   layout, every input in 5.2. Neutral
@@ -689,7 +754,7 @@ IDs are stable; every test names the requirement it covers.
     by the form. `layout` is a choice input with the labels "Diamond" and "Hellenic" (the
     design receives the key `diamond` or `hellenic`). Every choice input shows a label per
     choice, and the design receives the key: `layout` "Diamond", "Hellenic"; `ss_top_style`
-    "Capped", "Butted"; the dropout styles' labels of 5.2 (FR-11). The labels live beside
+    "Capped", "Butted", "Wrap-around"; the dropout styles' labels of 5.2 (FR-11). The labels live beside
     the choices in `sabcad.params`, the one source, and only where choices are shown
     **[P]**. `design_name` is a text input. The web form's Curves group (5.2) is the last
     group and its Tapers group the one before it; both are closed on load (every other group

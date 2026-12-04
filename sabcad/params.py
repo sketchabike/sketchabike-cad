@@ -193,9 +193,11 @@ PARAMS: tuple[Param, ...] = (
     _mm("ss_overlap", "Seat stay overlap", 8.0, 1, 60, "Rear triangle",
         hint="sideways overlap of each stay on the tube it joins"),
     _choice("ss_top_style", "Seat stay top", "capped", "Rear triangle", STYLES,
-            ("Capped", "Butted")),
+            ("Capped", "Butted", "Wrap-around")),
     Param("ss_cap_angle", "Seat stay cap angle", "deg", 0.0, -30, 60, STEP, "Rear triangle",
           hint="0 = square to the stay; + tilts toward level; ignored when butted"),
+    _mm("ss_wrap_radius", "Seat stay wrap join radius", 30, 10, 200, "Rear triangle",
+        hint="radius of the bend where each stay turns into the ring; wrap-around only"),
     _mm("dropout_thickness", "Dropout thickness", 6, 2, 20, "Rear triangle"),
     # FR-11: the rear dropout style.
     _choice("rear_dropout", "Rear dropout", "vertical_hanger", "Rear triangle", REAR_STYLES,

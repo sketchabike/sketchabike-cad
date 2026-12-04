@@ -9,13 +9,13 @@ Angles in the inputs are degrees from horizontal.
 
 import math
 
-from . import curves, tapers
+from . import curves, tapers, wrap
 from .bb_joint import spacing_for_inset
 from .dropouts import plate_mid
 from .layouts import LAYOUTS, along
 from .model import Frame, SolveError, Tube, Vec3
 from .params import BENDABLE, by_name
-from .stay_tops import TipCause, TipUndefined, length_to_tip, top_spacing
+from .stay_tops import WRAPAROUND, TipCause, TipUndefined, length_to_tip, top_spacing
 
 
 # Main tubes: name -> (start node, end node, inputs that set its length).
@@ -150,13 +150,20 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
     5.3); a SolveError when no spacing gives it. The seat stays' spacing at the top is
     derived from their overlap on the tube they join (ss_spacing_top, FR-5a), kept as it is
     at zero or below, so the stays cross; ss_overlap is echoed, and seat_stay_tip is the
-    stays' length to their tip. A bent stay or blade (PRD 5.2) has its bends in `Tube.bends`;
-    its tube_length is the developed length of its centre line, and chord_length its node to
-    node distance; a SolveError when its bends do not fit."""
+    stays' length to their tip (none for a wrap-around, whose seat stays are one tube: both
+    sides' tube_length is the whole wrap's, sabcad.wrap). A bent stay or blade (PRD 5.2) has
+    its bends in `Tube.bends`; its tube_length is the developed length of its centre line,
+    and chord_length its node to node distance; a SolveError when its bends do not fit."""
     layout = _layout(v)
+    wrapped = v["ss_top_style"] == WRAPAROUND
+    if wrapped and layout.name != "diamond":
+        raise SolveError(("ss_top_style", "layout"),
+                         "A wrap-around seat stay top needs the diamond layout "
+                         "(ss_top_style, layout).")
     nodes["ss_top"] = layout.stay_top(nodes, v)
     receiving_od = _receiving_od(v, nodes, tubes, layout)
-    stay_od = tapers.end_od(v, "seat_stay", "top")
+    # A wrap's ring is at the stay's large OD, whatever its taper (FR-5a).
+    stay_od = v["seat_stay_od"] if wrapped else tapers.end_od(v, "seat_stay", "top")
     numbers["ss_spacing_top"] = top_spacing(receiving_od, stay_od, v["ss_overlap"])
     numbers["ss_overlap"] = v["ss_overlap"]
     try:
@@ -191,6 +198,7 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
     members = [(f"{t}_{s}", f"{a}_{s}", f"{b}_{s}", t) for t, a, b in pairs for s in "lr"]
     members.append(("steerer", "crown_race", "steerer_top", "steerer"))
     paths = {}
+    wrapped_path = _wrap_path(v, nodes) if wrapped else None
     for name, start, end, size in members:
         bends = tuple(b for _, b in curves.active(v, size)) if size in BENDABLE else ()
         tube = Tube(name, start, end, v[f"{size}_od"], v[f"{size}_wall"], bends=bends)
@@ -199,11 +207,25 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
         numbers[f"tube_length:{name}"] = chord
         if size in BENDABLE:
             numbers[f"chord_length:{name}"] = chord
-        if bends:
+        if wrapped and size == "seat_stay":  # one tube: both sides are its whole length
+            numbers[f"tube_length:{name}"] = wrapped_path.length
+        elif bends:
             paths[name] = _bent_path(v, nodes, tube, size)
             numbers[f"tube_length:{name}"] = paths[name].length
-    numbers["seat_stay_tip"] = _seat_stay_tip(v, nodes, layout, receiving_od,
-                                              paths.get("seat_stay_l"))
+    if not wrapped:  # a wrap has no tip: its top is not cut
+        numbers["seat_stay_tip"] = _seat_stay_tip(v, nodes, layout, receiving_od,
+                                                  paths.get("seat_stay_l"))
+
+
+def _wrap_path(v: dict, nodes: dict):
+    """The wrap tube's centre line (sabcad.wrap); a SolveError naming the inputs at fault
+    when the ring or the join does not fit, or the seat stay's bends do not (FR-5)."""
+    try:
+        return wrap.wrap_path(nodes, v)
+    except wrap.WrapError as err:
+        raise SolveError(err.params, str(err)) from None
+    except curves.BendError as err:
+        raise _bend_error(v, err, "seat_stay") from None
 
 
 def _bent_path(v: dict, nodes: dict, tube: Tube, base: str):
@@ -212,16 +234,21 @@ def _bent_path(v: dict, nodes: dict, tube: Tube, base: str):
     try:
         return curves.path_of(nodes, tube)
     except curves.BendError as err:
-        label = by_name(f"{base}_od").label.removesuffix(" outside diameter")
-        ks = [k for k, _ in curves.active(v, base)]
-        if err.index is not None:
-            k = ks[err.index]
-            names = (curves.bend_names(base, k)[0],)
-            text = f"{label} bend {k} {err}"
-        else:
-            names = tuple(n for k in ks for n in curves.bend_names(base, k))
-            text = f"The {label.lower()} bends do not fit: {err}"
-        raise SolveError(names, f"{text} ({', '.join(names)}).") from None
+        raise _bend_error(v, err, base) from None
+
+
+def _bend_error(v: dict, err: curves.BendError, base: str) -> SolveError:
+    """The SolveError for bends of the tube `base` that do not fit."""
+    label = by_name(f"{base}_od").label.removesuffix(" outside diameter")
+    ks = [k for k, _ in curves.active(v, base)]
+    if err.index is not None:
+        k = ks[err.index]
+        names = (curves.bend_names(base, k)[0],)
+        text = f"{label} bend {k} {err}"
+    else:
+        names = tuple(n for k in ks for n in curves.bend_names(base, k))
+        text = f"The {label.lower()} bends do not fit: {err}"
+    return SolveError(names, f"{text} ({', '.join(names)}).")
 
 
 def _name_taper_od(err: SolveError, v: dict) -> SolveError:

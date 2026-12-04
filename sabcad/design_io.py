@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Design files: JSON of the form {"format_version": 6, "values": {...}} (FR-13).
+"""Design files: JSON of the form {"format_version": 7, "values": {...}} (FR-13).
 
 This module checks a file's structure and types only: its keys, the format version, and
 that each value is text or a finite number as its parameter needs (true and false are not
@@ -20,12 +20,14 @@ from sabcad.params import PARAMS, TAPER_ENDS, Param, by_name
 
 # FR-13: 2 replaced cs_spacing_bb with cs_inset_bb (FR-5); 3 replaced ss_spacing_top with
 # ss_overlap, ss_top_style and ss_cap_angle (FR-5a); 4 added rear_dropout and front_dropout
-# (FR-11); 5 added the taper inputs and 6 the bend inputs (PRD 5.2). A version-4 or 5 file is
-# migrated, through each version in turn; an older version is refused, never converted.
-FORMAT_VERSION = 6
+# (FR-11); 5 added the taper inputs, 6 the bend inputs and 7 the seat stay wrap join radius
+# (PRD 5.2). A version-4, 5 or 6 file is migrated, through each version in turn; an older
+# version is refused, never converted.
+FORMAT_VERSION = 7
 MIGRATES_FROM = 4
 _TAPER_KEYS = {p.name for p in PARAMS if p.group == "Tapers"}
 _BEND_KEYS = {p.name for p in PARAMS if p.group == "Curves"}
+_WRAP_KEYS = {"ss_wrap_radius"}
 MAX_DECIMALS = 2  # FR-15b: step 0.01 is the precision a design carries
 
 
@@ -98,6 +100,18 @@ def _migrate_v5(values):
     return migrated
 
 
+def _migrate_v6(values):
+    """A version-6 file's values as version 7: the seat stay wrap join radius at its default
+    (FR-13), which only a wrap-around top uses. A key version 7 added is left as it is:
+    from_json reports it."""
+    if not isinstance(values, dict):
+        return values
+    migrated = dict(values)
+    for name in _WRAP_KEYS:
+        migrated.setdefault(name, by_name(name).default)
+    return migrated
+
+
 def to_json(values: dict) -> str:
     problems = _check_values(values)
     if problems:
@@ -125,11 +139,14 @@ def from_json(text: str) -> dict:
         migrating = type(version) is int and MIGRATES_FROM <= version < FORMAT_VERSION
         if migrating and isinstance(doc["values"], dict):
             # The keys of each later version are unknown to an older file.
-            later = _BEND_KEYS | (_TAPER_KEYS if version == MIGRATES_FROM else set())
+            later = _WRAP_KEYS | (_BEND_KEYS if version <= 5 else set()) \
+                | (_TAPER_KEYS if version == MIGRATES_FROM else set())
             problems += [f"{k}: unknown key" for k in sorted(set(doc["values"]) & later)]
             if version == MIGRATES_FROM:
                 doc["values"] = _migrate_v4(doc["values"])
-            doc["values"] = _migrate_v5(doc["values"])
+            if version <= 5:
+                doc["values"] = _migrate_v5(doc["values"])
+            doc["values"] = _migrate_v6(doc["values"])
         problems += _check_values(doc["values"])
     if problems:
         raise DesignError(problems)

@@ -24,7 +24,7 @@ from sabcad.layouts import LAYOUTS
 from sabcad.model import DesignWarning, Frame, SolveError, Vec3
 from sabcad.params import BENDABLE, PARAMS, by_name
 from sabcad.solve import solve
-from sabcad.stay_tops import stay_top_warnings
+from sabcad.stay_tops import WRAPAROUND, stay_top_warnings
 from sabcad.tapers import (
     developed_length,
     end_od,
@@ -33,12 +33,15 @@ from sabcad.tapers import (
     od_at_point,
     physical_length,
 )
+from sabcad.wrap import length_inputs as wrap_length_inputs, wrap_geometry
 
 _EPS = 1e-9  # mm: float slack on limits (inputs carry two decimals)
 _TUBES = tuple(p.name[:-5] for p in PARAMS if p.name.endswith("_wall"))
 F1_SPARE = 1.0  # mm: a tube must be longer than its tang by more than this
 SLOT_CLEARANCE = 1.5  # mm: the slot's edge clears a stay or blade by at least this
 BEND_CLEARANCE = 1.0  # mm: left and right bent tubes clear each other by at least this
+WRAP_CLEARANCE = 1.0  # mm: a wrap-around clears the top tube and the down tube by at least this
+POLYLINE_SLACK = 0.002  # mm: an arc cut into 1 degree steps is off its chords by less than this
 SHARP_RADIUS = 3.0  # a bend radius below this many outside diameters is warned
 TANGENT_WARN_DEG = 15.0  # an end tangent further than this off its chord is warned
 # Per tube with a tang: its end, its dropout input, and its words in the texts.
@@ -117,6 +120,34 @@ def validate(values: dict) -> list[Problem]:
     problems += _stay_ends(values, bad)
     problems += _stay_tops_far_side(values, bad)
     problems += _bend_order(values, bad)
+    problems += _wrap_inputs(values, bad)
+    return problems
+
+
+def _wrap_inputs(values: dict, bad: set) -> list[Problem]:
+    """A wrap-around seat stay top (FR-5, FR-5a) needs the diamond layout, a join radius of at
+    least the seat stay's outside diameter, and a seat stay that does not taper at its top end
+    (the ring is at the large diameter). Each names the style input first."""
+    if "ss_top_style" in bad or values["ss_top_style"] != WRAPAROUND:
+        return []
+    problems: list[Problem] = []
+    if "layout" not in bad and values["layout"] != "diamond":
+        problems.append(Problem(
+            ("ss_top_style", "layout"),
+            "A wrap-around seat stay top needs the diamond layout, as the stays wrap round "
+            "the seat tube (ss_top_style, layout)."))
+    names = ("ss_top_style", "ss_wrap_radius", "seat_stay_od")
+    if not bad.intersection(names[1:]) \
+            and values["ss_wrap_radius"] < values["seat_stay_od"] - _EPS:
+        problems.append(Problem(
+            names, f"Seat stay wrap join radius must be at least the seat stay outside "
+                   f"diameter, {_fmt(values['seat_stay_od'])} mm ({', '.join(names)})."))
+    taper = _taper_names(values, "seat_stay")
+    if taper and not bad.intersection(taper) and values["seat_stay_taper_end"] == "top":
+        names = ("ss_top_style", *taper)
+        problems.append(Problem(
+            names, f"A wrap-around seat stay has its ring at the large outside diameter, so it "
+                   f"cannot taper at its top end ({', '.join(names)})."))
     return problems
 
 
@@ -290,6 +321,115 @@ def _post_solve(values: dict, frame: Frame) -> list[Problem]:
     problems += _tapers_too_long(values, frame)
     problems += _far_side_after_solve(values, frame)
     problems += _bend_problems(values, frame)
+    if values["ss_top_style"] == WRAPAROUND:
+        problems += _wrap_problems(values, frame)
+    return problems
+
+
+def _axis_distance(frame: Frame, point: Vec3) -> float:
+    """How far `point` is from the seat tube's axis (the line from the BB to the tube's top)."""
+    a, b = frame.nodes["bb"], frame.nodes["seat_tube_top"]
+    axis = [(q - p) / math.dist(a, b) for p, q in zip(a, b)]
+    rel = [x - p for x, p in zip(point, a)]
+    along = sum(r * u for r, u in zip(rel, axis))
+    return math.dist(rel, [along * u for u in axis])
+
+
+# What else, besides the wrap's own inputs, places each tube a wrap-around must clear.
+_FRONT_END = ("head_angle", "head_tube_length", "top_tube_head_offset", "lower_stack",
+              "fork_length", "fork_rake", "front_wheel_radius", "rear_wheel_radius")
+_WRAP_NEIGHBOURS = {
+    # tube: (its node pair, the inputs that place it)
+    "top_tube": (("st_tt", "tt_ht"), ("top_tube_od", "top_tube_length", "seat_angle",
+                                      "seat_tube_length", "seat_tube_extension", *_FRONT_END)),
+    "down_tube": (("bb", "dt_ht"), ("down_tube_od", "down_tube_head_offset", "top_tube_length",
+                                    "seat_angle", "seat_tube_length", "seat_tube_extension",
+                                    *_FRONT_END)),
+}
+
+
+def _wrap_problems(values: dict, frame: Frame) -> list[Problem]:
+    """The refusals of a wrap-around the solve could not give (FR-5, FR-5a), the style input
+    named first, in this order: the join's start is too near the dropout tang (with no seat
+    stay bend, the join is the stay's first arc: F3, FR-11); the join's corner V is closer to
+    the seat tube's axis than the stay's overlap allows; the wrap's surface within
+    WRAP_CLEARANCE of the top tube or the down tube; the join or a leg of the stay inside the
+    seat tube by more than the designed overlap. Centre-line distances are taken on the
+    polyline of the path (curves.polyline), less each tube's radius at the closest points: a
+    surface clearance."""
+    geo = wrap_geometry(frame.nodes, values)
+    n = frame.nodes
+    problems: list[Problem] = []
+    fit = wrap_length_inputs(values)
+
+    tang = TANG_DISTANCE["seat_stay"]
+    if values["rear_dropout"] != PLATE and not active(values, "seat_stay"):
+        start = geo.path.pieces[0].length  # the join is the first arc
+        if too_short_for_tang(start, tang):
+            names = ("rear_dropout", *fit)
+            problems.append(Problem(
+                names, f"The seat stays' wrap join starts {start:.1f} mm from the dropout along "
+                       f"the tube; the rear dropout's {_fmt(tang)} mm tang needs more than "
+                       f"{_fmt(tang + F1_SPARE)} mm ({', '.join(names)})."))
+
+    seat = next(t for t in frame.tubes if t.name == "seat_tube")
+    stay_r = values["seat_stay_od"] / 2
+    needed = od_at_point(n, seat, n["ss_top"]) / 2 + stay_r - values["ss_overlap"]
+    centre = _axis_distance(frame, geo.corner)
+    if centre < needed - _EPS:
+        names = ("ss_top_style", "ss_wrap_radius", "ss_overlap", "seat_tube_od", "seat_stay_od")
+        problems.append(Problem(
+            names, f"The wrap's join corner is {centre:.1f} mm from the seat tube's axis; it "
+                   f"needs at least {needed:.1f} mm (half the seat tube plus seat stay outside "
+                   f"diameters, less the overlap) ({', '.join(names)})."))
+
+    left = next(t for t in frame.tubes if t.name == "seat_stay_l")
+    path = geo.path
+    points = polyline(path)
+    ring = (geo.left_length - _EPS, geo.left_length + geo.ring.length + _EPS)
+
+    def stay_od(s: float) -> float:
+        """The wrap tube's outside diameter at the distance `s` along it (it mirrors)."""
+        return od_along(left, min(s, path.length - s), path.length)
+
+    def closest(tube_nodes, od_of, *, skip_ring: bool):
+        """(gap - need) is least here: the distance between centre lines, less the radii, as
+        (centre distance, radii sum) for the worst pair of segments."""
+        worst = None
+        for (s0, p0), (s1, p1) in zip(points, points[1:]):
+            if skip_ring and ring[0] <= s0 and s1 <= ring[1]:
+                continue
+            s, t, gap = segment_closest(p0, p1, *tube_nodes)
+            on_tube = tuple(a + t * (b - a) for a, b in zip(*tube_nodes))
+            radii = (od_of(on_tube) + stay_od(s0 + s * (s1 - s0))) / 2
+            if worst is None or gap - radii < worst[0] - worst[1]:
+                worst = gap, radii
+        return worst
+
+    for name, (pair, places) in _WRAP_NEIGHBOURS.items():
+        tube = next(t for t in frame.tubes if t.name == name)
+        gap, radii = closest((n[pair[0]], n[pair[1]]), lambda p, t=tube: od_at_point(n, t, p),
+                             skip_ring=False)
+        if gap - radii < WRAP_CLEARANCE - _EPS:
+            names = ("ss_top_style", "seat_stay_offset", "ss_wrap_radius", "ss_overlap",
+                     "seat_stay_od", *places, *_bend_labels(values, "seat_stay"))
+            names = tuple(dict.fromkeys(names))
+            tube_name = name.replace("_", " ")
+            what = f"overlaps the {tube_name} by {radii - gap:.1f} mm" if gap < radii \
+                else f"clears the {tube_name} by only {gap - radii:.1f} mm"
+            problems.append(Problem(
+                names, f"The wrap-around seat stay {what}; it needs at least "
+                       f"{_fmt(WRAP_CLEARANCE)} mm ({', '.join(names)})."))
+
+    gap, radii = closest((n["bb"], n["seat_tube_top"]),
+                         lambda p: od_at_point(n, seat, p), skip_ring=True)
+    if gap - radii < -values["ss_overlap"] - _EPS - POLYLINE_SLACK:
+        names = ("ss_top_style", "ss_overlap", "seat_tube_od", "seat_stay_od", "ss_wrap_radius",
+                 "seat_stay_offset", *_bend_labels(values, "seat_stay"))
+        problems.append(Problem(
+            names, f"The wrap-around seat stay's join or legs reach {-(gap - radii):.1f} mm into "
+                   f"the seat tube; the overlap is {_fmt(values['ss_overlap'])} mm "
+                   f"({', '.join(names)})."))
     return problems
 
 
@@ -307,7 +447,7 @@ def _bend_problems(values: dict, frame: Frame) -> list[Problem]:
         left = next(t for t in frame.tubes if t.name == f"{base}_l")
         if not left.bends:
             continue
-        path = path_of(frame.nodes, left)
+        path = _left_path(values, frame, left, base)
         od_names = (f"{base}_od", *_taper_names(values, base))
         for (k, bend), s_mid in zip(active(values, base), arc_middles(path)):
             od = od_along(left, s_mid, path.length)
@@ -317,8 +457,21 @@ def _bend_problems(values: dict, frame: Frame) -> list[Problem]:
                     names, f"{label} bend {k} radius {_fmt(bend.radius)} mm must be at least "
                            f"the tube's outside diameter there, {od:.1f} mm "
                            f"({', '.join(names)})."))
-        problems += _bent_pair_apart(values, frame, base, od_names)
+        if not _is_wrapped(values, base):  # a wrap's two stays are one tube, joined on purpose
+            problems += _bent_pair_apart(values, frame, base, od_names)
     return problems
+
+
+def _is_wrapped(values: dict, base: str) -> bool:
+    return base == "seat_stay" and values["ss_top_style"] == WRAPAROUND
+
+
+def _left_path(values: dict, frame: Frame, left, base: str):
+    """The centre line of the left tube `left` of the pair `base`: from its dropout node to its
+    far node, a wrap-around stay's to the corner of its join, where its last leg ends."""
+    if _is_wrapped(values, base):
+        return wrap_geometry(frame.nodes, values).stay
+    return path_of(frame.nodes, left)
 
 
 def _bent_pair_apart(values: dict, frame: Frame, base: str, od_names) -> list[Problem]:
@@ -359,6 +512,9 @@ def _tapers_too_long(values: dict, frame: Frame) -> list[Problem]:
             continue
         seen.add(base)
         physical = physical_length(frame, tube)
+        if _is_wrapped(values, base):  # the taper must end before the ring, at node L
+            physical += wrap_geometry(frame.nodes, values).left_length \
+                - developed_length(frame, tube)
         if length > physical + _EPS:
             label = by_name(f"{base}_od").label.removesuffix(" outside diameter").lower()
             name = f"{base}_taper_length"
@@ -610,7 +766,7 @@ def _bend_warnings(values: dict, frame: Frame) -> list[DesignWarning]:
         left = next(t for t in frame.tubes if t.name == f"{base}_l")
         if not left.bends:
             continue
-        path = path_of(frame.nodes, left)
+        path = _left_path(values, frame, left, base)
         bends = active(values, base)
         od_names = (f"{base}_od", *_taper_names(values, base))
         for (k, bend), s_mid in zip(bends, arc_middles(path)):
