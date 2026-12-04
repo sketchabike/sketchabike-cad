@@ -37,8 +37,8 @@ sabcad/solve.py:230 straight od: the chainstay OD input, compared with its BB-en
 sabcad/solve.py:260 profile: seat stay OD at its top end (cap reach, tip)
 sabcad/solve.py:262 profile: receiving tube OD at the stay top's joint point
 sabcad/validate.py:241 straight od: far-side overlap of a straight receiving tube (its OD is the profile everywhere)
-sabcad/validate.py:568 profile: seat stay OD at its top end (the stay-top warnings)
-sabcad/validate.py:569 profile: receiving tube OD at the stay top's joint point
+sabcad/validate.py:598 profile: seat stay OD at its top end (the stay-top warnings)
+sabcad/validate.py:599 profile: receiving tube OD at the stay top's joint point
 sabcad/dropouts.py:324 straight od: tube_band of a straight tube, the rectangle's width
 
 # Drawings: they draw the profile (sabcad.tapers.outline_profile); the OD is the line's fallback.

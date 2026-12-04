@@ -394,12 +394,19 @@ IDs are stable; every test names the requirement it covers.
   chord (the dropout end's first): "The {tube} tangent at its {dropout|far} end is A degrees
   off its chord, more than 15 (the bends' offsets, positions and planes)." Each shows as every
   warning does (below).
-  And, with a dropout style other than `plate` (FR-11), two rules, each problem naming the
+  And, with a dropout style other than `plate` (FR-11), these rules (the bend rule only for a bent tube), each problem naming the
   style input first and worded in one place **[P]**:
   - A rear stay or fork blade whose centre-line length is at most its tang distance + 1 mm
     (absurd frames only), naming the inputs that set that length, as the seat stay rules do:
     "The {chainstays|seat stays|fork blades} are L mm long; the {rear|front} dropout's D mm
     tang needs more than D+1 mm ({inputs})."
+  - A bent stay or blade whose first arc starts no more than its tang distance + 1 mm from its
+    dropout node, measured along its centre line (the same margin as the rule above), so that
+    the tang always lies on the first straight leg: "The {chainstays|seat stays|fork
+    blades}' first bend starts A mm from the dropout along the tube; the {rear|front}
+    dropout's D mm tang needs more than D+1 mm ({t}_bend{k}_pos, {t}_bend{k}_radius,
+    {t}_bend{k}_offset, {rear|front}_dropout)." k is the bend nearest the dropout. Checked
+    for a tube F1 did not refuse. A `plate` dropout has no tang, so no such rule **[P]**.
   - An axle slot that runs into a stay or blade: in the side plane, the slot's centre segment
     comes within half the slot width + 1.5 mm of a tang circle or of a tube's band (OD wide,
     from its tube end to its far node): "The {rear|front} dropout's axle slot runs into the
@@ -611,7 +618,8 @@ IDs are stable; every test names the requirement it covers.
     the true arc for the tightest, largest case. The bore is the same sweep at the profile
     less 2 wall. The sweep runs a little past each end (the same overruns as a straight
     tube) and the end planes above cut it, so each end is a full round square to its end
-    leg. Faces are wound outward (the sweep's volume is positive), and a ring does not twist
+    leg. The tang always lies on the first straight leg (FR-5 refuses a bend that would put it
+    on an arc), so the developed distance to it is the straight distance from the dropout node. Faces are wound outward (the sweep's volume is positive), and a ring does not twist
     along the tube. A bent tube's volume is its shell area times its developed length,
     within 0.5 %. A tube with no bend keeps the cylinder and cone build, so its STL does not
     change, byte for byte. A tube's two sides are built from their own nodes and bends, the

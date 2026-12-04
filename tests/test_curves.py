@@ -359,8 +359,9 @@ def test_point_near_the_far_end(base):
 @pytest.mark.parametrize("base", list(BENDABLE))
 def test_point_near_the_dropout(base):
     """FR-5: the input range puts a point at least 20 mm from the dropout end."""
-    assert not check(vals(**one_bend(base, pos=20.0)))[1]
-    assert f"{base}_bend1_pos" in names_of(check(vals(**one_bend(base, pos=19.99)))[1])
+    plate = dict(rear_dropout="plate", front_dropout="plate")  # no tang on an arc (FR-5)
+    assert not check(vals(**one_bend(base, pos=20.0), **plate))[1]
+    assert f"{base}_bend1_pos" in names_of(check(vals(**one_bend(base, pos=19.99), **plate))[1])
 
 
 def test_point_two_not_farther():
@@ -429,7 +430,7 @@ def test_arc_longer_than_its_leg():
     limit = min(math.hypot(pos, d), math.hypot(c - pos, d)) / math.tan(theta / 2)
     assert 20 < limit < 1000
     r = math.floor(limit * 100) / 100
-    kw = dict(chainstay_bend1_offset=d, chainstay_bend1_pos=pos)
+    kw = dict(chainstay_bend1_offset=d, chainstay_bend1_pos=pos, rear_dropout="plate")
     assert not check(vals(chainstay_bend1_radius=r, **kw))[1]
     problems = check(vals(chainstay_bend1_radius=r + 0.01, **kw))[1]
     assert names_of(problems) >= {"chainstay_bend1_radius", "chainstay_bend1_offset",
@@ -597,7 +598,7 @@ def test_hellenic_clearance_follows_the_curve():
 def test_path_of_matches_the_numbers():
     """path_of gives the tube's centre line from its dropout node to its far node."""
     frame = solved(chainstay_bend1_offset=20.0, fork_blade_bend1_offset=15.0,
-                   fork_blade_bend2_offset=-15.0)
+                   fork_blade_bend2_offset=-15.0, front_dropout="plate")
     for name in ("chainstay_l", "chainstay_r", "fork_blade_l", "fork_blade_r"):
         t = tube(frame, name)
         path = path_of(frame.nodes, t)
