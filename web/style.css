@@ -249,6 +249,9 @@ button[aria-busy="true"] { cursor: progress; }
   font-weight: 600;
 }
 
+/* The label stays on one line; the hint beside it wraps instead. */
+#reset-view { white-space: nowrap; }
+
 .view-hint {
   margin-left: auto;
   color: var(--muted);

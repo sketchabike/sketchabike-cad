@@ -8,10 +8,14 @@ to the axle. It shows on the Side and Rear tabs, not on the 3D tab, with every d
 Every test clicks and types in the built page, as a person would.
 """
 
+import re
+
 import pytest
 from conftest import core_text, field, open_ready, retype, screenshot, wait_text
 from playwright.sync_api import expect
+from test_files import load
 
+from sabcad.design_io import to_json
 from sabcad.params import defaults
 
 pytestmark = pytest.mark.web
@@ -89,3 +93,46 @@ def test_labels_clear_with_note(page, site):
     assert views["height"] >= 300
     assert note["y"] >= views["y"] + views["height"]
     screenshot(page, "stay-note-720")
+
+
+def test_stay_note_after_load_and_while_invalid(page, site, tmp_path):
+    """FR-28: the note is page text, not part of the drawing. After a design file loads it
+    shows on Side and Rear with the same text; while the input is invalid (the drawing is
+    greyed, its problems showing) it stays visible and unchanged."""
+    values = {**defaults(), "head_angle": 71.0}
+    design = tmp_path / "loaded.sabcad.json"
+    design.write_text(to_json(values), encoding="utf-8")
+    open_ready(page, site)
+    load(page, design)
+    wait_text(page, "#numbers", core_text(values))
+    note = page.locator("#stay-note")
+    for tab in ("#tab-side", "#tab-rear"):
+        page.click(tab)
+        expect(note).to_be_visible()
+        assert note.text_content() == NOTE
+    retype(field(page, "Head tube angle (deg)"), "95")
+    wait_text(page, "#problems", core_text({**values, "head_angle": 95.0}))
+    expect(page.locator("#drawing")).to_have_class(re.compile(r"\bstale\b"))
+    for tab in ("#tab-side", "#tab-rear"):
+        page.click(tab)
+        expect(note).to_be_visible()
+        assert note.text_content() == NOTE
+        assert note.evaluate("(e) => getComputedStyle(e).opacity") == "1"
+
+
+@pytest.mark.parametrize("size", [(1280, 800), (390, 844)], ids=["guide-1280", "phone-390"])
+def test_reset_view_label_on_one_line(page, site, size):
+    """FR-28: "Reset view" stays on one line, with the guide open at 1280 x 800 and at phone
+    width; the hint wraps instead. One line means the button is no taller than a tab."""
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    open_ready(page, site)
+    page.click("#open-guide")
+    expect(page.locator("#guide")).to_be_visible()
+    reset = page.locator("#reset-view").bounding_box()
+    tab = page.locator("#tab-side").bounding_box()
+    assert reset["height"] <= tab["height"] + 2, (reset, tab)
+    screenshot(page, f"reset-view-{size[0]}")
+    page.click("#close-guide")  # the guide covers the page on a phone; look at the bar too
+    expect(page.locator("#guide")).to_be_hidden()
+    assert page.locator("#reset-view").bounding_box()["height"] <= tab["height"] + 2
+    screenshot(page, f"reset-view-{size[0]}-closed")
