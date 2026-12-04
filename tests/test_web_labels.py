@@ -8,7 +8,9 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent.parent / "web"
 
 # "Fit" in bike CAD means rider fit, so the view-reset button must not be called that.
-FIT_LABEL = re.compile(r""">\s*Fit\s*<|"Fit"|'Fit'|name="Fit\"""")
+# A visible label (>Fit<), or a title, aria-label or name attribute, or a string "Fit" / 'Fit'.
+FIT_LABEL = re.compile(
+    r""">\s*Fit\s*<|(?:title|aria-label|name)\s*=\s*["']Fit["']|"Fit"|'Fit'""")
 
 
 def test_no_fit_label_left_in_web():

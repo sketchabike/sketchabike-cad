@@ -271,13 +271,13 @@ def test_3d_updates_after_typing(page, site):
 @pytest.mark.webgl
 def test_reset_view_button(page, site):
     """FR-28: on the 3D tab the view-reset button reads "Reset view" with the tooltip "Show
-    the whole drawing", and a click after the model is turned frames it exactly as at first."""
+    the whole drawing or model", and a click after the model is turned frames it exactly as at first."""
     open_ready(page, site)
     open_3d(page)
     wait_model(page)
     button = page.get_by_role("button", name="Reset view")
     expect(button).to_have_text("Reset view")
-    expect(button).to_have_attribute("title", "Show the whole drawing")
+    expect(button).to_have_attribute("title", "Show the whole drawing or model")
     first = drawn(page)
     box = page.locator(f"{VIEW} canvas").bounding_box()
     middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)

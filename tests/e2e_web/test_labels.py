@@ -233,7 +233,7 @@ def test_labels_true_size_when_zoomed(page, site):
 def test_label_anchor_fixed(page, site, view):
     """FR-28: each label is scaled about its own anchor point. Its anchor (by its
     text-anchor: start, middle or end, on its baseline, turned with the text: FR-18) is at
-    the same place on the drawing, within 1 screen pixel, when shown enlarged at Fit and when
+    the same place on the drawing, within 1 screen pixel, when shown enlarged at the whole-drawing view and when
     shown at its true size."""
     open_ready(page, site)
     svg = show_rear(page) if view == "rear" else page.locator("#view-side svg")
@@ -241,7 +241,7 @@ def test_label_anchor_fixed(page, site, view):
     assert svg.evaluate("(s) => [...s.querySelectorAll('text')].some("
                         "(t) => /rotate/.test(t.getAttribute('transform')))"), "turned labels"
     enlarged = svg.evaluate(LABELS)
-    assert all(l["shownPx"] > l["truePx"] * 1.5 for l in enlarged), "labels enlarged at Fit"
+    assert all(l["shownPx"] > l["truePx"] * 1.5 for l in enlarged), "labels enlarged at the whole-drawing view"
     at_fit = svg.evaluate(ANCHORS)
     true_size = zoom_in(page, svg, until_px=MIN_PX * 1.25)
     assert all(l["shownPx"] == pytest.approx(l["truePx"], abs=0.5) for l in true_size)
@@ -262,7 +262,7 @@ def test_svg_text_attributes_unchanged(page, site, view):
         svg, expected = page.locator("#view-side svg"), core_texts(core_side_svg(defaults()))
     assert expected and all(e[0]["font-size"] for e in expected)
     labels = settled_labels(svg)
-    assert all(l["shownPx"] > l["truePx"] * 1.5 for l in labels), "labels enlarged at Fit"
+    assert all(l["shownPx"] > l["truePx"] * 1.5 for l in labels), "labels enlarged at the whole-drawing view"
     assert svg.evaluate(TEXT_ELEMENTS) == expected
     zoom_in(page, svg, until_px=MIN_PX * 0.6)
     assert svg.evaluate(TEXT_ELEMENTS) == expected
@@ -289,8 +289,8 @@ def enter(page, values: dict) -> None:
     wait_text(page, "#numbers", core_text(values))
 
 
-def fit_boxes(page, site, view: str, changes: dict | None = None) -> tuple:
-    """The labels' boxes at Fit in the default window, once shown at 9 px, and the drawing's
+def whole_view_boxes(page, site, view: str, changes: dict | None = None) -> tuple:
+    """The labels' boxes at the whole-drawing view in the default window, once shown at 9 px, and the drawing's
     SVG as the core wrote it: for the defaults with `changes` entered in the form."""
     values = {**defaults(), **(changes or {})}
     open_ready(page, site)
@@ -302,7 +302,7 @@ def fit_boxes(page, site, view: str, changes: dict | None = None) -> tuple:
     return svg.evaluate(BOXES), svg, ET.fromstring(core)
 
 
-# Each drawing at Fit; the Rear one with each of page 3's seat stay tops (FR-5a), on both
+# Each drawing at the whole-drawing view; the Rear one with each of page 3's seat stay tops (FR-5a), on both
 # layouts (tests/test_rear_page.py, STAY_TOPS), and with each rear dropout style (FR-11).
 AT_FIT = {"side": ("side", {})} | {
     f"rear {layout} {name}": ("rear", dict(changes, layout=layout))
@@ -312,10 +312,10 @@ AT_FIT = {"side": ("side", {})} | {
 
 @pytest.mark.parametrize("view, changes", AT_FIT.values(), ids=AT_FIT.keys())
 def test_labels_inside_view_at_fit(page, site, view, changes):
-    """FR-28: at Fit in a 1280 x 720 window, every label's box at its shown size (9 px), turned
+    """FR-28: at the whole-drawing view in a 1280 x 720 window, every label's box at its shown size (9 px), turned
     with its text, lies inside the drawing's viewBox: no label is clipped. On Rear, for each
     of page 3's seat stay tops (FR-5a), on both layouts."""
-    boxes, svg, _ = fit_boxes(page, site, view, changes)
+    boxes, svg, _ = whole_view_boxes(page, site, view, changes)
     x0, y0, w, h = (float(v) for v in svg.evaluate(VIEWBOX).split())
     for label in boxes:
         for x, y in label["box"]:
@@ -324,11 +324,11 @@ def test_labels_inside_view_at_fit(page, site, view, changes):
 
 @pytest.mark.parametrize("view, changes", AT_FIT.values(), ids=AT_FIT.keys())
 def test_labels_clear_at_fit(page, site, view, changes):
-    """FR-28, FR-18: at Fit in a 1280 x 720 window, with the 9 px minimum in force, no two
+    """FR-28, FR-18: at the whole-drawing view in a 1280 x 720 window, with the 9 px minimum in force, no two
     labels' boxes overlap: on Rear that includes the three stacked dropout dimensions, and
     the seat stay's stacked length and length to tip and its cap angle, for each of page 3's
     seat stay tops (FR-5a), on both layouts."""
-    boxes, _, _ = fit_boxes(page, site, view, changes)
+    boxes, _, _ = whole_view_boxes(page, site, view, changes)
     for i, a in enumerate(boxes):
         for b in boxes[i + 1:]:
             assert not pdf_tools.overlap(a["box"], b["box"]), (a["text"], b["text"])
@@ -352,10 +352,10 @@ def _dimension_lines(core: ET.Element) -> dict:
 @pytest.mark.parametrize("view", ["side", "rear"])
 def test_labels_grow_away_from_their_line(page, site, view):
     """FR-18 placement, FR-28: each linear dimension's label sits on the side its top faces,
-    so at Fit, enlarged to 9 px about its anchor on its baseline, it grows away from its own
+    so at the whole-drawing view, enlarged to 9 px about its anchor on its baseline, it grows away from its own
     dimension line: from baseline to top it stays wholly on its side, never crossed by the
     line. (The labels have no descenders, so nothing of them lies below the baseline.)"""
-    boxes, _, core = fit_boxes(page, site, view)
+    boxes, _, core = whole_view_boxes(page, site, view)
     lines = _dimension_lines(core)
     checked = 0
     for label in boxes:
@@ -373,7 +373,7 @@ def test_labels_grow_away_from_their_line(page, site, view):
 
 def test_labels_readable_when_turned(page, site):
     """FR-28: the 9 px minimum is measured on screen, whatever transform puts the drawing
-    there: with the Side view turned 30° by CSS, every label is still shown 9 px tall at Fit."""
+    there: with the Side view turned 30° by CSS, every label is still shown 9 px tall at the whole-drawing view."""
     open_ready(page, site)
     side = page.locator("#view-side svg")
     assert_readable_at_whole_view(side)
@@ -388,9 +388,9 @@ LABEL_MIN = "(e) => e.style.getPropertyValue('--label-min')"
 
 def test_no_screen_position_keeps_label_size(page, site):
     """FR-28: a drawing with no position on screen (`getScreenCTM()` null, which the DOM
-    allows for an element that is not rendered) has no scale. A Fit or a resize then leaves
+    allows for an element that is not rendered) has no scale. A Reset view or a resize then leaves
     the labels' minimum as it was, with no error; with its position back, its labels show
-    9 px tall at Fit. Chromium and Firefox return a matrix even for a hidden or detached
+    9 px tall at the whole-drawing view. Chromium and Firefox return a matrix even for a hidden or detached
     drawing, so the null is put on this one element."""
     open_ready(page, site)
     host, side = page.locator("#view-side"), page.locator("#view-side svg")
@@ -416,7 +416,7 @@ def test_label_size_rules_only_for_plain_numbers(page, site):
     """FR-28: a label's size reaches the page's CSS only as a plain, finite, positive number,
     by the attribute's exact text (a CSS attribute selector compares text). A drawing with
     extra labels sized "3.50", " 3.5", "0" and "1e999" gets one more rule, for "3.50", whose
-    label then shows at least 9 px at Fit; the others get none, and no page error occurs."""
+    label then shows at least 9 px at the whole-drawing view; the others get none, and no page error occurs."""
     extra = "".join(f'<text x="0" y="0" transform="scale(1,-1)" font-size="{size}" '
                     f'text-anchor="middle">odd{i}</text>' for i, size in enumerate(ODD_SIZES))
     serve_bridge(page, (
@@ -446,7 +446,7 @@ def test_pdf_unchanged(page, site):
     core's `make_pdf` for the same values and date, byte for byte."""
     open_ready(page, site)
     labels = settled_labels(page.locator("#view-side svg"))
-    assert all(l["shownPx"] > l["truePx"] * 1.5 for l in labels), "labels enlarged at Fit"
+    assert all(l["shownPx"] > l["truePx"] * 1.5 for l in labels), "labels enlarged at the whole-drawing view"
     pdf = Path(download(page, "PDF").path())
     dates = set(re.findall(r"Date: (\d{4}-\d{2}-\d{2})", pdf_tools.text(pdf)))
     assert len(dates) == 1, dates

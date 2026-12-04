@@ -146,7 +146,7 @@ def test_form_matches_params(page, site):
 # For each option of each choice list: the width the browser needs to show that option in
 # full (a hidden copy of the list, styled the same, holding only that option, at its natural
 # width), and the list's own width. Then how far the inputs pane and the page scroll sideways.
-WHOLE_VIEW = """() => {
+OPTIONS_FIT_JS = """() => {
   const fits = [...document.querySelectorAll('#inputs select')].flatMap((select) => {
     const width = select.getBoundingClientRect().width;
     return [...select.options].map((option) => {
@@ -169,13 +169,13 @@ WHOLE_VIEW = """() => {
 }"""
 # FR-33's widths: a desktop; the narrow desktop's edges and the window the layout tests use;
 # the phone's edge, the phone the layout tests use and a small phone.
-FIT_VIEWPORTS = [(1280, 800), (1000, 700), (900, 700), (701, 700), (700, 844), (390, 844),
+CHOICE_VIEWPORTS = [(1280, 800), (1000, 700), (900, 700), (701, 700), (700, 844), (390, 844),
                  (320, 640)]
 
 
 @pytest.mark.parametrize("context_options",
-                         [{"viewport": {"width": w, "height": h}} for w, h in FIT_VIEWPORTS],
-                         ids=[f"{w}x{h}" for w, h in FIT_VIEWPORTS])
+                         [{"viewport": {"width": w, "height": h}} for w, h in CHOICE_VIEWPORTS],
+                         ids=[f"{w}x{h}" for w, h in CHOICE_VIEWPORTS])
 def test_choice_labels_shown_in_full(page, site, context_options):
     """FR-27, FR-15b, FR-11, FR-33: every option of every choice list (the layout, the seat
     stay top, the dropout styles) shows its whole label in the list's box, at a desktop
@@ -185,7 +185,7 @@ def test_choice_labels_shown_in_full(page, site, context_options):
     group is saved as a screenshot for a check by eye."""
     page.goto(site)
     page.wait_for_selector("#inputs details")
-    result = page.evaluate(WHOLE_VIEW)
+    result = page.evaluate(OPTIONS_FIT_JS)
     assert {name for name, *_ in result["fits"]} == {p.name for p in PARAMS if p.choices}
     cut = [(name, text, round(needed, 1), round(width, 1))
            for name, text, needed, width in result["fits"] if needed > width + 0.5]
@@ -387,13 +387,13 @@ def test_zoom_pan_reset_view(page, site):
 @pytest.mark.parametrize("tab", ["Side", "Rear"])
 def test_reset_view_button(page, site, tab):
     """FR-28: the view-reset button reads "Reset view" ("fit" means rider fit in bike CAD),
-    its tooltip is "Show the whole drawing", and a click after a zoom restores the drawing's
+    its tooltip is "Show the whole drawing or model", and a click after a zoom restores the drawing's
     first view exactly."""
     open_ready(page, site)
     page.get_by_role("tab", name=tab).click()
     button = page.get_by_role("button", name="Reset view")
     expect(button).to_have_text("Reset view")
-    expect(button).to_have_attribute("title", "Show the whole drawing")
+    expect(button).to_have_attribute("title", "Show the whole drawing or model")
     expect(page.get_by_role("button", name="Fit")).to_have_count(0)
     svg = page.locator(f"#view-{tab.lower()} svg")
     whole = svg.evaluate(VIEWBOX)
