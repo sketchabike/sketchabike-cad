@@ -21,6 +21,7 @@ from sabcad.dropouts import (PLATE_HEIGHT, PLATE_LENGTH, direction, hidden_limit
                                plate_mid, slot_segment, tang_radius, tube_end)
 from sabcad.layouts import LAYOUTS
 from sabcad.outputs import OutputError
+from sabcad import tapers
 from sabcad.params import defaults
 from sabcad.solve import solve
 from sabcad.stay_tops import built_cap_angle, cap_offset
@@ -145,9 +146,11 @@ def test_crown(hw1):
 
 
 def _tube_solids(frame):
-    """Every Frame tube before mitring (FR-8: a cylinder on its centre line)."""
+    """Every Frame tube before mitring (FR-8: a cylinder on its centre line; a tapering one,
+    PRD 5.2, with its taper, to its nodes: the model's plate-dropout stays end there)."""
     n = frame.nodes
-    return {t.name: tube_solid(n[t.start], n[t.end], t.od, t.wall) for t in frame.tubes}
+    return {t.name: tube_solid(n[t.start], n[t.end], t.od, t.wall, taper=solids._taper_of(t))
+            for t in frame.tubes}
 
 
 def test_tubes_on_centre_lines(hw1):
@@ -284,16 +287,47 @@ def _joints(layout):
             ("fork_blade_r", "fork_crown_r", "crown")]
 
 
+def _od_at(frame, tube, near, s):
+    """The tube's outside diameter `s` mm from its `near` end along the axis: its OD, or for
+    a tapering tube (PRD 5.2) the profile's, measured from the tapered end's node."""
+    if tube.taper_node is None:
+        return tube.od
+    n = frame.nodes
+    d = s if near == tube.taper_node else math.dist(n[tube.start], n[tube.end]) - s
+    return tapers.od_at(tube, d)
+
+
+def _taper_delta(values, base):
+    """The volume a tube `base` ("seat_stay", ...) loses to its taper (PRD 5.2) against the
+    straight tube, from the inputs: over the taper length, the cone-frustum shell from
+    `taper_od` to `od` less the cylinder shell, with the 48-gon section's area factor (a
+    faceted frustum is that fraction of the round one's volume)."""
+    od, wall = values[f"{base}_od"], values[f"{base}_wall"]
+    end_od, length = values[f"{base}_taper_od"], values[f"{base}_taper_length"]
+
+    def frustum(h, d1, d2):
+        return math.pi * h / 12 * (d1 * d1 + d1 * d2 + d2 * d2)
+
+    shell = frustum(length, end_od, od) - frustum(length, end_od - 2 * wall, od - 2 * wall)
+    cylinder = length * math.pi / 4 * (od**2 - (od - 2 * wall) ** 2)
+    facet = math.sin(2 * math.pi / solids.FN) * solids.FN / (2 * math.pi)
+    return (shell - cylinder) * facet
+
+
+STRAIGHT_STAYS = {"seat_stay_taper_length": 0.0, "chainstay_taper_length": 0.0}
+
+
 def _wall_point(frame, tube, near, s, angle, r=None):
     """The point mid-wall (or `r` from the axis), `s` mm from the `near` end along the
-    tube, at `angle` around its axis."""
+    tube, at `angle` around its axis; mid-wall follows the tube's diameter there."""
     n = frame.nodes
     far = n[tube.end] if near == tube.start else n[tube.start]
     axis = _unit(_sub(far, n[near]))
     side = _unit(_cross(axis, (0.0, 0.0, 1.0) if abs(axis[2]) < 0.9 else (1.0, 0.0, 0.0)))
     other = _cross(axis, side)
     if r is None:
-        r = tube.od / 2 - tube.wall / 2 if tube.wall > 0 else tube.od / 4
+        od = _od_at(frame, tube, near, s)
+        r = od / 2 - tube.wall / 2 if tube.wall > 0 else od / 4
     return tuple(c + s * a + r * (math.cos(angle) * e1 + math.sin(angle) * e2)
                  for c, a, e1, e2 in zip(n[near], axis, side, other))
 
@@ -447,17 +481,23 @@ def _shift(p, by, direction):
     return tuple(c + by * d for c, d in zip(p, direction))
 
 
+@pytest.mark.parametrize("stays", ["straight", "tapered"])
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
-def test_defaults_unchanged(layout):
+def test_defaults_unchanged(layout, stays):
     """FR-5a: the PRD defaults (ss_overlap 8, capped, ss_cap_angle 0) keep the seat stays of
     the model before the cap angle and butted tops: each stay's volume is the one measured
-    from that model (VOLUME_BEFORE_CAP_ANGLE), within 1e-6 relative."""
-    _, values, parts = _model(layout, **PLATES)
+    from that model (VOLUME_BEFORE_CAP_ANGLE), within 1e-6 relative. That model was
+    straight; the default stay tapers (PRD 5.2), so for it the volume is that less what the
+    taper removes (`_taper_delta`, from the inputs)."""
+    tapered = stays == "tapered"
+    _, values, parts = _model(layout, **PLATES, **({} if tapered else STRAIGHT_STAYS))
     assert (values["ss_overlap"], values["ss_top_style"], values["ss_cap_angle"]) == \
         (8.0, "capped", 0.0)
     for stay in STAYS:
-        assert _volume(parts[stay]) == pytest.approx(VOLUME_BEFORE_CAP_ANGLE[layout, stay],
-                                                     rel=1e-6), stay
+        want = VOLUME_BEFORE_CAP_ANGLE[layout, stay]
+        if tapered:
+            want += _taper_delta(values, "seat_stay")
+        assert _volume(parts[stay]) == pytest.approx(want, rel=1e-6), stay
 
 
 @pytest.mark.parametrize("layout, hand_tip", [("diamond", 492.2717), ("hellenic", 585.3380)])
@@ -1080,15 +1120,29 @@ def test_hidden_tang_at_plate_faces(layout, cs, ss):
     assert set(skipped) == (set() if ss == 147.0 else {"seat_stay_l", "seat_stay_r"})
 
 
+@pytest.mark.parametrize("stays", ["straight", "tapered"])
 @pytest.mark.parametrize("layout, name", list(PARTS_BEFORE_DROPOUT_STYLES))
-def test_plate_style_unchanged(layout, name):
+def test_plate_style_unchanged(layout, name, stays):
     """FR-11: with rear_dropout and front_dropout "plate" every part's volume and bounding
     box are those measured before the styles were built (PARTS_BEFORE_DROPOUT_STYLES), within
-    1e-6 relative: the plate keeps today's block and the stays run to their nodes."""
-    _, _, parts = _model(layout, **PLATES)
+    1e-6 relative: the plate keeps today's block and the stays run to their nodes. That model
+    was straight. With the default (tapered) stays, a stay's volume is that less what its
+    taper removes (`_taper_delta`, from the inputs) and its box lies inside the straight
+    one's; every other part is as measured."""
+    tapered = stays == "tapered"
+    _, values, parts = _model(layout, **PLATES, **({} if tapered else STRAIGHT_STAYS))
     volume, low, size = PARTS_BEFORE_DROPOUT_STYLES[layout, name]
+    base = name.rsplit("_", 1)[0]
+    stay = tapered and base in ("chainstay", "seat_stay")
+    if stay:
+        volume += _taper_delta(values, base)
     assert _volume(parts[name]) == pytest.approx(volume, rel=1e-6)
     got_low, got_size = _box(parts[name])
+    if stay:  # the narrower dropout end only removes material
+        assert all(g >= w - 1e-6 for g, w in zip(got_low, low))
+        assert all(g + gs <= w + ws + 1e-6
+                   for g, gs, w, ws in zip(got_low, got_size, low, size))
+        return
     assert got_low == pytest.approx(low, rel=1e-6, abs=1e-6)
     assert got_size == pytest.approx(size, rel=1e-6, abs=1e-6)
 

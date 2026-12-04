@@ -97,7 +97,8 @@ def test_butted_warnings_show_and_clear(page, site):
 
 FAR_SIDE_50 = ("Seat stay overlap must be at most 43.6 mm, so each seat stay overlaps the seat "
                "tube it joins by at least 1 mm on the tube's far side (ss_overlap, "
-               "seat_tube_od, seat_stay_od).")
+               "seat_tube_od, seat_stay_od, seat_stay_taper_end, seat_stay_taper_od, "
+               "seat_stay_taper_length).")
 
 
 def test_floating_stays_refused(page, site):

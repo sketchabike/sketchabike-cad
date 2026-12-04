@@ -7,7 +7,7 @@ import dataclasses
 import math
 
 import pytest
-from dropout_frames import BASE, sweep, valid_sweep
+from dropout_frames import BASE, STRAIGHT_STAYS, sweep, valid_sweep
 
 from sabcad.bb_joint import INSET_PARAMS
 from sabcad.dropouts import (
@@ -210,24 +210,41 @@ FAR_SIDE = {"diamond": ("seat tube", "seat_tube_od"), "hellenic": ("top tube", "
 FAR_SIDE_FRAME = {"diamond": {}, "hellenic": {"seat_tube_od": 20.0, "hellenic_offset": 0.0}}
 
 
-def _far_side_problem(layout: str, limit: str) -> Problem:
+# The inputs that set the seat stay's OD at its top, besides seat_stay_od, when it tapers
+# (PRD 5.2): a refusal that depends on that OD names them too.
+SEAT_STAY_TAPER = ("seat_stay_taper_end", "seat_stay_taper_od", "seat_stay_taper_length")
+# "tapered" is the defaults' seat stay; "straight" the same design with it straight.
+STAYS = {"tapered": {}, "straight": {"seat_stay_taper_length": 0.0}}
+
+
+def _far_side_names(receiving: str, stays: str = "tapered") -> tuple:
+    """The inputs the far-side refusal names (FR-5)."""
+    return ("ss_overlap", receiving, "seat_stay_od",
+            *(SEAT_STAY_TAPER if stays == "tapered" else ()))
+
+
+def _far_side_problem(layout: str, limit: str, stays: str = "tapered") -> Problem:
     """The far-side refusal, its params and text exactly (FR-5)."""
     tube, tube_od = FAR_SIDE[layout]
-    return Problem(("ss_overlap", tube_od, "seat_stay_od"),
+    names = _far_side_names(tube_od, stays)
+    return Problem(names,
                    f"Seat stay overlap must be at most {limit} mm, so each seat stay overlaps "
                    f"the {tube} it joins by at least 1 mm on the tube's far side "
-                   f"(ss_overlap, {tube_od}, seat_stay_od).")
+                   f"({', '.join(names)}).")
 
 
+@pytest.mark.parametrize("stays", STAYS)
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
-def test_stay_overlap_far_side_boundary(layout):
+def test_stay_overlap_far_side_boundary(layout, stays):
     """FR-5: each seat stay overlaps the tube it joins by at least 1 mm on its far side too.
     With a 28.6 mm receiving tube and 16 mm stays, ss_overlap 43.6 (28.6 + 16 - 1) is valid,
     with only warning (b): the stays cross by 2 x 43.6 - 28.6 = 58.60 mm. 43.61 leaves 0.99
     mm and is refused: one problem naming ss_overlap, the receiving tube's OD and
-    seat_stay_od. (FAR_SIDE_FRAME: the Hellenic's stays clear its seat tube.)"""
+    seat_stay_od. (FAR_SIDE_FRAME: the Hellenic's stays clear its seat tube.) The default
+    seat stay tapers at its dropout end (PRD 5.2), so its OD at the top is the same 16 and
+    the limit too; the refusal also names the taper's inputs, which set that OD."""
     tube_od = FAR_SIDE[layout][1]
-    values = dict(defaults(), layout=layout, **FAR_SIDE_FRAME[layout])
+    values = dict(defaults(), layout=layout, **FAR_SIDE_FRAME[layout], **STAYS[stays])
     frame, problems = check(dict(values, ss_overlap=43.6))
     assert problems == [] and frame is not None
     assert frame.warnings == (DesignWarning(
@@ -235,29 +252,32 @@ def test_stay_overlap_far_side_boundary(layout):
         f"The seat stays cross by 58.60 mm at the top (ss_overlap, {tube_od})."),)
     frame, problems = check(dict(values, ss_overlap=43.61))
     assert frame is None
-    assert problems == [_far_side_problem(layout, "43.6")]
+    assert problems == [_far_side_problem(layout, "43.6", stays)]
 
 
+@pytest.mark.parametrize("stays", STAYS)
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
 @pytest.mark.parametrize("overlap", [50.0, 60.0])
-def test_floating_stays_refused(layout, overlap):
+def test_floating_stays_refused(layout, overlap, stays):
     """FR-5: overlaps 50 and 60 at the defaults leave each stay 5.4 and 15.4 mm clear of the
     tube's far side (28.6 + 16 - overlap < 0): refused, with the far-side problem only,
     rather than a valid frame whose stays touch nothing."""
-    frame, problems = check(dict(defaults(), layout=layout, ss_overlap=overlap))
+    frame, problems = check(dict(defaults(), layout=layout, ss_overlap=overlap,
+                                 **STAYS[stays]))
     assert frame is None
-    assert problems == [_far_side_problem(layout, "43.6")]
+    assert problems == [_far_side_problem(layout, "43.6", stays)]
 
 
-def test_far_side_limit_follows_both_diameters():
+@pytest.mark.parametrize("stays", STAYS)
+def test_far_side_limit_follows_both_diameters(stays):
     """FR-5: the far-side limit is the receiving tube's OD + seat_stay_od - 1, so it moves
     with both diameters: seat tube 31.8 and stays 14 give 31.8 + 14 - 1 = 44.8. So 44.8 is
     valid, and 44.81 is refused, quoting 44.8."""
-    sizes = {"seat_tube_od": 31.8, "seat_stay_od": 14.0}
+    sizes = {"seat_tube_od": 31.8, "seat_stay_od": 14.0, **STAYS[stays]}
     frame, problems = check(dict(defaults(), ss_overlap=44.8, **sizes))
     assert problems == [] and frame is not None
     _, problems = check(dict(defaults(), ss_overlap=44.81, **sizes))
-    assert problems == [_far_side_problem("diamond", "44.8")]
+    assert problems == [_far_side_problem("diamond", "44.8", stays)]
 
 
 @pytest.mark.parametrize("layout, other", [("diamond", "top_tube_od"),
@@ -293,7 +313,7 @@ def _hand_stay_angle(v: dict) -> float:
 # on the seat tube's line, so in side view the stay runs along the tube; the stays' sideways
 # spread is closed with the largest tubes (spacing 60 + 30 - 2 = 88 at the top, 96 at the
 # dropout, on a 90 mm O.L.D.), and the chainstays need an overhang (-10) to reach the shell.
-NEAR_PARALLEL = dict(defaults(), seat_angle=45.0, chainstay_length=99.0, bb_drop=70.0,
+NEAR_PARALLEL = dict(defaults(), **STRAIGHT_STAYS, seat_angle=45.0, chainstay_length=99.0, bb_drop=70.0,
                      cs_inset_bb=-10.0, seat_tube_od=60.0, seat_stay_od=30.0, ss_overlap=1.0,
                      rear_old=90.0, cs_spacing_dropout=90.0, ss_spacing_dropout=96.0)
 STAY_ANGLE_INPUTS = ("layout", "seat_angle", "chainstay_length", "bb_drop", "seat_stay_offset")
@@ -332,7 +352,7 @@ def test_near_parallel_boundary():
 # tube's line, which a long, low front end (short fork and wheel, head angle 87) and a seat
 # angle of 52 lay nearly along the stay; the 60 mm stays close the sideways spread.
 HELLENIC_NEAR_PARALLEL = dict(
-    defaults(), layout="hellenic", seat_stay_od=60.0, ss_overlap=1.0, rear_old=112.0,
+    defaults(), **STRAIGHT_STAYS, layout="hellenic", seat_stay_od=60.0, ss_overlap=1.0, rear_old=112.0,
     cs_spacing_dropout=118.0, ss_spacing_dropout=118.0, seat_angle=52.0,
     seat_tube_extension=2.0, bb_drop=196.0, chainstay_length=1656.0, top_tube_length=1294.0,
     head_tube_length=151.0, fork_length=556.0, head_angle=87.0, front_wheel_radius=156.0,
@@ -437,7 +457,7 @@ def test_stay_top_extremes_never_crash(overlap, stay_od, tube_od, cap_angle, sty
     frame, problems = check(values)
     assert (frame is None) == bool(problems)
     assert all(isinstance(p, Problem) and p.message for p in problems)
-    far_side = ("ss_overlap", receiving, "seat_stay_od")
+    far_side = _far_side_names(receiving)  # the default stay tapers: its inputs are named
     if tube_od + stay_od - overlap < 1:
         assert frame is None and any(p.params == far_side for p in problems), problems
     else:
@@ -716,11 +736,25 @@ F2_CHAINSTAY = ("The rear dropout's axle slot runs into the chainstay: it must c
 
 
 def test_f2_chainstay_at_the_edge():
-    """FR-5: the slot must clear the chainstay's band by 1.5 mm."""
-    assert _dropout(chainstay_length=250, bb_drop=181) == []
-    assert _dropout(chainstay_length=250, bb_drop=182) == [F2_CHAINSTAY]
-    assert _dropout(chainstay_length=250, bb_drop=182, rear_dropout="track") == []
-    assert _dropout(chainstay_length=250, bb_drop=182, rear_dropout="plate") == []
+    """FR-5: the slot must clear the chainstay's band by 1.5 mm. With a straight chainstay
+    (the twin) the edge is at BB drop 181 / 182. The default chainstay tapers to 16 at its
+    dropout end (PRD 5.2), so its band is narrower there and the edge moves out: 182 clears,
+    and the first BB drop that is refused is later, where the clearance (the slot's half
+    width + 1.5 mm = SLOT_CLEARANCE) is crossed."""
+    straight = dict(STRAIGHT_STAYS)
+    assert _dropout(chainstay_length=250, bb_drop=181, **straight) == []
+    assert _dropout(chainstay_length=250, bb_drop=182, **straight) == [F2_CHAINSTAY]
+    assert _dropout(chainstay_length=250, bb_drop=182, rear_dropout="track", **straight) == []
+    assert _dropout(chainstay_length=250, bb_drop=182, rear_dropout="plate", **straight) == []
+    assert _dropout(chainstay_length=250, bb_drop=182) == []
+    first = next(d for d in range(182, 400) if _dropout(chainstay_length=250, bb_drop=d))
+    assert _dropout(chainstay_length=250, bb_drop=first) == [F2_CHAINSTAY]
+    assert _dropout(chainstay_length=250, bb_drop=first - 1) == []
+    values = dict(defaults(), chainstay_length=250, bb_drop=first)
+    threshold = DROPOUT_STYLES[("rear", values["rear_dropout"])].slot_width / 2 + 1.5
+    assert slot_clearance(values, solve(values), "chainstay") < threshold
+    below = dict(values, bb_drop=first - 1)
+    assert slot_clearance(below, solve(below), "chainstay") >= threshold - 1e-6
 
 
 def test_f2_names_the_layout_inputs_for_seat_stays():
@@ -780,18 +814,29 @@ def test_receiving_place_inputs():
         "fork_rake", "front_wheel_radius", "rear_wheel_radius")
 
 
-def test_tube_band():
-    """FR-11: the band is OD wide, from its start to the far node, in the side plane."""
-    frame = solve(defaults())
+@pytest.mark.parametrize("stays", STAYS)
+def test_tube_band(stays):
+    """FR-11: the band is the tube's width, from its start to the far node, in the side
+    plane. A straight chainstay's is its OD wide, 4 points; the default chainstay tapers at
+    its dropout end (PRD 5.2) over less than its length, so its band is 6 points, the end
+    diameter wide from the start and the OD wide at the far node."""
+    values = dict(defaults(), **({} if stays == "tapered" else STRAIGHT_STAYS))
+    frame = solve(values)
     node = frame.nodes["cs_dropout_l"]
     tang = tube_end(frame, "chainstay_l")
     far = frame.nodes["cs_bb_l"]
+    start_od = values["chainstay_taper_od"] if stays == "tapered" else values["chainstay_od"]
+    assert values["chainstay_od"] == 22.2 and start_od == (16.0 if stays == "tapered" else 22.2)
     band = tube_band(frame, "chainstay_l", start="tang")
-    assert len(band) == 4
-    assert min(math.dist(p, (tang[0], tang[2])) for p in band) == pytest.approx(11.1, abs=1e-9)
-    assert min(math.dist(p, (far[0], far[2])) for p in band) == pytest.approx(11.1, abs=1e-9)
+    assert len(band) == (6 if stays == "tapered" else 4)
+    # the nearest corner to a band end is half the width there away
+    assert min(math.dist(p, (tang[0], tang[2])) for p in band) == pytest.approx(
+        start_od / 2, abs=1e-9)
+    assert min(math.dist(p, (far[0], far[2])) for p in band) == pytest.approx(
+        values["chainstay_od"] / 2, abs=1e-9)
     from_node = tube_band(frame, "chainstay_l", start="node")
-    assert min(math.dist(p, (node[0], node[2])) for p in from_node) == pytest.approx(11.1)
+    assert min(math.dist(p, (node[0], node[2])) for p in from_node) == pytest.approx(
+        start_od / 2)
     with pytest.raises(ValueError):
         tube_band(frame, "chainstay_l", start="middle")
 
@@ -851,11 +896,18 @@ def test_f2_names_are_the_direction_inputs(layout):
 
 def test_slot_clearance_follows_the_named_inputs():
     """FR-5: at the chainstay edge, the clearance moves with the inputs F2 names for its
-    direction, and is the distance F2 compares with half the slot plus 1.5 mm."""
-    values = dict(defaults(), chainstay_length=250, bb_drop=182)
+    direction, and is the distance F2 compares with half the slot plus 1.5 mm. A straight
+    chainstay's is 6.456 mm at the edge; the default one tapers (PRD 5.2) to a narrower band
+    at the tang, so its clearance there is larger, by less than the band's narrowing
+    (the OD less the end diameter, over two)."""
+    straight = dict(defaults(), chainstay_length=250, bb_drop=182, **STRAIGHT_STAYS)
+    assert slot_clearance(straight, solve(straight), "chainstay") == pytest.approx(
+        6.456, abs=0.001)
+    values = dict(straight, chainstay_taper_length=defaults()["chainstay_taper_length"])
     frame = solve(values)
     clearance = slot_clearance(values, frame, "chainstay")
-    assert clearance == pytest.approx(6.456, abs=0.001)
+    narrowing = (values["chainstay_od"] - values["chainstay_taper_od"]) / 2
+    assert 6.456 < clearance < 6.456 + narrowing + 0.001
     for name, new in (("bb_drop", 181), ("chainstay_length", 252)):
         other = dict(values, **{name: new})
         assert slot_clearance(other, solve(other), "chainstay") != pytest.approx(

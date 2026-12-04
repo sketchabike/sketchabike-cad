@@ -7,7 +7,7 @@ import math
 
 import pytest
 
-from dropout_frames import frame, values
+from dropout_frames import STRAIGHT_STAYS, frame, values
 from sabcad import dropouts
 from sabcad.convex import clip_inside, hull, inside
 from sabcad.dropouts import (
@@ -90,14 +90,43 @@ def test_tube_end_hellenic_seat_stay():
     assert tube_end(f, "seat_stay_l") == pytest.approx(HELLENIC_SEAT_STAY, abs=0.01)
 
 
+def _derived_radius(f, tube, d):
+    """FR-11 from the inputs: the tang radius is min(0.35 x OD, hidden limit), at least the
+    minimum, with the OD at the tube's dropout end, where it stops (the default stays taper
+    to their `*_taper_od` there, PRD 5.2) and the hidden limit from the end's offset from the
+    plate's mid-plane and the axis's lean out of the side plane."""
+    name = tube.removesuffix("_l")
+    od = d[f"{name}_taper_od"] if d[f"{name}_taper_length"] > 0 else d[f"{name}_od"]
+    t = next(t for t in f.tubes if t.name == tube)
+    node, far = f.nodes[t.end], f.nodes[t.start]
+    k = abs(far[1] - node[1]) / math.dist(node, far)
+    offset = abs(abs(tube_end(f, tube)[1]) - dropouts.plate_mid(_old(tube), T))
+    return max(dropouts.TANG_MIN_R, min(dropouts.TANG_OD_FRACTION * od,
+                                        hidden_limit(od, offset, T, k)))
+
+
 def test_tang_radius_at_defaults():
-    """FR-11: 0.35 x OD for the chainstay and blade, the hidden limit for the seat stay."""
+    """FR-11: 0.35 x OD for the chainstay and blade, the hidden limit for the seat stay.
+    The default stays taper, so their radius follows the diameter at the tang (derived from
+    the default inputs); the straight twin keeps the reference radii."""
     f = frame()
+    d = values()
+    for tube in REF_RADII:
+        assert tang_radius(f, tube, old=_old(tube), thickness=T) == pytest.approx(
+            _derived_radius(f, tube, d), abs=1e-9)
+    # the stays' end diameters are the new ones: 16.0 and 12.5 are what the radii follow
+    assert d["chainstay_taper_od"] == 16.0 and d["seat_stay_taper_od"] == 12.5
+    assert tang_radius(f, "chainstay_l", old=135.0, thickness=T) < REF_RADII["chainstay_l"]
+    straight = frame(**STRAIGHT_STAYS)
     for tube, r in REF_RADII.items():
-        assert tang_radius(f, tube, old=_old(tube), thickness=T) == pytest.approx(r, abs=0.01)
-    hellenic = frame(layout="hellenic")
+        assert tang_radius(straight, tube, old=_old(tube), thickness=T) == pytest.approx(
+            r, abs=0.01)
+    hellenic = frame(layout="hellenic", **STRAIGHT_STAYS)
     assert tang_radius(hellenic, "seat_stay_l", old=135.0, thickness=T) == \
         pytest.approx(5.07, abs=0.01)
+    hellenic = frame(layout="hellenic")
+    assert tang_radius(hellenic, "seat_stay_l", old=135.0, thickness=T) == pytest.approx(
+        _derived_radius(hellenic, "seat_stay_l", values(layout="hellenic")), abs=1e-9)
 
 
 def test_hidden_limit_by_hand():
@@ -145,10 +174,16 @@ def test_slot_segment():
 
 
 def test_tang_circle_at_defaults():
-    """FR-11: the tang circle is centred on the tube end's side projection."""
+    """FR-11: the tang circle is centred on the tube end's side projection; its radius is
+    the tang radius (derived for the default, tapered stays; the straight twin keeps the
+    reference radii)."""
     f = frame()
+    straight = frame(**STRAIGHT_STAYS)
     for tube, (x, _, z) in REF_ENDS.items():
         disc = tang_circle(f, tube, old=_old(tube), thickness=T)
+        assert disc.centre == pytest.approx((x, z), abs=0.01)
+        assert disc.r == pytest.approx(_derived_radius(f, tube, values()), abs=1e-9)
+        disc = tang_circle(straight, tube, old=_old(tube), thickness=T)
         assert disc.centre == pytest.approx((x, z), abs=0.01)
         assert disc.r == pytest.approx(REF_RADII[tube], abs=0.01)
 

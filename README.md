@@ -301,7 +301,8 @@ design files there, and the page images from the PDF with `pdftoppm -scale-to-x 
 This is the first release.
 
 - Builder dimensions in only; stack and reach are derived, not inputs.
-- Straight fork blades, raked at the crown; straight stays.
+- Straight fork blades, raked at the crown; stays that taper at the dropout end by default
+  (every tube's taper can be set).
 - Dropouts are simple, visualisation-grade shapes from guessed constants, not a specification:
   four rear and two front styles, with more to come.
 - Tubes in the 3D model run on their centre lines. Where a tube joins another (the stays, seat

@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from dropout_frames import STRAIGHT_STAYS
+
 from sabcad import tapers
 from sabcad.dropouts import tang_radius, tube_band
 from sabcad.params import defaults
@@ -128,10 +130,21 @@ def _widths(poly):
 def test_dropout_rectangle_follows_profile():
     """FR-11: the hidden-line band is the profile polygon, 4 points when it is a rectangle
     or one trapezoid, 6 when the taper ends along the tube."""
-    straight = solve(defaults())
+    straight = solve(dict(defaults(), **STRAIGHT_STAYS))
     assert len(tube_band(straight, "seat_stay_l", start="tang")) == 4
     assert _widths(tube_band(straight, "seat_stay_l", start="tang")) == pytest.approx(
         [16.0, 16.0])
+
+    # The default seat stay tapers (PRD 5.2) over less than its length: 6 points, the end
+    # diameter at the tang, then the stay's own diameter.
+    d = defaults()
+    frame = solve(d)
+    stay = next(t for t in frame.tubes if t.name == "seat_stay_l")
+    assert d["seat_stay_taper_length"] < tapers.physical_length(frame, stay)
+    band = tube_band(frame, "seat_stay_l", start="tang")
+    assert len(band) == 6
+    assert _widths(band) == pytest.approx(
+        [d["seat_stay_taper_od"], d["seat_stay_od"], d["seat_stay_od"]])
 
     short = solve(dict(defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=100.0))
     band = tube_band(short, "seat_stay_l", start="tang")

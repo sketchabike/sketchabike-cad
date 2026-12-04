@@ -7,6 +7,11 @@ from sabcad.params import defaults
 from sabcad.solve import solve
 
 
+# Both stays straight: the default design's stays taper (PRD 5.2), and the tests that pin
+# what a straight design gives (FR-5 straight invariance) override them with this.
+STRAIGHT_STAYS = {"seat_stay_taper_length": 0.0, "chainstay_taper_length": 0.0}
+
+
 def values(**overrides):
     """The default inputs, with `overrides`."""
     return {**defaults(), **overrides}

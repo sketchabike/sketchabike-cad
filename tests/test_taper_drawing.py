@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from dropout_frames import STRAIGHT_STAYS
+
 from sabcad.drawing.primitives import Line
 from sabcad.drawing.rear import rear_views
 from sabcad.drawing.side import side_view
@@ -42,7 +44,8 @@ def _views(values):
 
 def straight_dump() -> dict:
     """Every view's items of the straight designs, as JSON-ready data."""
-    return {name: [dataclasses.asdict(view) for view in _views(changes)]
+    return {name: [dataclasses.asdict(view)
+                   for view in _views(dict(STRAIGHT_STAYS, **changes))]
             for name, changes in STRAIGHT.items()}
 
 

@@ -33,7 +33,8 @@ from sabcad.params import defaults
 
 
 def _values(**overrides):
-    values = defaults()
+    # Published geometry is of straight-tubed frames; the default stays taper (PRD 5.2)
+    values = dict(defaults(), seat_stay_taper_length=0.0, chainstay_taper_length=0.0)
     values.update({k: float(v) for k, v in overrides.items()})
     return values
 

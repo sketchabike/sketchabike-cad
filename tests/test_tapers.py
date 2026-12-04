@@ -65,9 +65,10 @@ def test_straight_when_length_zero_or_equal_od():
     for length, taper_od in ((0.0, 12.5), (300.0, 16.0)):
         t = _tube(16.0, taper_od, length)
         assert tapers.od_at(t, 0) == 16.0 and tapers.od_at(t, 100) == 16.0
-    frame = solve(dict(defaults(), seat_stay_taper_length=300.0))  # taper_od == od
+    d = dict(defaults(), chainstay_taper_length=0.0)  # the chainstay tapers by default
+    frame = solve(dict(d, seat_stay_taper_od=d["seat_stay_od"]))  # taper_od == od
     assert all(t.taper_node is None for t in frame.tubes)
-    frame = solve(dict(defaults(), seat_stay_taper_od=12.5))  # length 0
+    frame = solve(dict(d, seat_stay_taper_length=0.0))  # length 0
     assert all(t.taper_node is None for t in frame.tubes)
 
 
@@ -116,6 +117,10 @@ def test_every_choice_names_its_node(tube, end, node):
     assert next(t for t in frame.tubes if t.name == tube).taper_node == node
 
 
+# PRD 5.2: the stays that taper in a new design: (end diameter, length)
+STAY_DEFAULTS = {"seat_stay": (12.5, 300.0), "chainstay": (16.0, 250.0)}
+
+
 def test_params_and_groups():
     """PRD 5.2: three taper inputs per tube, in group Tapers, last group of the form."""
     assert params.GROUPS == ("Layout", "Geometry", "Front end", "Rear triangle", "Tubes",
@@ -132,10 +137,12 @@ def test_params_and_groups():
         assert end.choice_labels == tuple(s for _, s in ends)
         assert end.default == ends[0][0]
         assert (od.unit, od.minimum, od.maximum, od.step) == ("mm", 10, 60, params.STEP)
-        assert od.default == params.by_name(f"{tube}_od").default
+        # PRD 5.2: only the stays taper by default; the rest end at their own diameter
+        stay_od, stay_length = STAY_DEFAULTS.get(tube, (params.by_name(f"{tube}_od").default, 0.0))
+        assert od.default == stay_od
         assert (length.unit, length.minimum, length.maximum, length.step) == (
             "mm", 0, 2000, params.STEP)
-        assert length.default == 0.0
+        assert length.default == stay_length
 
 
 def test_refusal_taper_too_long():
@@ -266,5 +273,6 @@ def test_plate_taper_as_long_as_the_stay_is_allowed():
 def test_no_refusal_for_a_straight_taper_length():
     """FR-5: a taper length longer than the tube is refused only for a real taper; with
     taper_od == od the tube is straight."""
-    values = dict(defaults(), seat_stay_taper_length=2000.0)
+    d = defaults()
+    values = dict(d, seat_stay_taper_od=d["seat_stay_od"], seat_stay_taper_length=2000.0)
     assert check(values)[1] == []

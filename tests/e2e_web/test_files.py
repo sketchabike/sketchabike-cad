@@ -32,7 +32,7 @@ from playwright.sync_api import expect
 from test_cli import HUGE
 
 from sabcad.cli import design_from_text
-from sabcad.design_io import to_json
+from sabcad.design_io import FORMAT_VERSION, to_json
 from sabcad.drawing.sheet import make_pdf
 from sabcad.model import warning_line
 from sabcad.params import defaults
@@ -428,7 +428,7 @@ def _version_1(tmp_path) -> Path:
     path = tmp_path / "old.sabcad.json"
     text = json.dumps({"format_version": 1, "values": VERSION_1_VALUES}, indent=2)
     path.write_text(text, encoding="utf-8")
-    assert "format_version: expected 4, got 1" in design_from_text(text)[2]
+    assert f"format_version: expected {FORMAT_VERSION}, got 1" in design_from_text(text)[2]
     return path
 
 
@@ -446,7 +446,7 @@ def _version_2(tmp_path) -> Path:
     path = tmp_path / "old.sabcad.json"
     text = json.dumps({"format_version": 2, "values": VERSION_2_VALUES}, indent=2)
     path.write_text(text, encoding="utf-8")
-    assert "format_version: expected 4, got 2" in design_from_text(text)[2]
+    assert f"format_version: expected {FORMAT_VERSION}, got 2" in design_from_text(text)[2]
     return path
 
 
@@ -461,7 +461,7 @@ def _version_3(tmp_path) -> Path:
     path = tmp_path / "old.sabcad.json"
     text = json.dumps({"format_version": 3, "values": VERSION_3_VALUES}, indent=2)
     path.write_text(text, encoding="utf-8")
-    assert "format_version: expected 4, got 3" in design_from_text(text)[2]
+    assert f"format_version: expected {FORMAT_VERSION}, got 3" in design_from_text(text)[2]
     return path
 
 

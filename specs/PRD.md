@@ -198,8 +198,8 @@ end, with three inputs, `<t>_taper_end`, `<t>_taper_od` and `<t>_taper_length`:
 | Input | Label | Range | Default |
 |---|---|---|---|
 | `<t>_taper_end` | "<Tube> tapered end" | a choice of the tube's two ends, below | the first |
-| `<t>_taper_od` | "<Tube> end diameter" | 10-60 mm | the tube's `<t>_od` |
-| `<t>_taper_length` | "<Tube> taper length" | 0-2000 mm | 0 |
+| `<t>_taper_od` | "<Tube> end diameter" | 10-60 mm | the tube's `<t>_od`; the chainstay's 16.0, the seat stay's 12.5 |
+| `<t>_taper_length` | "<Tube> taper length" | 0-2000 mm | 0; the chainstay's 250, the seat stay's 300 |
 
 The ends, as choice "label" (the default first): `top_tube` head "Head end", seat "Seat end";
 `down_tube` bb "BB end", head "Head end"; `seat_tube` bb "BB end", top "Top end";
@@ -213,7 +213,11 @@ otherwise the end node. The outside diameter is
 `taper_od + (od - taper_od) s / taper_length` for 0 <= s <= `taper_length`, and `od` beyond;
 the bore is that less twice the wall. A tube is straight when `taper_length` is 0 or
 `taper_od` equals `od`; a straight tube has no `taper_node`. `taper_od` above `od` is a
-flare. The defaults are all straight, so a design that does not taper is as before.
+flare. The defaults taper the stays and nothing else: each stay tapers at its dropout end, the
+chainstay from 16.0 mm over 250 mm and the seat stay from 12.5 mm over 300 mm, to the
+`chainstay_od` and `seat_stay_od` beyond; every other tube is straight (`taper_od` = `od`, length
+0). A design file of version 4 is migrated straight, not to these defaults (6.4, FR-13): its own
+`<t>_od` and length 0. A design with every taper length 0 is as before tapers.
 
 ### 5.3 Solving (side view) **[P]**
 
@@ -255,7 +259,8 @@ within 1.5 mm on every frame).
 
 ### 5.4 Rear triangle and fork in 3D **[P]**
 
-- Chainstays and seat stays are straight in the first release, one each side, mirrored
+- Chainstays and seat stays are straight along their centre lines (their diameter may taper,
+  5.2), one each side, mirrored
   about y = 0, running between their centre spacings. At the BB the spacing is derived:
   it is the spacing at which each chainstay's joint on the shell lies `cs_inset_bb` inside
   the shell face. The joint is the curve where the chainstay's outer surface leaves the
@@ -729,11 +734,13 @@ IDs are stable; every test names the requirement it covers.
   - web page screenshots in `docs/img/`: the editor with the side view, the rear tab with a
     warning, the 3D tab, and page 1 of a downloaded PDF. They are taken from the deployed page
     at a fixed viewport by `tools/readme_shots.py`;
-  - the example layout sheet: page images of the default diamond.
+  - the example layout sheet: page images of the default diamond, with the default tapered
+    stays (5.2), 1600 px wide, made from the PDF with `pdftoppm`.
 
   Under `docs/example/` it links the example PDFs and the design files they were made
   from (named `*.sabcad.json`): the defaults, design names "Example diamond" and "Example
-  Hellenic". They are regenerated whenever the drawing or the defaults change, and a test
+  Hellenic", in the current format. They are regenerated whenever the drawing or the defaults
+  change (with the tapered default stays, 5.2, since the version-5 format), and a test
   checks that each example design file loads and passes validation. A test checks that the
   screenshots exist; their pixels are not compared.
 

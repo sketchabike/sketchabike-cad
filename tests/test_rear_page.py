@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pdf_tools
 import pytest
+from dropout_frames import STRAIGHT_STAYS
 
 from data.reference_frames import HW1, HW2
 from sabcad import __version__
@@ -308,9 +309,10 @@ def test_seat_stay_top_end(name):
     the cap drawn between their ends (0.01 mm). Butted, both edges end square at the node.
     Capped, the angle is labelled "<a>°" and measured from square: for a non-zero angle, an
     arc centred on the top node sweeps |a| (0.01°) from a line square to the stay to one
-    along the cap; at 0° there is no arc. Butted, no cap angle is shown."""
-    values = CASES[name]
-    _, _, stream = _render(values, "rear-" + name)
+    along the cap; at 0° there is no arc. Butted, no cap angle is shown. The default stay
+    tapers (PRD 5.2), so this is the straight twin; the tapered one is below."""
+    values = dict(CASES[name], **STRAIGHT_STAYS)
+    _, _, stream = _render(values, "rear-straight-" + name)
     dropout, top, u, n = _seat_stay_axis(stream)
     length = math.dist(dropout, top)
     capped = values["ss_top_style"] == "capped"
@@ -347,6 +349,44 @@ def test_seat_stay_top_end(name):
     assert len(square) == 1 and len(along_cap) == 1, rays
     sweep = math.degrees(math.acos(rays[0][0] * rays[1][0] + rays[0][1] * rays[1][1]))
     assert sweep == pytest.approx(abs(a), abs=0.01)
+
+
+@pytest.mark.parametrize("name", list(STAY_TOP_CASES))
+def test_seat_stay_top_end_tapered(name):
+    """FR-19, PRD 5.2: the default seat stay's true-length view. The edges follow the
+    profile: the end diameter from the dropout node to the tube end (the tang distance
+    along), then linearly to the stay's own diameter over the taper length, then that. The
+    top end is as for a straight stay: the upper edge ends (OD/2) tan a short of the
+    centre line's length and the lower edge as much past it (capped; butted, a = 0)."""
+    from sabcad.dropouts import TANG_DISTANCE
+    values = CASES[name]
+    _, _, stream = _render(values, "rear-" + name)
+    dropout, top, u, n = _seat_stay_axis(stream)
+    length = math.dist(dropout, top)
+    a = values["ss_cap_angle"] if values["ss_top_style"] == "capped" else 0.0
+    od, end_od = values["seat_stay_od"], values["seat_stay_taper_od"]
+    taper = values["seat_stay_taper_length"]
+    tang = TANG_DISTANCE["seat_stay"]
+    k = od / 2 * math.tan(math.radians(a))
+
+    def half_width(x):
+        s = min(max(x - tang, 0.0), taper)
+        return (end_od + (od - end_od) * s / taper) / 2
+
+    paths = [[_local(p, dropout, u, n) for p in pts]
+             for _, _, _, pts in _tagged(stream, "OutlineSeatStayTrue")]
+    edges = [p for p in paths if p[0][1] * p[1][1] > 0]  # along one side of the stay
+    assert len(edges) >= 6  # each edge: dropout end, taper, rest (a cap may be split)
+    for path in edges:
+        for x, y in path:
+            assert abs(y) == pytest.approx(half_width(x), abs=0.01), (x, y)
+    # the kinks, on both edges: at the tube end and where the taper ends
+    xs = sorted(x for path in edges for x, _ in path)
+    for kink in (tang, tang + taper):
+        assert sum(abs(x - kink) < 0.01 for x in xs) == 4  # two edges, two segments each
+    corners = [(x, y) for path in paths for x, y in path if abs(abs(y) - od / 2) < 0.01]
+    for want in ((length - k, od / 2), (length + k, -od / 2)):  # the cap's two ends
+        assert any(math.dist(want, c) < 0.01 for c in corners), want
 
 
 # FR-18: where the length to tip's extension line starts, by case, and on which edge (+1 the
@@ -896,10 +936,33 @@ def _stub_facts(frame, tube, plate):
     return (a[0], a[2]), u, begin, min(STAY_REACH, run), t.od / 2
 
 
-def _band(axle, u, begin, reach, r):
+def _band(axle, u, begin, reach, r, r_reach=None):
+    """The stub's quad: half-width r at `begin`, r_reach (default r) at `reach`."""
     n = (-u[1], u[0])
-    return [(axle[0] + k * u[0] + s * r * n[0], axle[1] + k * u[1] + s * r * n[1])
-            for k, s in ((begin, 1), (reach, 1), (reach, -1), (begin, -1))]
+    r_reach = r if r_reach is None else r_reach
+    return [(axle[0] + k * u[0] + s * w * n[0], axle[1] + k * u[1] + s * w * n[1])
+            for k, s, w in ((begin, 1, r), (reach, 1, r_reach), (reach, -1, r_reach),
+                            (begin, -1, r))]
+
+
+def _stub_half_widths(frame, v, tube, plate):
+    """A right stay's stub half-widths at its begin and its reach, from the profile in the
+    inputs (PRD 5.2): the end diameter at the tube end, linear to the stay's own over the
+    taper length. The stay is foreshortened in the side plane, so the taper's length there
+    is the taper length times run / 3D length. The stub must end inside the taper."""
+    axle, u, begin, reach, r = _stub_facts(frame, tube, plate)
+    t = next(t for t in frame.tubes if t.name == tube)
+    far = frame.nodes[t.start]
+    a = frame.nodes[t.end]
+    shrink = math.hypot(far[0] - a[0], far[2] - a[2]) / math.dist(far, a)
+    name = tube.rsplit("_", 1)[0]
+    od, end_od, taper = v[f"{name}_od"], v[f"{name}_taper_od"], v[f"{name}_taper_length"]
+    assert taper * shrink > reach - begin  # no kink inside the stub
+
+    def half(k):
+        return (end_od + (od - end_od) * (k - begin) / shrink / taper) / 2
+
+    return half(begin), half(reach)
 
 
 def _strictly_inside(p, quad, eps=1e-6):
@@ -915,17 +978,24 @@ def _mid(a, b):
     return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
 
 
+@pytest.mark.parametrize("stays", ["tapered", "straight"])
 @pytest.mark.parametrize("style", STYLES)
-def test_plate_hidden_under_stays(style):
+def test_plate_hidden_under_stays(style, stays):
     """FR-19: the plate's outline is hidden inside a stay's band, as the stay is nearer
     the viewer, from the tube end (with `plate`, the axle) to the reach: no outline
     segment's midpoint is strictly inside a band. Not vacuous: the whole outline, without
     the bands, has segments inside them."""
     from sabcad import dropouts
-    v = _by_style()[style]
+    v = _by_style(**({} if stays == "tapered" else STRAIGHT_STAYS))[style]
     frame = solve(v)
-    bands = [_band(*_stub_facts(frame, f"{n}_r", style == "plate")) for n in
-             ("chainstay", "seat_stay")]
+    bands = []
+    for n in ("chainstay", "seat_stay"):  # the default stays taper: the band narrows
+        *facts, r = _stub_facts(frame, f"{n}_r", style == "plate")
+        if stays == "tapered":
+            begin_w, reach_w = _stub_half_widths(frame, v, f"{n}_r", style == "plate")
+            bands.append(_band(*facts, begin_w, reach_w))
+        else:
+            bands.append(_band(*facts, r))
     lines = [i for i in _group(views_of(frame, v)[0], "OutlineDropoutSide")
              if isinstance(i, Line)]
     assert lines
@@ -949,13 +1019,15 @@ def _pt(p):
     return (round(p[0], 6), round(p[1], 6))
 
 
+@pytest.mark.parametrize("stays", ["tapered", "straight"])
 @pytest.mark.parametrize("style", STYLES)
-def test_stay_stubs(style):
+def test_stay_stubs(style, stays):
     """FR-19: each stay's centre line runs 80 mm from the axle along its projected
-    direction (the right stays', on the drive side); its edges, OD apart, start at the
-    projected tube end (with `plate`, the axle) with a square line across, and run to the
-    same reach."""
-    v = _by_style()[style]
+    direction (the right stays', on the drive side); its edges start at the projected tube
+    end (with `plate`, the axle) with a square line across, and run to the same reach. Their
+    spacing is the stay's diameter there: the OD straight, and for the default (tapered)
+    stays the profile's (PRD 5.2), derived from the inputs."""
+    v = _by_style(**({} if stays == "tapered" else STRAIGHT_STAYS))[style]
     frame = solve(v)
     view = views_of(frame, v)[0]
     for name, tag in (("chainstay", "Chainstay"), ("seat_stay", "SeatStay")):
@@ -966,9 +1038,15 @@ def test_stay_stubs(style):
         assert centre.a == pytest.approx(axle, abs=1e-9)
         assert centre.b == pytest.approx((axle[0] + 80 * u[0], axle[1] + 80 * u[1]), abs=1e-9)
         n = (-u[1], u[0])
+        if stays == "tapered":
+            half = dict(zip((begin, reach), _stub_half_widths(frame, v, f"{name}_r",
+                                                               style == "plate")))
+        else:
+            half = {begin: r, reach: r}
 
         def at(k, s):
-            return (axle[0] + k * u[0] + s * r * n[0], axle[1] + k * u[1] + s * r * n[1])
+            return (axle[0] + k * u[0] + s * half[k] * n[0],
+                    axle[1] + k * u[1] + s * half[k] * n[1])
 
         want = {frozenset([_pt(at(begin, s)), _pt(at(reach, s))]) for s in (1, -1)}
         want.add(frozenset([_pt(at(begin, 1)), _pt(at(begin, -1))]))
@@ -983,7 +1061,9 @@ def test_short_stay_stub_stops_at_its_node(style):
     chainstay's centre line and edges end at its far node's projection, never past it, and
     every edge has positive length."""
     import dropout_frames
-    v = dropout_frames.values(rear_dropout=style, **dropout_frames.BASE, chainstay_length=36.0)
+    # straight: the default chainstay taper (250 mm) is longer than this 36 mm chainstay
+    v = dropout_frames.values(rear_dropout=style, **dropout_frames.BASE, chainstay_length=36.0,
+                              **STRAIGHT_STAYS)
     frame, problems = check(v)
     assert not problems, problems
     view = views_of(frame, v)[0]

@@ -28,6 +28,7 @@ from sabcad.drawing.dims import (
 from sabcad.drawing.primitives import Arc, Circle, Line, Marked, Text, View, text_width
 from sabcad.drawing.sheet import make_pdf, title_numbers
 from sabcad.outputs import check_pdf
+from sabcad.params import defaults
 from sabcad.solve import solve
 
 PT = 72 / 25.4
@@ -618,16 +619,25 @@ def test_hellenic_side(hw2):
 # --- FR-18 content ---------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("tapered", [False, True])
 @pytest.mark.parametrize("name", ["HW-1", "HW-2"])
-def test_outlines_at_od(name):
+def test_outlines_at_od(name, tapered):
     """FR-18: each drawn tube has two outline lines parallel to its centre line at
-    +-OD/2 (0.01 mm); the fork blade and stays are drawn in projection at their OD."""
+    +-OD/2 (0.01 mm); the fork blade and stays are drawn in projection at their OD. The
+    default stays taper (PRD 5.2), and with them each also has two parallel lines at +-the
+    end diameter/2, between the dropout node and the tube end; the HW cases are straight, so
+    `tapered` puts the default stay tapers on them."""
     values = CASES[name]
-    frame, _, stream = _render(values, "side-" + name)
+    stays = {k: v for k, v in defaults().items() if k.startswith(("seat_stay_taper",
+                                                                  "chainstay_taper"))}
+    if tapered:
+        values = dict(values, **stays)
+    frame, _, stream = _render(values, "side-" + name + ("-tapered" if tapered else ""))
     od = {"TopTube": values["top_tube_od"], "DownTube": values["down_tube_od"],
           "SeatTube": values["seat_tube_od"], "HeadTube": values["head_tube_od"],
           "Chainstay": values["chainstay_od"], "SeatStay": values["seat_stay_od"],
           "ForkBlade": values["fork_blade_od"]}
+    end_od = {"Chainstay": values["chainstay_taper_od"], "SeatStay": values["seat_stay_taper_od"]}
     for tube, d in od.items():
         [(_, _, _, centre)] = _tagged(stream, "Centre" + tube)
         (x0, y0), (x1, y1) = centre[0], centre[-1]
@@ -644,7 +654,10 @@ def test_outlines_at_od(name):
             db = (bx - x0) * -uy + (by - y0) * ux
             assert da == pytest.approx(db, abs=0.01), tube
             offsets.append(da)
-        assert sorted(offsets) == pytest.approx([-d / 2, d / 2], abs=0.01), tube
+        want = [-d / 2, d / 2]
+        if tapered and tube in end_od:
+            want = sorted(want + [-end_od[tube] / 2, end_od[tube] / 2])
+        assert sorted(offsets) == pytest.approx(want, abs=0.01), tube
 
 
 def test_axle_marks(hw1):

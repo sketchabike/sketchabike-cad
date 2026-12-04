@@ -14,6 +14,7 @@ import re
 
 import pdf_tools
 import pytest
+from dropout_frames import STRAIGHT_STAYS
 from test_rear_page import views_of
 
 from sabcad.design_io import to_json
@@ -29,17 +30,24 @@ TODAY = "2026-12-03"
 LAYOUTS = ("diamond", "hellenic")
 PAIRS = [(rear, front) for rear, front in itertools.product(REAR_STYLES, FRONT_STYLES)]
 CHANGED = [p for p in PAIRS if p != (REAR_STYLES[0], FRONT_STYLES[0])]
+# The default stays taper (PRD 5.2), from where each stay physically ends: its tang end, or
+# its node for the plate style. So the taper, and with it the stay's outline, moves with
+# the plate style; every other style leaves it where it was. The invariances below hold for
+# tapered stays against every style but the plate, and for straight stays against all.
+STAYS = {"tapered": {}, "straight": STRAIGHT_STAYS}
+CHANGED_BY_STAYS = [(stays, rear, front) for stays in STAYS for rear, front in CHANGED
+                    if not (stays == "tapered" and rear == "plate")]
 FRONT_ONLY = [(REAR_STYLES[0], front) for front in FRONT_STYLES[1:]]
 _CACHE: dict = {}
 
 
-def _made(layout, rear, front):
+def _made(layout, rear, front, stays="tapered"):
     """Everything the design produces that the style may not change, for the design with
-    `layout` and the styles (cached)."""
-    key = (layout, rear, front)
+    `layout` and the styles (cached); `stays` is "tapered" (the defaults) or "straight"."""
+    key = (layout, rear, front, stays)
     if key not in _CACHE:
         v = dict(defaults(), layout=layout, design_name=layout, rear_dropout=rear,
-                 front_dropout=front)
+                 front_dropout=front, **STAYS[stays])
         frame, problems = check(v)
         assert not problems, problems
         pdf = make_pdf(frame, v, TODAY)
@@ -48,21 +56,22 @@ def _made(layout, rear, front):
     return _CACHE[key]
 
 
-def _views(layout, rear, front):
+def _views(layout, rear, front, stays="tapered"):
     """The rear views of the design, and the Rear SVG made from them."""
-    made = _made(layout, rear, front)
+    made = _made(layout, rear, front, stays)
     views = views_of(made["frame"], made["v"])
     return views, view_svg(combine_views(views), margin=25.0)
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)
-@pytest.mark.parametrize("rear, front", CHANGED)
-def test_style_changes_no_number_page_one_or_two(layout, rear, front):
+@pytest.mark.parametrize("stays, rear, front", CHANGED_BY_STAYS)
+def test_style_changes_no_number_page_one_or_two(layout, stays, rear, front):
     """FR-11, FR-17, FR-18 (the style changes no number, warning, page 1 or 2, or Side
     SVG): against the defaults' styles, the derived numbers, their text and the warnings
     are equal; pages 1 and 2's content streams and sizes, and the Side SVG, are
     byte-identical."""
-    base, got = _made(layout, "vertical_hanger", "vertical"), _made(layout, rear, front)
+    base = _made(layout, "vertical_hanger", "vertical", stays)
+    got = _made(layout, rear, front, stays)
     assert got["frame"].numbers == base["frame"].numbers
     assert got["text"] == base["text"]
     assert ([w.message for w in got["frame"].warnings]
@@ -75,16 +84,28 @@ def test_style_changes_no_number_page_one_or_two(layout, rear, front):
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)
-@pytest.mark.parametrize("rear, front", CHANGED)
-def test_plan_and_true_length_views_unchanged(layout, rear, front):
+@pytest.mark.parametrize("stays, rear, front", CHANGED_BY_STAYS)
+def test_plan_and_true_length_views_unchanged(layout, stays, rear, front):
     """FR-19 (the plan and the true-length views are unchanged, item for item): with any
     style their items equal the defaults'; only the dropout view differs between rear
     styles."""
-    base, _ = _views(layout, "vertical_hanger", "vertical")
-    got, _ = _views(layout, rear, front)
+    base, _ = _views(layout, "vertical_hanger", "vertical", stays)
+    got, _ = _views(layout, rear, front, stays)
     assert [v.name for v in got] == [v.name for v in base]
     assert [v.items for v in got[1:]] == [v.items for v in base[1:]]
     assert (got[0].items == base[0].items) == (rear == "vertical_hanger")
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_plate_style_moves_the_taper_start(layout):
+    """PRD 5.2: with the default (tapered) stays the plate style, where the stays end at
+    their nodes, draws them differently from the other styles; they and the numbers (FR-11)
+    are otherwise as they were: the plan and true-length views differ, the numbers do not."""
+    base, _ = _views(layout, "vertical_hanger", "vertical")
+    plate, _ = _views(layout, "plate", "vertical")
+    assert [v.items for v in plate[1:]] != [v.items for v in base[1:]]
+    assert (_made(layout, "plate", "vertical")["frame"].numbers
+            == _made(layout, "vertical_hanger", "vertical")["frame"].numbers)
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)

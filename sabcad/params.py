@@ -100,15 +100,21 @@ TAPER_ENDS: dict[str, tuple[tuple[str, str], ...]] = {
 }
 
 
+# The stays taper by default: tube -> (diameter at the tapered end, taper length), PRD 5.2.
+_DEFAULT_TAPERS = {"seat_stay": (12.5, 300.0), "chainstay": (16.0, 250.0)}
+
+
 def _taper(tube, label, od):
     """A tube's three taper inputs: its tapered end, the diameter there and the taper's
-    length. Straight by default: that diameter is the tube's own, the length 0 (PRD 5.2)."""
+    length. Straight by default (that diameter is the tube's own, the length 0), except
+    the stays (PRD 5.2)."""
     ends = TAPER_ENDS[tube]
+    taper_od, length = _DEFAULT_TAPERS.get(tube, (od, 0.0))
     return (
         _choice(f"{tube}_taper_end", f"{label} tapered end", ends[0][0], "Tapers",
                 tuple(c for c, _ in ends), tuple(s for _, s in ends)),
-        Param(f"{tube}_taper_od", f"{label} end diameter", "mm", od, 10, 60, STEP, "Tapers"),
-        Param(f"{tube}_taper_length", f"{label} taper length", "mm", 0.0, 0, 2000, STEP,
+        Param(f"{tube}_taper_od", f"{label} end diameter", "mm", taper_od, 10, 60, STEP, "Tapers"),
+        Param(f"{tube}_taper_length", f"{label} taper length", "mm", length, 0, 2000, STEP,
               "Tapers"),
     )
 

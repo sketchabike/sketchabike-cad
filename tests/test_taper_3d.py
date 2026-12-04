@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from pythonscad import cube, cylinder
+from dropout_frames import STRAIGHT_STAYS
 from test_solids import _box, _volume
 
 from sabcad import tapers
@@ -73,11 +74,37 @@ def test_tapered_tube_volume(at_start):
 def test_straight_stl_unchanged():
     """FR-5 straight invariance: the default design's STL has the volume and the triangle
     count it had before tubes followed their tapers."""
-    values = defaults()
+    values = dict(defaults(), **STRAIGHT_STAYS)  # the default stays taper (PRD 5.2)
     data = stl_bytes(solve(values), values, Path("."))
     tris = _triangles(data)
     assert len(tris) == DEFAULT_STL_TRIANGLES
     assert _stl_volume(tris) == pytest.approx(DEFAULT_STL_VOLUME, abs=0.5)
+
+
+def test_default_stl_follows_the_stay_tapers():
+    """PRD 5.2: the default design's stays taper, so its STL is the straight design's less
+    what the tapers remove. Each stay tube loses a frustum shell against the straight
+    cylinder shell over the taper length (computed here from the default inputs); the stays'
+    dropout plates change with the smaller tang (their volumes, from part_solids); the other
+    parts are the same."""
+    d = defaults()
+    straight = dict(d, **STRAIGHT_STAYS)
+    tube_delta = 0.0
+    for name, count in (("seat_stay", 2), ("chainstay", 2)):
+        od, wall = d[f"{name}_od"], d[f"{name}_wall"]
+        end_od, length = d[f"{name}_taper_od"], d[f"{name}_taper_length"]
+        cylinder = length * math.pi / 4 * (od**2 - (od - 2 * wall) ** 2)
+        tube_delta += count * (_shell(length, end_od, od, wall) - cylinder) * FACET
+    assert tube_delta < 0
+    default_parts = part_solids(solve(d), d)
+    straight_parts = part_solids(solve(straight), straight)
+    plate_delta = sum(_volume(default_parts[k]) - _volume(straight_parts[k])
+                      for k in default_parts if k.startswith("dropout_rear"))
+    unchanged = [k for k in default_parts if not k.startswith(("chainstay", "seat_stay",
+                                                               "dropout_rear"))]
+    assert all(_volume(default_parts[k]) == _volume(straight_parts[k]) for k in unchanged)
+    stl = _stl_volume(_triangles(stl_bytes(solve(d), d, Path("."))))
+    assert stl - DEFAULT_STL_VOLUME == pytest.approx(tube_delta + plate_delta, abs=25.0)
 
 
 def _triangles(data: bytes):
@@ -139,7 +166,7 @@ def test_flare_receiver_mitre():
 def test_degenerate_taper_3d():
     """Review Focus 1: a taper_od equal to od builds the straight tube, exactly; a taper as
     long as the tube is a single cone with no zero-length piece; both export a checked STL."""
-    values = defaults()
+    values = dict(defaults(), **STRAIGHT_STAYS)
     straight = solve(values)
     same = solve(dict(values, seat_stay_taper_od=16.0, seat_stay_taper_length=120.0))
     assert _volume(part_solids(same, values)["seat_stay_l"]) == \
@@ -175,7 +202,7 @@ def test_every_tube_tapers_and_builds():
     """Every tube, tapered at each of its ends in turn at half its length, builds a frame
     that exports a checked STL, and each tapered tube's solid is smaller than its
     straight-at-OD solid when the taper narrows it."""
-    base = defaults() | {"rear_dropout": "plate", "front_dropout": "plate"}
+    base = defaults() | STRAIGHT_STAYS | {"rear_dropout": "plate", "front_dropout": "plate"}
     frame0 = solve(base)
     names = sorted({t.name.removesuffix("_l").removesuffix("_r") for t in frame0.tubes})
     assert len(names) == 8
