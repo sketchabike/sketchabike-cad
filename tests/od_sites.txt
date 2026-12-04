@@ -57,6 +57,6 @@ sabcad_3d/solids.py:420 straight od: the tube's widest diameter, for the mitre c
 sabcad_3d/solids.py:422 straight od: tube solid, which builds the profile from od and the taper
 
 # The cut list (sabcad/cutlist.py).
-sabcad/cutlist.py:208 inputs: BB shell OD, not a tube
-sabcad/cutlist.py:242 straight od: the size label, the tube's own od (taper_od is beside it)
-sabcad/cutlist.py:243 straight od: the size label of a straight tube
+sabcad/cutlist.py:210 inputs: BB shell OD, not a tube
+sabcad/cutlist.py:250 straight od: the size label, the tube's own od (taper_od is beside it)
+sabcad/cutlist.py:251 straight od: the size label of a straight tube

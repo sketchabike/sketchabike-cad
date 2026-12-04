@@ -871,8 +871,10 @@ IDs are stable; every test names the requirement it covers.
   The long point of a mitred end is the point of the cut nearest the node along the tube's end
   leg, the deepest material: the smallest distance from the node to where the tube's outer
   surface meets the receiver's. For a cap it is the cap plane's farthest point, for a tang end
-  the tube's physical end, and for a free end the tube's end. Numbers have one decimal. The
-  Pages 1 to 3 are unchanged by the cut list.
+  the tube's physical end, and for a free end the tube's end. A mitre that is undefined,
+  because the tube lies within 1 degree of parallel to its receiver, reads `mitre undefined
+  (nearly parallel to Ø<od>)`, its row's Cut length and Twist are `—`, and the PDF is made all
+  the same. Numbers have one decimal. Pages 1 to 3 are unchanged by the cut list.
 
 ### 6.6 Documentation **[U]**
 

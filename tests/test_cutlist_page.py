@@ -226,3 +226,46 @@ def test_a_long_cell_wraps_within_its_column():
     assert " ".join(t for t, _ in sorted(cells, key=lambda c: -c[1][1])) == ranges
     for t, (x, _) in cells:
         assert x + text_width(t, OVERVIEW_TEXT) <= A4[0] - MARGIN + 1e-6
+
+
+def parallel_top_tube():
+    """The default frame with its top tube turned to lie along the seat tube, so its seat
+    end has no mitre. Built directly: no valid design is asked for, the cut list must just
+    not fail on one."""
+    import math
+    from dataclasses import replace
+
+    values = values_of()
+    frame = solve(values)
+    nodes = dict(frame.nodes)
+    seat = next(t for t in frame.tubes if t.name == "seat_tube")
+    top = next(t for t in frame.tubes if t.name == "top_tube")
+    axis = [p - q for p, q in zip(nodes[seat.end], nodes[seat.start])]
+    length = math.dist(nodes[top.start], nodes[top.end])
+    norm = math.sqrt(sum(c * c for c in axis))
+    nodes[top.end] = tuple(p + length * c / norm for p, c in zip(nodes[top.start], axis))
+    return replace(frame, nodes=nodes), values
+
+
+def test_an_undefined_mitre_is_marked_not_an_error():
+    """FR-35: a tube nearly parallel to its receiver has no mitre: its End says so, its Cut
+    length and its twist are "—", and every other row and cell is computed as usual."""
+    frame, values = parallel_top_tube()
+    rows = {r.tube: r for r in cut_list(frame, values)}
+    top = rows["Top tube"]
+    assert top.end_a == "mitre undefined (nearly parallel to Ø28.6)"
+    assert top.cut is None and top.twist is None
+    assert top.end_b.startswith("mitre ")  # the other end is as usual
+    assert rows["Seat tube"].cut is not None and rows["Down tube"].twist is not None
+    line = next(c for c in csv_cells(frame, values) if c[0] == "Top tube")
+    assert line[5] == "—" and line[8] == "—" and line[6] == top.end_a
+
+
+def test_a_sheet_is_made_with_an_undefined_mitre():
+    """FR-35: make_pdf of such a frame is four pages; page 4 says the mitre is undefined and
+    its Cut length is a dash."""
+    frame, values = parallel_top_tube()
+    data = make_pdf(frame, values, "2026-12-04")
+    assert len(pdf_tools.content_streams(data)) == 4
+    texts = [t for t, _, _ in table_runs(pdf_tools.content_streams(data)[3])]
+    assert any("undefined" in t for t in texts) and any("parallel" in t for t in texts)

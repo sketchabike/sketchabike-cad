@@ -71,14 +71,15 @@ class CutRow:
     """One row of the cut list, a field for each column. Lengths are mm and the twist is
     degrees, as floats; `end_a` and `end_b` are the labels (`mitre 70.2° to Ø28.6`,
     `cap 20.0°`, `square at tang`, `square`); `twist` is None unless the tube is mitred at
-    both ends; `bends` are each arc's (start, end), developed mm from the dropout end."""
+    both ends; `cut` is None when an end's mitre is undefined; `bends` are each arc's (start,
+    end), developed mm from the dropout end."""
 
     tube: str
     qty: int
     size: str
     taper: str
     cc: float
-    cut: float
+    cut: float | None
     end_a: str
     end_b: str
     twist: float | None
@@ -144,7 +145,8 @@ def _peak(g) -> float:
 def mitre(u: Vec3, w: Vec3, r: float, R: float) -> Mitre:
     """The mitre of a tube of radius `r` into a receiver of radius `R`, the tube's node on
     the receiver's axis. `u` is the tube's unit axis from the node into the tube and `w` the
-    receiver's. Raises ValueError for a tube within PARALLEL_DEG of parallel to it.
+    receiver's. Raises ValueError for a tube within PARALLEL_DEG of parallel to it (cut_list
+    catches it and marks the end).
 
     Round the tube, the line at angle phi (0 toward the receiver axis's side, in the plane
     of both axes) is `r` out from the axis, and leaves the receiver at
@@ -198,7 +200,7 @@ class _End:
     the tube to its long point, negative beyond the node) and its mitre, if it has one."""
 
     label: str
-    reach: float = 0.0
+    reach: float | None = 0.0  # None: the mitre is undefined, so there is no long point
     mitre: Mitre | None = None
 
 
@@ -224,9 +226,15 @@ def _end(frame: Frame, values: dict, tube: Tube, node: str) -> _End:
     w, receiver_od = _receiver(frame, values, receiver, nodes["ss_top"] if stay_top
                                else nodes[node])
     u = leg_direction(nodes, tube, at_dropout=node == tube.end)
-    cut = mitre(u, w, od_at_node(frame, tube, node) / 2, receiver_od / 2)
+    try:
+        cut = mitre(u, w, od_at_node(frame, tube, node) / 2, receiver_od / 2)
+    except ValueError:  # nearly parallel to the receiver
+        if stay_top:  # the stay's top is a cap or butt cut: its tip does not need the mitre
+            cut = None
+        else:
+            return _End(f"mitre undefined (nearly parallel to Ø{_n(receiver_od)})", None)
     label = f"mitre {_n(cut.angle)}° to Ø{_n(receiver_od)}"
-    if cut.wider:
+    if cut is not None and cut.wider:
         label += " (tube wider than receiver)"
     if not stay_top:
         return _End(label, cut.long, cut)
@@ -251,7 +259,11 @@ def _taper(tube: Tube, values: dict) -> str:
 
 def cut_list(frame: Frame, values: dict) -> list[CutRow]:
     """The cut list of the solved `frame` of the design `values`: a CutRow per ROWS, in
-    order. Raises ValueError for a tube within PARALLEL_DEG of parallel to its receiver."""
+    order. A mitre that is undefined (a tube within PARALLEL_DEG of parallel to its receiver)
+    does not raise: the End reads `mitre undefined (nearly parallel to Ø<od>)`, the row's cut
+    length and twist are None, and the rest is as usual. Only a frame that is not a solved
+    frame (a missing tube, node or receiver, a zero-length tube) raises, as a programming
+    error."""
     arcs: dict[str, list[tuple[float, float]]] = {}
     for bend in bend_rows(frame):
         if bend.arc_start is not None:
@@ -262,9 +274,11 @@ def cut_list(frame: Frame, values: dict) -> list[CutRow]:
         near, far = (tube.end, tube.start) if base_of(name) in DROPOUT_TUBES \
             else (tube.start, tube.end)
         a, b = _end(frame, values, tube, near), _end(frame, values, tube, far)
-        cut = physical_length(frame, tube) - a.reach - b.reach
+        cut = None if a.reach is None or b.reach is None \
+            else physical_length(frame, tube) - a.reach - b.reach
         turn = None
-        if a.label.startswith("mitre") and b.label.startswith("mitre"):
+        if a.mitre is not None and b.mitre is not None \
+                and a.label.startswith("mitre") and b.label.startswith("mitre"):
             axis = _unit(_sub(frame.nodes[far], frame.nodes[near]))
             turn = twist(a.mitre, b.mitre, axis)
         rows.append(CutRow(label, qty, _size(tube), _taper(tube, values),
@@ -274,7 +288,7 @@ def cut_list(frame: Frame, values: dict) -> list[CutRow]:
 
 
 def cells(row: CutRow) -> list[str]:
-    return [row.tube, str(row.qty), row.size, row.taper, _n(row.cc), _n(row.cut), row.end_a,
+    return [row.tube, str(row.qty), row.size, row.taper, _n(row.cc), NONE if row.cut is None else _n(row.cut), row.end_a,
             row.end_b, NONE if row.twist is None else _n(row.twist),
             "; ".join(f"{_n(s)}–{_n(e)}" for s, e in row.bends) or NONE]
 
