@@ -15,7 +15,7 @@ from .stay_tops import STYLES
 
 STEP = 0.01  # FR-15b
 
-GROUPS = ("Layout", "Geometry", "Front end", "Rear triangle", "Tubes", "Tapers")
+GROUPS = ("Layout", "Geometry", "Front end", "Rear triangle", "Tubes", "Tapers", "Curves")
 
 
 @dataclass(frozen=True)
@@ -121,6 +121,36 @@ def _taper(tube, label, od):
 
 _TAPERS = tuple(p for tube, label, od, _ in _SIZES for p in _taper(tube, label, od))
 
+# The tubes that bend (PRD 5.2): tube -> (label, default position of bend 1 and 2, default
+# plane). One input set drives both sides; plane 0 is plan-outward, 90 is side-view up (for a
+# blade, along its rake), so a blade bends in its side plane by default.
+BENDABLE: dict[str, tuple[str, tuple[float, float], float]] = {
+    "chainstay": ("Chainstay", (150.0, 250.0), 0.0),
+    "seat_stay": ("Seat stay", (250.0, 400.0), 0.0),
+    "fork_blade": ("Fork blade", (60.0, 150.0), 90.0),
+}
+
+
+def _bends(tube, label, positions, plane):
+    """A tube's two bend points, four inputs each: position along the chord from the dropout
+    end, offset from the chord (0: no bend there), the plane of the offset and the radius of
+    the arc at the bend."""
+    return tuple(
+        p for k, pos in enumerate(positions, 1) for p in (
+            Param(f"{tube}_bend{k}_pos", f"{label} bend {k} position", "mm", pos, 20, 1000,
+                  STEP, "Curves"),
+            Param(f"{tube}_bend{k}_offset", f"{label} bend {k} offset", "mm", 0.0, -80, 80,
+                  STEP, "Curves"),
+            Param(f"{tube}_bend{k}_plane", f"{label} bend {k} plane", "deg", plane, 0, 180,
+                  STEP, "Curves"),
+            Param(f"{tube}_bend{k}_radius", f"{label} bend {k} radius", "mm", 150.0, 20, 1000,
+                  STEP, "Curves"),
+        ))
+
+
+_BENDS = tuple(p for tube, (label, positions, plane) in BENDABLE.items()
+               for p in _bends(tube, label, positions, plane))
+
 PARAMS: tuple[Param, ...] = (
     Param("design_name", "Design name", "", "Untitled", None, None, None, "Layout"),
     _choice("layout", "Layout", "diamond", "Layout", ("diamond", "hellenic"),
@@ -175,6 +205,7 @@ PARAMS: tuple[Param, ...] = (
     _mm("bb_shell_od", "BB shell outside diameter", 38, 20, 60, "Tubes"),
     _mm("bb_shell_width", "BB shell width", 68, 60, 120, "Tubes"),
     *_TAPERS,
+    *_BENDS,
 )
 
 _BY_NAME = {p.name: p for p in PARAMS}

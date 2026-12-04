@@ -54,7 +54,7 @@ def test_layout_independence():
             assert d.nodes[name] == pytest.approx(h.nodes[name]), name
     assert d.numbers.keys() == h.numbers.keys()
     for key in d.numbers:
-        if not key.startswith(("tube_length:seat_stay", "seat_stay_tip")):
+        if not key.startswith(("tube_length:seat_stay", "chord_length:seat_stay", "seat_stay_tip")):
             assert d.numbers[key] == pytest.approx(h.numbers[key]), key
     assert d.numbers["tube_length:seat_stay_l"] != pytest.approx(
         h.numbers["tube_length:seat_stay_l"])

@@ -47,8 +47,11 @@ NUMBER_LABELS = {
 # down_tube_length (PRD 5.3).
 REPEATS = {"tube_length:down_tube": "down_tube_length"}
 # Numbers dimensioned on a drawing, not listed: the seat stays' length to their tip is on
-# page 3 only (FR-5a).
-DRAWN_ONLY = ("seat_stay_tip",)
+# page 3 only (FR-5a); and the stays' and blades' chord lengths (PRD 5.3), which equal their
+# tube lengths until they bend, so no straight design lists them.
+DRAWN_ONLY = ("seat_stay_tip", *(f"chord_length:{tube}_{side}"
+                                 for tube in ("chainstay", "seat_stay", "fork_blade")
+                                 for side in "lr"))
 
 
 def title_numbers(numbers: dict[str, float]) -> dict[str, float]:

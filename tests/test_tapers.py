@@ -122,10 +122,10 @@ STAY_DEFAULTS = {"seat_stay": (12.5, 300.0), "chainstay": (16.0, 250.0)}
 
 
 def test_params_and_groups():
-    """PRD 5.2: three taper inputs per tube, in group Tapers, last group of the form."""
+    """PRD 5.2: three taper inputs per tube, in group Tapers, the group before Curves."""
     assert params.GROUPS == ("Layout", "Geometry", "Front end", "Rear triangle", "Tubes",
-                             "Tapers")
-    assert params.GROUPS[-1] == "Tapers"
+                             "Tapers", "Curves")
+    assert params.GROUPS[-2] == "Tapers"
     assert len([p for p in params.PARAMS if p.group == "Tapers"]) == 24
     assert params.TAPER_ENDS == {t: ends for t, (_, ends) in EXPECTED.items()}
     for tube, (label, ends) in EXPECTED.items():
@@ -185,10 +185,10 @@ def test_refusal_bore_closed():
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
 def test_v4_file_migrates_straight(layout):
     """FR-13: a version-4 file loads, gains every taper key as straight, solves as before,
-    and saves as version 5."""
+    and saves as version 6 (which also gives it every bend key, straight)."""
     values = dict(defaults(), layout=layout, chainstay_od=23.5, head_tube_od=40.0)
-    v4 = {k: v for k, v in values.items() if "_taper_" not in k}
-    assert len(v4) == len(values) - 24
+    v4 = {k: v for k, v in values.items() if "_taper_" not in k and "_bend" not in k}
+    assert len(v4) == len(values) - 24 - 24
     loaded = design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
     for tube, (_, ends) in EXPECTED.items():
         assert loaded[f"{tube}_taper_end"] == ends[0][0]
@@ -202,13 +202,13 @@ def test_v4_file_migrates_straight(layout):
     assert {k: frame.numbers[k] for k in V4_NUMBERS[layout]} == pytest.approx(
         V4_NUMBERS[layout], rel=1e-12)
     saved = json.loads(design_io.to_json(loaded))
-    assert saved["format_version"] == 5 == design_io.FORMAT_VERSION
+    assert saved["format_version"] == 6 == design_io.FORMAT_VERSION
     assert saved["values"] == loaded
 
 
 def test_v4_file_with_taper_keys_is_refused():
     """FR-13: a version-4 file cannot carry the keys version 5 added."""
-    v4 = {k: v for k, v in defaults().items() if "_taper_" not in k}
+    v4 = {k: v for k, v in defaults().items() if "_taper_" not in k and "_bend" not in k}
     v4["seat_stay_taper_length"] = 10.0
     with pytest.raises(design_io.DesignError) as info:
         design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
@@ -223,7 +223,7 @@ def test_v3_still_refused():
     with pytest.raises(design_io.DesignError) as info:
         design_io.from_json(json.dumps({"format_version": 3, "values": v3}))
     missing = sorted(set(defaults()) - set(v3))
-    assert info.value.problems == ["format_version: expected 5, got 3"] + [
+    assert info.value.problems == ["format_version: expected 6, got 3"] + [
         f"{k}: missing" for k in missing]
 
 

@@ -19,17 +19,28 @@ from sabcad.dropouts import (
     tang_circle,
     tube_band,
 )
+from sabcad.curves import active, arc_middles, bend_names, path_of, polyline
 from sabcad.layouts import LAYOUTS
 from sabcad.model import DesignWarning, Frame, SolveError, Vec3
-from sabcad.params import PARAMS, by_name
+from sabcad.params import BENDABLE, PARAMS, by_name
 from sabcad.solve import solve
 from sabcad.stay_tops import stay_top_warnings
-from sabcad.tapers import end_od, is_straight, od_at_point, physical_length
+from sabcad.tapers import (
+    developed_length,
+    end_od,
+    is_straight,
+    od_along,
+    od_at_point,
+    physical_length,
+)
 
 _EPS = 1e-9  # mm: float slack on limits (inputs carry two decimals)
 _TUBES = tuple(p.name[:-5] for p in PARAMS if p.name.endswith("_wall"))
 F1_SPARE = 1.0  # mm: a tube must be longer than its tang by more than this
 SLOT_CLEARANCE = 1.5  # mm: the slot's edge clears a stay or blade by at least this
+BEND_CLEARANCE = 1.0  # mm: left and right bent tubes clear each other by at least this
+SHARP_RADIUS = 3.0  # a bend radius below this many outside diameters is warned
+TANGENT_WARN_DEG = 15.0  # an end tangent further than this off its chord is warned
 # Per tube with a tang: its end, its dropout input, and its words in the texts.
 _DROPOUT_TUBES = {
     "chainstay": ("rear", "rear_dropout", "chainstays", "chainstay"),
@@ -105,6 +116,28 @@ def validate(values: dict) -> list[Problem]:
     problems += _head_tube_joints(values, bad)
     problems += _stay_ends(values, bad)
     problems += _stay_tops_far_side(values, bad)
+    problems += _bend_order(values, bad)
+    return problems
+
+
+def _plural(base: str) -> str:
+    """'chainstay' -> 'chainstays', for the texts of a pair of tubes."""
+    return by_name(f"{base}_od").label.removesuffix(" outside diameter").lower() + "s"
+
+
+def _bend_order(values: dict, bad: set) -> list[Problem]:
+    """Bend point 2 is farther from the dropout end than point 1 (FR-5), when both bend (a
+    point with offset 0 is absent)."""
+    problems: list[Problem] = []
+    for base, (label, _, _) in BENDABLE.items():
+        pos1, off1, _, _ = bend_names(base, 1)
+        pos2, off2, _, _ = bend_names(base, 2)
+        if bad.intersection((pos1, pos2, off1, off2)) or 0 in (values[off1], values[off2]):
+            continue
+        if values[pos2] <= values[pos1]:
+            problems.append(Problem(
+                (pos1, pos2), f"{label} bend 2 position must be farther from the dropout "
+                              f"end than bend 1 ({pos1}, {pos2})."))
     return problems
 
 
@@ -256,7 +289,62 @@ def _post_solve(values: dict, frame: Frame) -> list[Problem]:
     problems += dropout_problems(values, frame)
     problems += _tapers_too_long(values, frame)
     problems += _far_side_after_solve(values, frame)
+    problems += _bend_problems(values, frame)
     return problems
+
+
+def _bend_labels(values: dict, base: str) -> tuple[str, ...]:
+    """The inputs of every bend of the tube `base` that exists."""
+    return tuple(n for k, _ in active(values, base) for n in bend_names(base, k))
+
+
+def _bend_problems(values: dict, frame: Frame) -> list[Problem]:
+    """The refusals of bent tubes the solve could not give (FR-5), for the left tube of each
+    pair, the right mirroring it: a radius below the tube's outside diameter at its arc, and
+    left and right tubes closer than their outside diameters plus BEND_CLEARANCE."""
+    problems: list[Problem] = []
+    for base, (label, _, _) in BENDABLE.items():
+        left = next(t for t in frame.tubes if t.name == f"{base}_l")
+        if not left.bends:
+            continue
+        path = path_of(frame.nodes, left)
+        od_names = (f"{base}_od", *_taper_names(values, base))
+        for (k, bend), s_mid in zip(active(values, base), arc_middles(path)):
+            od = od_along(left, s_mid, path.length)
+            if bend.radius < od - _EPS:
+                names = (bend_names(base, k)[3], *od_names)
+                problems.append(Problem(
+                    names, f"{label} bend {k} radius {_fmt(bend.radius)} mm must be at least "
+                           f"the tube's outside diameter there, {od:.1f} mm "
+                           f"({', '.join(names)})."))
+        problems += _bent_pair_apart(values, frame, base, od_names)
+    return problems
+
+
+def _bent_pair_apart(values: dict, frame: Frame, base: str, od_names) -> list[Problem]:
+    """The left and right tubes of a bent pair clear each other: the least distance between
+    their centre lines is at least the mean of their outside diameters there + BEND_CLEARANCE.
+    Straight tubes are not checked: the stays may meet or cross at the top by design
+    (FR-5a)."""
+    tubes = [next(t for t in frame.tubes if t.name == f"{base}_{s}") for s in "lr"]
+    paths = [path_of(frame.nodes, t) for t in tubes]
+    points = [polyline(p) for p in paths]
+    worst = None
+    for (a0, p0), (a1, p1) in zip(points[0], points[0][1:]):
+        for (b0, q0), (b1, q1) in zip(points[1], points[1][1:]):
+            s, t, gap = segment_closest(p0, p1, q0, q1)
+            need = (od_along(tubes[0], a0 + s * (a1 - a0), paths[0].length)
+                    + od_along(tubes[1], b0 + t * (b1 - b0), paths[1].length)) / 2 \
+                + BEND_CLEARANCE
+            if worst is None or gap - need < worst[0] - worst[1]:
+                worst = gap, need
+    gap, need = worst
+    if gap >= need - _EPS:
+        return []
+    names = (*(n for n in _bend_labels(values, base)), *od_names)
+    return [Problem(names, f"The {_plural(base)} pass {gap:.1f} mm apart (centre lines); they "
+                           f"need at least {need:.1f} mm (outside diameter plus "
+                           f"{_fmt(BEND_CLEARANCE)} mm) ({', '.join(names)}).")]
 
 
 def _tapers_too_long(values: dict, frame: Frame) -> list[Problem]:
@@ -282,17 +370,28 @@ def _tapers_too_long(values: dict, frame: Frame) -> list[Problem]:
 
 def length_inputs(tube: str, layout: str) -> tuple[str, ...]:
     """The inputs that set a "chainstay", "seat_stay" or "fork_blade" 3D length, after its
-    dropout style input (FR-5)."""
+    dropout style input (FR-5): its chord's, and the offsets of its bends, any of which
+    lengthens it (a bend's position, plane and radius do too, once its offset is not 0)."""
+    offsets = tuple(bend_names(tube, k)[1] for k in (1, 2))
     if tube == "chainstay":
-        return ("chainstay_length", *INSET_PARAMS)
+        return ("chainstay_length", *INSET_PARAMS, *offsets)
     if tube == "fork_blade":
-        return ("fork_length", "fork_blade_spacing_crown", "front_old", "dropout_thickness")
+        return ("fork_length", "fork_blade_spacing_crown", "front_old", "dropout_thickness",
+                *offsets)
     if tube != "seat_stay":
         raise ValueError(f"No tang on tube {tube!r}.")
     lay = LAYOUTS[layout]
     return (*lay.stay_angle_inputs, *lay.receiving_length_inputs,
             *lay.receiving_place_inputs, "ss_spacing_dropout", "ss_overlap",
-            f"{lay.receiving_tube}_od", "seat_stay_od")
+            f"{lay.receiving_tube}_od", "seat_stay_od", *offsets)
+
+
+def _bent_length_inputs(values: dict, tube: str, layout: str) -> tuple[str, ...]:
+    """`length_inputs` for these values: the bends that do not exist are not named; those
+    that do are named in full."""
+    bends = {n for k in (1, 2) for n in bend_names(tube, k)}
+    return (*(n for n in length_inputs(tube, layout) if n not in bends),
+            *_bend_labels(values, tube))
 
 
 def _direction_inputs(tube: str, layout: str) -> tuple[str, ...]:
@@ -315,15 +414,15 @@ def too_short_for_tang(length: float, tang: float) -> bool:
     return length <= tang + F1_SPARE + _EPS
 
 
-def _tang_too_long(frame: Frame, tube: str) -> Problem | None:
+def _tang_too_long(values: dict, frame: Frame, tube: str) -> Problem | None:
     """F1 (FR-5): the tube is not longer than its tang by more than F1_SPARE."""
     end, style_input, plural, _ = _DROPOUT_TUBES[tube]
     t = next(t for t in frame.tubes if t.name == f"{tube}_l")
-    length = math.dist(frame.nodes[t.start], frame.nodes[t.end])
+    length = developed_length(frame, t)
     tang = TANG_DISTANCE[tube]
     if not too_short_for_tang(length, tang):
         return None
-    names = _names(style_input, length_inputs(tube, frame.layout))
+    names = _names(style_input, _bent_length_inputs(values, tube, frame.layout))
     return Problem(names, f"The {plural} are {length:.2f} mm long; the {end} dropout's "
                           f"{_fmt(tang)} mm tang needs more than {_fmt(tang + F1_SPARE)} mm "
                           f"({', '.join(names)}).")
@@ -361,28 +460,43 @@ def dropout_problems(values: dict, frame: Frame) -> list[Problem]:
     order, for each tube F1 did not refuse. One problem per tube pair."""
     tubes = [t for t, (_, style_input, _, _) in _DROPOUT_TUBES.items()
              if values[style_input] != PLATE]
-    f1 = {t: _tang_too_long(frame, t) for t in tubes}
+    f1 = {t: _tang_too_long(values, frame, t) for t in tubes}
     f2 = {t: _slot_runs_into(values, frame, t) for t in tubes if not f1[t]}
     return [p for p in (*f1.values(), *f2.values()) if p]
+
+
+def _stay_pieces(frame: Frame, stay, side: str):
+    """A seat stay's centre line as segments (p0, p1, od), `od(s, point)` the stay's outside
+    diameter at the fraction s of the segment, `point` on it: the one segment from the top
+    node to the dropout node when straight; when bent, the polyline of its curve."""
+    n = frame.nodes
+    if not stay.bends:
+        return [(n[f"ss_top_{side}"], n[f"ss_dropout_{side}"],
+                 lambda s, point: od_at_point(n, stay, point))]
+    path = path_of(n, stay)
+    points = polyline(path)
+    return [(p0, p1, lambda s, point, a=a, b=b: od_along(stay, a + s * (b - a), path.length))
+            for (a, p0), (b, p1) in zip(points, points[1:])]
 
 
 def _stays_clear_seat_tube(values: dict, frame: Frame) -> list[Problem]:
     """Hellenic seat stays pass the seat tube without touching it (FR-5): the shortest
     3D distance between each stay's centre line and the seat tube's centre line (segments,
     node to node) is at least half the sum of the two tubes' ODs at the points where they
-    are closest (the stay's with its taper, the seat tube's with its own)."""
+    are closest (the stay's with its taper, the seat tube's with its own). A bent stay's
+    centre line is its curve."""
     n = frame.nodes
     seat_tube = next(t for t in frame.tubes if t.name == "seat_tube")
     worst = None
     for side in "lr":
         stay = next(t for t in frame.tubes if t.name == f"seat_stay_{side}")
-        top, dropout = n[f"ss_top_{side}"], n[f"ss_dropout_{side}"]
-        s, t, gap = segment_closest(top, dropout, n["bb"], n["seat_tube_top"])
-        on_stay = tuple(a + s * (b - a) for a, b in zip(top, dropout))
-        on_tube = tuple(a + t * (b - a) for a, b in zip(n["bb"], n["seat_tube_top"]))
-        need = (od_at_point(n, seat_tube, on_tube) + od_at_point(n, stay, on_stay)) / 2
-        if worst is None or gap - need < worst[0] - worst[1]:
-            worst = gap, need
+        for p0, p1, stay_od in _stay_pieces(frame, stay, side):
+            s, t, gap = segment_closest(p0, p1, n["bb"], n["seat_tube_top"])
+            on_stay = tuple(a + s * (b - a) for a, b in zip(p0, p1))
+            on_tube = tuple(a + t * (b - a) for a, b in zip(n["bb"], n["seat_tube_top"]))
+            need = (od_at_point(n, seat_tube, on_tube) + stay_od(s, on_stay)) / 2
+            if worst is None or gap - need < worst[0] - worst[1]:
+                worst = gap, need
     gap, need = worst
     if gap >= need - _EPS:
         return []
@@ -453,7 +567,42 @@ def _design_warnings(values: dict, frame: Frame) -> tuple[DesignWarning, ...]:
         style=values["ss_top_style"], overlap=values["ss_overlap"],
         stay_od=end_od(values, "seat_stay", "top"),
         receiving_od=_receiving_od(values, frame), receiving_tube=tube)
+    warnings += _bend_warnings(values, frame)
     return tuple(warnings)
+
+
+def _bend_warnings(values: dict, frame: Frame) -> list[DesignWarning]:
+    """Bent tubes' warnings (FR-5), for the left tube of each pair: a bend radius below
+    SHARP_RADIUS outside diameters (at least 1, or it is refused), then an end tangent more
+    than TANGENT_WARN_DEG off the chord, the dropout end's first."""
+    warnings = []
+    for base, (label, _, _) in BENDABLE.items():
+        left = next(t for t in frame.tubes if t.name == f"{base}_l")
+        if not left.bends:
+            continue
+        path = path_of(frame.nodes, left)
+        bends = active(values, base)
+        od_names = (f"{base}_od", *_taper_names(values, base))
+        for (k, bend), s_mid in zip(bends, arc_middles(path)):
+            od = od_along(left, s_mid, path.length)
+            if bend.radius < SHARP_RADIUS * od - _EPS:
+                warnings.append(DesignWarning(
+                    (bend_names(base, k)[3], *od_names),
+                    f"{label} bend {k} radius {_fmt(bend.radius)} mm is less than "
+                    f"{_fmt(SHARP_RADIUS)} times the outside diameter there, {od:.1f} mm "
+                    f"({bend_names(base, k)[3]})."))
+        a, b = frame.nodes[left.end], frame.nodes[left.start]
+        chord = tuple((q - p) / math.dist(a, b) for p, q in zip(a, b))
+        names = tuple(n for k, _ in bends for n in (bend_names(base, k)[i] for i in (1, 0, 2)))
+        for end, tangent in (("dropout", path.start_tangent), ("far", path.end_tangent)):
+            cosine = max(-1.0, min(1.0, sum(c * t for c, t in zip(chord, tangent))))
+            degrees = math.degrees(math.acos(cosine))
+            if degrees > TANGENT_WARN_DEG + _EPS:
+                warnings.append(DesignWarning(
+                    names, f"The {label.lower()} tangent at its {end} end is {degrees:.1f} "
+                           f"degrees off its chord, more than {_fmt(TANGENT_WARN_DEG)} "
+                           f"({', '.join(names)})."))
+    return warnings
 
 
 def check(values: dict) -> tuple[Frame | None, list[Problem]]:

@@ -10,7 +10,7 @@ import stat
 import pytest
 
 from sabcad import design_io
-from sabcad.params import PARAMS, defaults
+from sabcad.params import PARAMS, by_name, defaults
 
 
 def _doc(**changes):
@@ -47,7 +47,7 @@ def test_json_shape():
     """FR-13: the file carries a format version and a values object, sorted, indented."""
     text = design_io.to_json(defaults())
     doc = json.loads(text)
-    assert doc["format_version"] == 5 == design_io.FORMAT_VERSION
+    assert doc["format_version"] == 6 == design_io.FORMAT_VERSION
     assert doc["values"] == defaults()
     assert list(doc["values"]) == sorted(doc["values"])
     assert text.startswith('{\n  "format_version"')
@@ -139,9 +139,9 @@ def test_decimal_problems_skip_non_numbers():
 def test_wrong_version():
     """FR-13: an unsupported format version is reported."""
     doc = _doc()
-    doc["format_version"] = 6
+    doc["format_version"] = 7
     problems = _problems(doc)
-    assert problems == ["format_version: expected 5, got 6"]
+    assert problems == ["format_version: expected 6, got 7"]
 
 
 def test_version_1_refused():
@@ -152,7 +152,7 @@ def test_version_1_refused():
     del old["cs_inset_bb"]
     old["cs_spacing_bb"] = 48.0
     problems = _problems({"format_version": 1, "values": old})
-    assert problems[0] == "format_version: expected 5, got 1"
+    assert problems[0] == "format_version: expected 6, got 1"
     assert sum("format_version" in p for p in problems) == 1
     current = _doc(cs_spacing_bb=48.0)
     assert _problems(current) == ["cs_spacing_bb: unknown key"]
@@ -168,7 +168,7 @@ def test_version_2_refused():
         del old[name]
     old["ss_spacing_top"] = 28.6
     problems = _problems({"format_version": 2, "values": old})
-    assert problems[0] == "format_version: expected 5, got 2"
+    assert problems[0] == "format_version: expected 6, got 2"
     assert sum("format_version" in p for p in problems) == 1
     assert _problems(_doc(ss_spacing_top=28.6)) == ["ss_spacing_top: unknown key"]
 
@@ -181,10 +181,10 @@ def test_version_3_refused():
     old = defaults()
     del old["rear_dropout"], old["front_dropout"]
     assert _problems({"format_version": 3, "values": old}) == [
-        "format_version: expected 5, got 3", "front_dropout: missing", "rear_dropout: missing"]
+        "format_version: expected 6, got 3", "front_dropout: missing", "rear_dropout: missing"]
     doc = _doc()
     doc["format_version"] = 3
-    assert _problems(doc) == ["format_version: expected 5, got 3"]
+    assert _problems(doc) == ["format_version: expected 6, got 3"]
 
 
 def test_round_trip_dropout_styles():
@@ -206,9 +206,9 @@ def test_unknown_top_level_key():
     assert len(problems) == 1 and "junk" in problems[0]
 
 
-@pytest.mark.parametrize("version", [True, 4.0, "4", 5.0, "5"])
+@pytest.mark.parametrize("version", [True, 4.0, "4", 5.0, "5", 6.0, "6"])
 def test_version_must_be_exact_int(version):
-    """FR-13: format_version true, 4.0, 5.0 or the text is not the integer 5 (or 4)."""
+    """FR-13: format_version true, 4.0, 5.0, 6.0 or the text is not the integer 6 (or 5 or 4)."""
     doc = _doc()
     doc["format_version"] = version
     problems = _problems(doc)
@@ -296,3 +296,83 @@ def test_failed_save_invalid_values_writes_nothing(tmp_path):
     with pytest.raises(design_io.DesignError):
         design_io.save(path, bad)
     assert path.read_bytes() == before
+
+
+# ---- format 6: the bend inputs (curves plan, Task 2; FR-13) -----------------------------
+
+BEND_KEYS = sorted(p.name for p in PARAMS if p.group == "Curves")
+TAPER_KEYS = sorted(p.name for p in PARAMS if p.group == "Tapers")
+
+
+def _v5(**changes):
+    """The values of a version-5 file: no bend keys."""
+    values = {k: v for k, v in defaults().items() if k not in BEND_KEYS}
+    values.update(changes)
+    return values
+
+
+def _v4(**changes):
+    """The values of a version-4 file: no taper and no bend keys."""
+    values = {k: v for k, v in defaults().items() if k not in BEND_KEYS + TAPER_KEYS}
+    values.update(changes)
+    return values
+
+
+def test_v5_file_migrates_with_straight_bends():
+    """FR-13: a version-5 file gains all 24 bend keys at their defaults (offsets 0, so every
+    tube stays straight), keeps its own values, and saves as version 6."""
+    assert len(BEND_KEYS) == 24
+    v5 = _v5(seat_angle=72.5, chainstay_taper_length=100.0)
+    loaded = design_io.from_json(json.dumps({"format_version": 5, "values": v5}))
+    for p in PARAMS:
+        if p.name in BEND_KEYS:
+            assert loaded[p.name] == p.default, p.name
+        else:
+            assert loaded[p.name] == v5[p.name]
+    assert all(loaded[k] == 0.0 for k in BEND_KEYS if k.endswith("_offset"))
+    assert json.loads(design_io.to_json(loaded))["format_version"] == 6
+
+
+def test_v4_file_migrates_through_5_to_6():
+    """FR-13: a version-4 file migrates 4 to 5 (straight tapers, its own ODs) and 5 to 6
+    (straight bends): it equals the same file written at version 5, migrated."""
+    v4 = _v4(chainstay_od=23.5)
+    via4 = design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
+    assert via4["chainstay_taper_od"] == 23.5 and via4["chainstay_taper_length"] == 0.0
+    assert all(via4[k] == by_name(k).default for k in BEND_KEYS)
+    v5 = {k: v for k, v in via4.items() if k not in BEND_KEYS}
+    assert via4 == design_io.from_json(json.dumps({"format_version": 5, "values": v5}))
+
+
+def test_v5_file_with_bend_keys_is_refused():
+    """FR-13: a version-5 file cannot carry the keys version 6 added; each is named."""
+    v5 = _v5(chainstay_bend1_offset=10.0, fork_blade_bend2_radius=100.0)
+    assert _problems({"format_version": 5, "values": v5}) == [
+        "chainstay_bend1_offset: unknown key", "fork_blade_bend2_radius: unknown key"]
+
+
+def test_v4_file_with_taper_or_bend_keys_is_refused():
+    """FR-13: a version-4 file cannot carry the keys of versions 5 or 6."""
+    v4 = _v4(seat_stay_taper_length=10.0, seat_stay_bend1_pos=250.0)
+    assert _problems({"format_version": 4, "values": v4}) == [
+        "seat_stay_bend1_pos: unknown key", "seat_stay_taper_length: unknown key"]
+
+
+def test_version_3_and_below_refused_with_format_6():
+    """FR-13: below 4 is refused, naming version 6, and nothing converts it."""
+    for version in (1, 2, 3):
+        problems = _problems({"format_version": version, "values": _v4()})
+        assert problems[0] == f"format_version: expected 6, got {version}"
+
+
+def test_current_file_must_carry_every_bend_key():
+    """FR-13: a version-6 file missing a bend key is reported, not defaulted."""
+    doc = _doc()
+    del doc["values"]["chainstay_bend1_offset"]
+    assert _problems(doc) == ["chainstay_bend1_offset: missing"]
+
+
+def test_bend_values_round_trip():
+    """FR-13: bend inputs survive to_json then from_json."""
+    values = dict(defaults(), chainstay_bend1_offset=12.5, fork_blade_bend2_plane=45.0)
+    assert design_io.from_json(design_io.to_json(values)) == values

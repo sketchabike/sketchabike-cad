@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Design files: JSON of the form {"format_version": 5, "values": {...}} (FR-13).
+"""Design files: JSON of the form {"format_version": 6, "values": {...}} (FR-13).
 
 This module checks a file's structure and types only: its keys, the format version, and
 that each value is text or a finite number as its parameter needs (true and false are not
@@ -20,11 +20,12 @@ from sabcad.params import PARAMS, TAPER_ENDS, Param, by_name
 
 # FR-13: 2 replaced cs_spacing_bb with cs_inset_bb (FR-5); 3 replaced ss_spacing_top with
 # ss_overlap, ss_top_style and ss_cap_angle (FR-5a); 4 added rear_dropout and front_dropout
-# (FR-11); 5 added the taper inputs (PRD 5.2). A version-4 file is migrated; an older version
-# is refused, never converted.
-FORMAT_VERSION = 5
+# (FR-11); 5 added the taper inputs and 6 the bend inputs (PRD 5.2). A version-4 or 5 file is
+# migrated, through each version in turn; an older version is refused, never converted.
+FORMAT_VERSION = 6
 MIGRATES_FROM = 4
 _TAPER_KEYS = {p.name for p in PARAMS if p.group == "Tapers"}
+_BEND_KEYS = {p.name for p in PARAMS if p.group == "Curves"}
 MAX_DECIMALS = 2  # FR-15b: step 0.01 is the precision a design carries
 
 
@@ -86,6 +87,17 @@ def _migrate_v4(values):
     return migrated
 
 
+def _migrate_v5(values):
+    """A version-5 file's values as version 6: every bend input at its default, so every
+    tube is straight (FR-13). A key version 6 added is left as it is: from_json reports it."""
+    if not isinstance(values, dict):
+        return values
+    migrated = dict(values)
+    for name in _BEND_KEYS:
+        migrated.setdefault(name, by_name(name).default)
+    return migrated
+
+
 def to_json(values: dict) -> str:
     problems = _check_values(values)
     if problems:
@@ -105,15 +117,19 @@ def from_json(text: str) -> dict:
         f"{k}: unknown key" for k in sorted(set(doc) - {"format_version", "values"})
     ]
     version = doc.get("format_version")
-    if type(version) is not int or version not in (MIGRATES_FROM, FORMAT_VERSION):
+    if type(version) is not int or not MIGRATES_FROM <= version <= FORMAT_VERSION:
         problems.append(f"format_version: expected {FORMAT_VERSION}, got {version!r}")
     if "values" not in doc:
         problems.append("values: missing")
     else:
-        migrating = type(version) is int and version == MIGRATES_FROM
+        migrating = type(version) is int and MIGRATES_FROM <= version < FORMAT_VERSION
         if migrating and isinstance(doc["values"], dict):
-            problems += [f"{k}: unknown key" for k in sorted(set(doc["values"]) & _TAPER_KEYS)]
-            doc["values"] = _migrate_v4(doc["values"])
+            # The keys of each later version are unknown to an older file.
+            later = _BEND_KEYS | (_TAPER_KEYS if version == MIGRATES_FROM else set())
+            problems += [f"{k}: unknown key" for k in sorted(set(doc["values"]) & later)]
+            if version == MIGRATES_FROM:
+                doc["values"] = _migrate_v4(doc["values"])
+            doc["values"] = _migrate_v5(doc["values"])
         problems += _check_values(doc["values"])
     if problems:
         raise DesignError(problems)

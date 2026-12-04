@@ -7,12 +7,15 @@ A tube's outside diameter at distance s along it from its tapered end, where the
 physically ends, is `taper_od + (od - taper_od) s / taper_length` up to s = taper_length, and
 `od` beyond. A stay or blade tapering at its dropout end physically ends at its tang
 (`sabcad.dropouts.tube_end`); every other tapered end is its node. The bore is that diameter
-less twice the wall. A tube is straight when `taper_length` is 0 or `taper_od` is `od`.
+less twice the wall. A tube is straight when `taper_length` is 0 or `taper_od` is `od`. For a
+bent tube (`Tube.bends`, sabcad.curves) s is measured along the developed length of its
+centre line.
 """
 
 import math
 from dataclasses import replace
 
+from .curves import path_of
 from .dropouts import PLATE, TANG_DISTANCE, tube_end
 from .model import Frame, Tube
 
@@ -54,6 +57,21 @@ def od_at(tube: Tube, d_from_node: float) -> float:
     return tube.taper_od + (tube.od - tube.taper_od) * s / tube.taper_length
 
 
+def od_along(tube: Tube, s: float, length: float) -> float:
+    """The outside diameter at distance `s` along the centre line of a tube of developed
+    length `length`, measured from its dropout node (`tube.end`)."""
+    if tube.taper_node is None:
+        return tube.od
+    return od_at(tube, s if tube.taper_node == tube.end else length - s)
+
+
+def developed_length(frame: Frame, tube: Tube) -> float:
+    """The length of the tube's centre line between its nodes, along its bends."""
+    if not tube.bends:
+        return math.dist(frame.nodes[tube.start], frame.nodes[tube.end])
+    return path_of(frame.nodes, tube).length
+
+
 def is_straight(values: dict, base: str) -> bool:
     """Whether the tube `base` ("seat_stay", "top_tube", ...) is straight in the inputs."""
     return _straight(values[f"{base}_od"], values[f"{base}_taper_od"],
@@ -86,12 +104,20 @@ def _physical_end(frame: Frame, tube: Tube, node: str):
     return frame.nodes[node]
 
 
+def _tang_cut(frame: Frame, tube: Tube) -> float:
+    """How far the tube's physical end at its dropout node is along it from that node."""
+    return math.dist(frame.nodes[tube.end], _physical_end(frame, tube, tube.end))
+
+
 def od_at_node(frame: Frame, tube: Tube, node: str) -> float:
     """The outside diameter at the tube's physical end at `node`, its start or its end."""
     if node not in (tube.start, tube.end):
         raise ValueError(f"{node!r} is not an end of the tube {tube.name!r}.")
     if tube.taper_node is None:
         return tube.od
+    if tube.bends:  # along the curve: the physical end is the tang's, or the far node
+        length = developed_length(frame, tube)
+        return od_along(tube, _tang_cut(frame, tube) if node == tube.end else length, length)
     return od_at(tube, math.dist(frame.nodes[tube.taper_node],
                                  _physical_end(frame, tube, node)))
 
@@ -99,14 +125,15 @@ def od_at_node(frame: Frame, tube: Tube, node: str) -> float:
 def outline_profile(frame: Frame, tube: Tube, f0: float = 0.0,
                     f1: float = 1.0) -> list[tuple[float, float]] | None:
     """The tube's outline as (fraction, OD) breakpoints for a drawing, or None when it is
-    straight. Fractions are of the node-to-node length from `tube.start` to `tube.end`,
+    straight. Fractions are of the length from `tube.start` to `tube.end` (along the curve when
+    bent),
     restricted to the part f0..f1 and rescaled so that part runs 0..1. The ends of the part
     are always there; between them, only where the profile bends (the taper's flat start at
     a tang, and its far end). A projection is linear, so a drawing scales these by its own
     length for the tube."""
     if tube.taper_node is None:
         return None
-    length = math.dist(frame.nodes[tube.start], frame.nodes[tube.end])
+    length = developed_length(frame, tube)
     from_start = tube.taper_node == tube.start
 
     def fraction(d: float) -> float:
@@ -127,7 +154,10 @@ def outline_profile(frame: Frame, tube: Tube, f0: float = 0.0,
 
 
 def physical_length(frame: Frame, tube: Tube) -> float:
-    """The tube's length between its physical ends: a stay or blade stops at its tang."""
+    """The tube's length between its physical ends: a stay or blade stops at its tang. A bent
+    tube's is along its centre line."""
+    if tube.bends:
+        return developed_length(frame, tube) - _tang_cut(frame, tube)
     return math.dist(_physical_end(frame, tube, tube.start),
                      _physical_end(frame, tube, tube.end))
 

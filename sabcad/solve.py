@@ -9,11 +9,12 @@ Angles in the inputs are degrees from horizontal.
 
 import math
 
-from . import tapers
+from . import curves, tapers
 from .bb_joint import spacing_for_inset
 from .dropouts import plate_mid
 from .layouts import LAYOUTS, along
 from .model import Frame, SolveError, Tube, Vec3
+from .params import BENDABLE, by_name
 from .stay_tops import TipCause, TipUndefined, length_to_tip, top_spacing
 
 
@@ -149,7 +150,9 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
     5.3); a SolveError when no spacing gives it. The seat stays' spacing at the top is
     derived from their overlap on the tube they join (ss_spacing_top, FR-5a), kept as it is
     at zero or below, so the stays cross; ss_overlap is echoed, and seat_stay_tip is the
-    stays' length to their tip."""
+    stays' length to their tip. A bent stay or blade (PRD 5.2) has its bends in `Tube.bends`;
+    its tube_length is the developed length of its centre line, and chord_length its node to
+    node distance; a SolveError when its bends do not fit."""
     layout = _layout(v)
     nodes["ss_top"] = layout.stay_top(nodes, v)
     receiving_od = _receiving_od(v, nodes, tubes, layout)
@@ -187,10 +190,38 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
              ("fork_blade", "fork_crown", "fork_dropout"))
     members = [(f"{t}_{s}", f"{a}_{s}", f"{b}_{s}", t) for t, a, b in pairs for s in "lr"]
     members.append(("steerer", "crown_race", "steerer_top", "steerer"))
+    paths = {}
     for name, start, end, size in members:
-        tubes.append(Tube(name, start, end, v[f"{size}_od"], v[f"{size}_wall"]))
-        numbers[f"tube_length:{name}"] = math.dist(nodes[start], nodes[end])
-    numbers["seat_stay_tip"] = _seat_stay_tip(v, nodes, layout, receiving_od)
+        bends = tuple(b for _, b in curves.active(v, size)) if size in BENDABLE else ()
+        tube = Tube(name, start, end, v[f"{size}_od"], v[f"{size}_wall"], bends=bends)
+        tubes.append(tube)
+        chord = math.dist(nodes[start], nodes[end])
+        numbers[f"tube_length:{name}"] = chord
+        if size in BENDABLE:
+            numbers[f"chord_length:{name}"] = chord
+        if bends:
+            paths[name] = _bent_path(v, nodes, tube, size)
+            numbers[f"tube_length:{name}"] = paths[name].length
+    numbers["seat_stay_tip"] = _seat_stay_tip(v, nodes, layout, receiving_od,
+                                              paths.get("seat_stay_l"))
+
+
+def _bent_path(v: dict, nodes: dict, tube: Tube, base: str):
+    """The centre line of a bent stay or blade; a SolveError naming the bend inputs at fault
+    when its bends do not fit (FR-5)."""
+    try:
+        return curves.path_of(nodes, tube)
+    except curves.BendError as err:
+        label = by_name(f"{base}_od").label.removesuffix(" outside diameter")
+        ks = [k for k, _ in curves.active(v, base)]
+        if err.index is not None:
+            k = ks[err.index]
+            names = (curves.bend_names(base, k)[0],)
+            text = f"{label} bend {k} {err}"
+        else:
+            names = tuple(n for k in ks for n in curves.bend_names(base, k))
+            text = f"The {label.lower()} bends do not fit: {err}"
+        raise SolveError(names, f"{text} ({', '.join(names)}).") from None
 
 
 def _name_taper_od(err: SolveError, v: dict) -> SolveError:
@@ -210,19 +241,26 @@ def _receiving_od(v: dict, nodes: dict, tubes: list, layout) -> float:
     return tapers.od_at_point(nodes, tube, nodes["ss_top"])
 
 
-def _seat_stay_tip(v: dict, nodes: dict, layout, receiving_od: float) -> float:
-    """The seat stays' length to their tip (FR-5a; the stays mirror, so the left one's).
+def _seat_stay_tip(v: dict, nodes: dict, layout, receiving_od: float, path=None) -> float:
+    """The seat stays' length to their tip (FR-5a; the stays mirror, so the left one's), along
+    the curve when they bend (`path` is the left stay's centre line): its developed length
+    plus what the tip adds beyond the top node, found for a straight stay along the end leg.
     Geometry with no defined tip (in practice a stay within 1 degree of parallel to the tube
     it joins) is a SolveError naming the inputs of its cause (_tip_inputs). Any other error,
     such as a style or cap angle validation refuses first, propagates: it is a fault in the
     caller, not in the design."""
     start, end, _ = _MAIN_TUBES[layout.receiving_tube]
+    dropout_end, top = nodes["ss_dropout_l"], nodes["ss_top_l"]
+    if path is not None:  # a stay along the end leg, as long as the chord
+        chord = math.dist(dropout_end, top)
+        dropout_end = tuple(t - chord * d for t, d in zip(top, path.end_tangent))
     try:
-        return length_to_tip(
-            dropout_end=nodes["ss_dropout_l"], top_node=nodes["ss_top_l"],
+        tip = length_to_tip(
+            dropout_end=dropout_end, top_node=top,
             stay_od=tapers.end_od(v, "seat_stay", "top"), style=v["ss_top_style"],
             cap_angle_deg=v["ss_cap_angle"], receiving_axis=(nodes[start], nodes[end]),
             receiving_od=receiving_od)
+        return tip if path is None else path.length + tip - chord
     except TipUndefined as err:
         names = _tip_inputs(err.cause, layout)
         raise SolveError(names, f"{str(err).removesuffix('.')} ({', '.join(names)}).") \

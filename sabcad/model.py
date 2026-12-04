@@ -4,6 +4,10 @@
 """Solved-frame data types shared by the solver, validation, 3D model and drawings."""
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from sabcad.tube_shape import Bend
 
 Vec3 = tuple[float, float, float]
 
@@ -24,7 +28,8 @@ class Tube:
     `taper_offset` is the distance along the axis from that node to where the tube
     physically ends, non-zero only for a stay or blade tapering at its dropout. `tang` is
     True for a stay or blade that stops at its tang (a dropout style other than `plate`), and
-    False when it ends at its node."""
+    False when it ends at its node. `bends` are the bend points of a bent stay or blade
+    (sabcad.curves): those with an offset, in input order, empty when straight."""
 
     name: str
     start: str
@@ -36,6 +41,7 @@ class Tube:
     taper_length: float = 0.0
     taper_offset: float = 0.0
     tang: bool = False
+    bends: "tuple[Bend, ...]" = ()
 
 
 @dataclass(frozen=True)

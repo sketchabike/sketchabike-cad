@@ -219,6 +219,36 @@ chainstay from 16.0 mm over 250 mm and the seat stay from 12.5 mm over 300 mm, t
 0). A design file of version 4 is migrated straight, not to these defaults (6.4, FR-13): its own
 `<t>_od` and length 0. A design with every taper length 0 is as before tapers.
 
+The chainstay, seat stay and fork blade can bend at up to two bend points **[P]**. One input
+set per tube drives both sides, mirrored (group "Curves", after "Tapers"). For each tube `<t>`
+and point k = 1, 2, four inputs, 24 in all:
+
+| Input | Label | Range | Default |
+|---|---|---|---|
+| `<t>_bend<k>_pos` | "<Tube> bend <k> position" | 20-1000 mm | chainstay 150 / 250; seat stay 250 / 400; fork blade 60 / 150 |
+| `<t>_bend<k>_offset` | "<Tube> bend <k> offset" | -80-80 mm | 0 |
+| `<t>_bend<k>_plane` | "<Tube> bend <k> plane" | 0-180 deg | chainstay and seat stay 0; fork blade 90 |
+| `<t>_bend<k>_radius` | "<Tube> bend <k> radius" | 20-1000 mm | 150 |
+
+The tube's chord runs from its dropout node (`Tube.end`) to its far node (`Tube.start`). Point
+k is the point at `pos` mm from the dropout node along the chord, moved by `offset` mm along
+the unit vector at `plane` degrees about the chord: `cos(plane)` `out` + `sin(plane)` `up`, both
+perpendicular to the chord (`sabcad.curves.bend_axes`). For a stay, `out` is horizontal,
+perpendicular to the chord and away from the centre plane (the left stay's points left), and
+`up` is chord x `out`, turned to have a positive z; plane 0 is plan-outward and 90 side-view
+up. For a fork blade, `up` is the part of the rake direction (perpendicular to the steering
+axis, forward) that is perpendicular to the chord, so it points away from the steering axis in
+the fork's plane, and `out` is perpendicular to the chord and `up`, away from the centre plane;
+plane 90, the default, bends a blade in its side plane (rake and fork length do not change). A
+point with offset 0 is absent, whatever its other inputs. The centre line (`sabcad.tube_shape`)
+is the polyline dropout node, the points that bend in `pos` order, far node, each interior
+vertex rounded by a tangent arc of its radius (tangent length R tan(turn / 2)). With every
+offset 0 a tube is its chord, and nothing differs from a design before curves. The tube
+diameter profile (above) is measured along the developed length of the centre line, from the
+tube's physical end: a tang's end for a stay or blade at its dropout, as above, otherwise its
+node; the physical length of a bent tube is its developed length less the tang. The node
+positions (5.3) never depend on the bends.
+
 ### 5.3 Solving (side view) **[P]**
 
 1. Rear axle R = (−√(chainstay_length² − bb_drop²), bb_drop).
@@ -247,11 +277,12 @@ Derived numbers and their definitions:
 | `wheelbase` | Horizontal distance between the axle centres |
 | `trail` | Ground trail: (front_wheel_radius·cos(head_angle) − fork_rake) / sin(head_angle) |
 | `bb_height` | rear_wheel_radius − bb_drop |
-| `tube_length:<tube>` | Centre-line length of each tube between its end nodes (true 3D for stays and blades) |
+| `tube_length:<tube>` | Centre-line length of each tube between its end nodes (true 3D for stays and blades); for a bent stay or blade, the developed length along its curve (5.2) |
+| `chord_length:<tube>` | Each stay's and blade's node-to-node distance (true 3D), equal to its `tube_length` when straight; not listed in the numbers table or the title block |
 | `cs_spacing_bb` | Chainstay centre spacing at the BB, derived from `cs_inset_bb` (5.4); shown as "Chainstay spacing at BB" in the numbers table and the title block |
 | `ss_spacing_top` | Seat stay centre spacing at the top: receiving tube OD + `seat_stay_od` − 2·`ss_overlap` (FR-5a); shown as "Seat stay spacing at top" |
 | `ss_overlap` | The `ss_overlap` input, echoed as "Seat stay overlap" beside the spacing |
-| `seat_stay_tip` | The seat stay's length to its tip, from the dropout end to the farthest point of its top end (FR-5a); drawn on page 3 only, not listed |
+| `seat_stay_tip` | The seat stay's length to its tip, from the dropout end to the farthest point of its top end (FR-5a); drawn on page 3 only, not listed. For a bent stay it is measured along the curve: the developed length plus what the tip adds beyond the top node for a straight stay along the stay's end leg (its last straight piece) |
 
 These definitions were checked by hand against the published charts in
 `specs/reference-frames.md` (front centre, wheelbase, trail and effective top tube agree
@@ -329,6 +360,37 @@ IDs are stable; every test names the requirement it covers.
   than the {tube} itself (P mm) (<t>_taper_length)." (a taper as long as the tube is allowed;
   a straight tube, one with a taper length of 0 or `<t>_taper_od` equal to `<t>_od`, is never
   refused; a stay or blade stops at its tang, or at its node when its dropout is a `plate`).
+  And **[P]**, for a bent chainstay, seat stay or fork blade (5.2), each problem naming the
+  inputs of the bends at fault (a point with offset 0 is absent and never refused), the tube's
+  texts in the same words for each:
+  - a point `pos` farther than the chord less 20 mm (20 mm from the dropout end is the input's
+    lower bound): "{Tube} bend k position P mm is less than 20 mm short of the far end of the
+    C mm chord ({<t>_bend<k>_pos})." (exactly 20 mm short is allowed);
+  - point 2 not farther from the dropout than point 1: "{Tube} bend 2 position must be farther
+    from the dropout end than bend 1 ({<t>_bend1_pos}, {<t>_bend2_pos})." (checked on the
+    inputs, before the solve);
+  - arcs that do not fit their legs: a tangent length R tan(turn / 2) longer than the leg it
+    lies on, or two arcs whose tangent lengths sum to more than the leg between them: "The
+    {tube} bends do not fit: ... (the bends' inputs)." (equal lengths are allowed, the arcs
+    touching);
+  - a radius below the tube's outside diameter at its arc, the profile (5.2) taken at the arc's
+    middle along the developed length: "{Tube} bend k radius R mm must be at least the tube's
+    outside diameter there, D mm (<t>_bend<k>_radius, <t>_od, and the taper inputs when it
+    tapers)." (equal is allowed);
+  - left and right bent tubes closer than their outside diameters plus 1 mm, the least
+    distance between the two centre lines against the mean of their diameters where they are
+    closest, plus 1 mm: "The {tubes} pass G mm apart (centre lines); they need at least N mm
+    (outside diameter plus 1 mm) (the bends' inputs, <t>_od)." Straight tubes are never refused
+    by this (the seat stays may meet or cross at the top by design, FR-5a);
+  - the rules that measure a tube's length use its developed length: a taper no longer than the
+    tube's physical length (above), and a stay or blade longer than its tang by more than 1 mm
+    (below). The Hellenic seat stays clear the seat tube by the distance of their curve.
+  Warned, not invalid **[P]**, in the order: a bend radius of at least 1 but below 3 x the
+  tube's outside diameter there: "{Tube} bend k radius R mm is less than 3 times the outside
+  diameter there, D mm (<t>_bend<k>_radius)."; then an end tangent more than 15 degrees off the
+  chord (the dropout end's first): "The {tube} tangent at its {dropout|far} end is A degrees
+  off its chord, more than 15 (the bends' offsets, positions and planes)." Each shows as every
+  warning does (below).
   And, with a dropout style other than `plate` (FR-11), two rules, each problem naming the
   style input first and worded in one place **[P]**:
   - A rear stay or fork blade whose centre-line length is at most its tang distance + 1 mm
@@ -535,8 +597,8 @@ IDs are stable; every test names the requirement it covers.
 
 ### 6.4 Design files and command line
 
-- FR-13. A design is a JSON file: format version (5; a version-4 file is migrated, below;
-  other versions are refused, FR-5;
+- FR-13. A design is a JSON file: format version (6; a version-4 or version-5 file is migrated,
+  below; other versions are refused, FR-5;
   version 2 added `cs_inset_bb` with the chainstay spacing at the BB derived; version 3
   replaced `ss_spacing_top` with `ss_overlap` and added `ss_top_style` and `ss_cap_angle`,
   FR-5a). Until the first public release a format bump refuses older files, as there are no
@@ -548,9 +610,14 @@ IDs are stable; every test names the requirement it covers.
   which reproduces version 3 exactly **[P]**. Version 5 adds the 24 taper inputs (5.2). A
   version-4 file is migrated by the core (and so in the browser): for each tube it gains
   `<t>_taper_end` = the tube's default end, `<t>_taper_od` = the file's `<t>_od` and
-  `<t>_taper_length` = 0, so it solves, draws and builds as before, and saves as version 5.
-  A version-4 file that already carries a taper key reports it as an unknown key. A file below
-  version 4 is refused, "format_version: expected 5, got 3", and nothing converts it **[P]**.
+  `<t>_taper_length` = 0, so it solves, draws and builds as before, and saves as version 5 (then, below, 6).
+  Version 6 adds the 24 bend inputs (5.2). A
+  version-5 file is migrated by the core (and so in the browser): it gains every bend key at
+  its default (offsets 0, so every tube is straight), solves, draws and builds as before, and
+  saves as version 6. A version-4 file migrates 4 to 5 to 6, in that order. A version-5 file
+  that already carries a bend key, and a version-4 file that carries a taper or a bend key,
+  report each as an unknown key. A file below version 4 is refused, "format_version: expected
+  6, got 3", and nothing converts it **[P]**.
   Its other fields:
   `design_name` (text, FR-15c/FR-20),
   layout, every input in 5.2. Neutral
@@ -560,7 +627,7 @@ IDs are stable; every test names the requirement it covers.
     rounding; text and choices compare as strings.
   - A design file is named `<name>.sabcad.json`; the extension is a convention. The loader
     checks the content and the format version, never the file name, and a file named
-    `.json` loads the same. The format version stays 5. **[P]**
+    `.json` loads the same. The format version stays 6. **[P]**
 - FR-14. `python -m sabcad design.json` writes the PDF next to the JSON, and the STL
   when the pythonscad module is importable. Exit code non-zero and a message on any error. **[P]** The command line has no
   other command or form: `python -m sabcad DESIGN.json [--no-stl]`.
