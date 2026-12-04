@@ -269,3 +269,25 @@ def test_a_sheet_is_made_with_an_undefined_mitre():
     assert len(pdf_tools.content_streams(data)) == 4
     texts = [t for t, _, _ in table_runs(pdf_tools.content_streams(data)[3])]
     assert any("undefined" in t for t in texts) and any("parallel" in t for t in texts)
+
+
+def test_a_seat_stay_nearly_parallel_to_its_receiver_still_has_its_top():
+    """FR-35: a seat stay lying along its receiver (built directly) has a cap or square top
+    from its tip, which needs no mitre: cut_list returns every row and the stay's End B is
+    that text, never an error."""
+    import math
+    from dataclasses import replace
+
+    values = values_of()
+    frame = solve(values)
+    nodes = dict(frame.nodes)
+    stay = next(t for t in frame.tubes if t.name == "seat_stay_l")
+    seat = next(t for t in frame.tubes if t.name == "seat_tube")
+    axis = [p - q for p, q in zip(nodes[seat.end], nodes[seat.start])]
+    length = math.dist(nodes[stay.start], nodes[stay.end])
+    norm = math.sqrt(sum(c * c for c in axis))
+    nodes[stay.start] = tuple(p + length * c / norm for p, c in zip(nodes[stay.end], axis))
+    rows = {r.tube: r for r in cut_list(replace(frame, nodes=nodes), values)}
+    assert len(rows) == 8
+    end_b = rows["Seat stay"].end_b
+    assert end_b == "square" or end_b.startswith("cap ")

@@ -233,10 +233,10 @@ def _end(frame: Frame, values: dict, tube: Tube, node: str) -> _End:
             cut = None
         else:
             return _End(f"mitre undefined (nearly parallel to Ø{_n(receiver_od)})", None)
-    label = f"mitre {_n(cut.angle)}° to Ø{_n(receiver_od)}"
-    if cut is not None and cut.wider:
-        label += " (tube wider than receiver)"
     if not stay_top:
+        label = f"mitre {_n(cut.angle)}° to Ø{_n(receiver_od)}"
+        if cut.wider:
+            label += " (tube wider than receiver)"
         return _End(label, cut.long, cut)
     # A seat stay top: its tip, measured from the dropout node, as the drawings have it. A
     # butted top is square at its node (FR-5a); the receiver takes the mitre out of it.
