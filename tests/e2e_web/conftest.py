@@ -56,7 +56,7 @@ READY_TIMEOUT_MS = 120_000
 SHOTS = REPO / "tmp" / "test-output" / "web"
 # Browsers ask for /favicon.ico on their own; the site has none.
 ALWAYS_ALLOWED = (re.compile(r"/favicon\.ico$"),)
-DOWNLOADS = ("#download-pdf", "#download-stl", "#save-json")
+DOWNLOADS = ("#download-pdf", "#download-stl", "#download-cutlist", "#save-json")
 BRIDGE = "**/py/sabcad_web/bridge.py"
 STL_TIMEOUT_MS = 120_000
 XVFB_SCREEN = "1920x1080x24"
@@ -156,6 +156,18 @@ FILE_FAULTS = """    if "boom" in json.dumps(req):
     if "crash" in json.dumps(req):
         import os as _os
         _os.abort()
+"""
+
+
+# Counts the requests the page sends to the worker, by op, into window.__ops (a test init
+# script).
+COUNT_OPS_SCRIPT = """
+window.__ops = [];
+const post = Worker.prototype.postMessage;
+Worker.prototype.postMessage = function (message, ...rest) {
+  window.__ops.push(message && message.op);
+  return post.call(this, message, ...rest);
+};
 """
 
 

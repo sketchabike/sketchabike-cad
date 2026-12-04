@@ -41,7 +41,7 @@ product.
   https://miter.sketchabike.com/ (source: https://github.com/sketchabike/miter-template);
   the README links to it. **[U]**
 - Tiling or plotting the PDF: the user's job. **[U]**
-- Cut list beyond page 4 of the PDF (FR-35): later, may be a companion tool. **[U]**
+- A cut list beyond page 4 of the PDF and the CSV (FR-35): later, may be a companion tool. **[U]**
 - BikeCAD export: later, but a **firm** future requirement (jigs need it); a separate tool
   is acceptable. **[U]**
 - Curved fork blades, bent stays: later. **[U]** / **[P]**
@@ -670,9 +670,12 @@ IDs are stable; every test names the requirement it covers.
   - A design file is named `<name>.sabcad.json`; the extension is a convention. The loader
     checks the content and the format version, never the file name, and a file named
     `.json` loads the same. The format version stays 6. **[P]**
-- FR-14. `python -m sabcad design.json` writes the PDF next to the JSON, and the STL
+- FR-14. `python -m sabcad design.json` writes the PDF next to the JSON, the cut list
+  `<stem>-cutlist.csv` (FR-35) beside it, and the STL
   when the pythonscad module is importable. Exit code non-zero and a message on any error. **[P]** The command line has no
-  other command or form: `python -m sabcad DESIGN.json [--no-stl]`.
+  other command or form: `python -m sabcad DESIGN.json [--no-stl] [--no-cutlist]`;
+  `--no-cutlist` skips the CSV, as `--no-stl` skips the STL. The CSV is built in memory with the
+  PDF and STL (FR-16) and is written as UTF-8.
 - FR-15. Saving and reopening designs: the web page saves and loads a design file (FR-30)
   and the command line reads one (FR-14). Requirements: explicit save, never a silent
   overwrite by our code, and an exact round trip between the page and the JSON. **[U]**
@@ -704,7 +707,7 @@ IDs are stable; every test names the requirement it covers.
   - FR-15c. The design name: `<name>` in a file name is `design_name` with every character
     other than letters, digits, `-` and `_` replaced by `_` (`safe_name`); a name that is
     empty or only `_` after this is invalid (FR-5). The web page names its downloads
-    `<name>.pdf`, `<name>.stl` and `<name>.sabcad.json` (FR-30). The command line names
+    `<name>.pdf`, `<name>.stl`, `<name>-cutlist.csv` and `<name>.sabcad.json` (FR-30). The command line names
     its outputs after the design file instead (FR-14): the file name minus
     `.sabcad.json`, else minus `.json`.
 - FR-16. All outputs of one run are built in memory first; if any cannot be built (e.g. page
@@ -875,6 +878,11 @@ IDs are stable; every test names the requirement it covers.
   because the tube lies within 1 degree of parallel to its receiver, reads `mitre undefined
   (nearly parallel to Ø<od>)`, its row's Cut length and Twist are `—`, and the PDF is made all
   the same. Numbers have one decimal. Pages 1 to 3 are unchanged by the cut list.
+  The cut list is also an output of its own, a CSV (UTF-8, `,` separated, `\n` line ends,
+  fields quoted only when they need it) with the same rows and cells as the table, and a header
+  line of the column names above; the table's "->" is the CSV's "→". The command line writes it
+  as `<stem>-cutlist.csv` (FR-14) and the web page downloads it as
+  `<safe_name(design_name)>-cutlist.csv` (FR-30) **[P]**.
 
 ### 6.6 Documentation **[U]**
 
@@ -974,13 +982,17 @@ from a link with nothing to install.
   - A lost WebGL context is redrawn when the browser restores it. **[P]**
 - FR-30. Downloads, Load and Save **[U]** / **[P]**:
   - Downloads are named by the FR-15c rule: `<safe_name(design_name)>.pdf`,
-    `<safe_name(design_name)>.stl` and `<safe_name(design_name)>.sabcad.json`.
+    `<safe_name(design_name)>.stl`, `<safe_name(design_name)>-cutlist.csv` and
+    `<safe_name(design_name)>.sabcad.json`.
   - PDF is byte-identical to the command line's for the same values and date. This holds because the
     PDF writer is deterministic (FR-23: no creation dates or IDs), so the same values and
     the same date string give the same bytes. The page passes the browser's local date as
     `YYYY-MM-DD`.
     Its pages 2 and 3 carry the stay note of FR-20; the web page shows the same line, without
     "page 3", under the Side and Rear drawings (FR-28).
+  - Cut list is the CSV of FR-35, byte-identical to the command line's for the same values
+    (UTF-8). Its "Cut list" button sits after STL in the top bar, which stays on one line at
+    1280 px and wraps its buttons onto two rows at 390 px (the existing wrap, FR-33), never overflowing.
   - STL passes `check_stl` and is geometrically equal to the command line's (volume within 0.5 mm³,
     bounding box within 0.001 mm); the triangulation may differ.
   - Save writes the design JSON, byte-identical to the command line's, because both use
@@ -988,7 +1000,7 @@ from a link with nothing to install.
   - Load reads a design JSON written by Save or the command line, with the checks of
     FR-15b and FR-16, including the two-decimal rule taken from the JSON text. On failure the
     problems are shown and the form is unchanged. Only design files load.
-  - Every download button is disabled while the input is invalid or the engine is not ready.
+  - Every download button (PDF, STL, Cut list and Save JSON) is disabled while the input is invalid or the engine is not ready.
     Load JSON is enabled whenever the engine is ready, valid form or not.
   - Each download acts on the bridge's reply for the current values, not on the button's
     state: if the bridge returns problems, they are shown and nothing downloads. Files are
@@ -998,7 +1010,7 @@ from a link with nothing to install.
     that update is the current form's, otherwise a new STL is made first.
   - Messages about files **[P]**:
     - A refused load or download shows in its own red box above the frame's problems:
-      "Could not load <file name>:" or "Could not make the PDF:" / "the STL:" / "the design
+      "Could not load <file name>:" or "Could not make the PDF:" / "the STL:" / "the cut list:" / "the design
       file:", then one "- <problem>" line per problem.
     - A traceback, a malformed reply or a page error during a load or download shows in the
       "Internal error" box, with the cause under Details.

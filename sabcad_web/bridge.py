@@ -30,6 +30,7 @@ from pathlib import Path
 
 from sabcad.cli import design_from_text
 from sabcad.design_io import FORMAT_VERSION, to_json
+from sabcad.cutlist import cut_list, cut_list_csv
 from sabcad.drawing.rear import rear_views
 from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.side import side_view
@@ -94,6 +95,15 @@ def _stl(req, out):
     return {"ok": True, "file": name}
 
 
+def _cutlist(req, out):
+    frame, values, problems = _checked(req["values"])
+    if problems:
+        return {"ok": False, "problems": problems}
+    name = safe_name(values["design_name"]) + "-cutlist.csv"
+    (out / name).write_bytes(cut_list_csv(cut_list(frame, values)).encode("utf-8"))
+    return {"ok": True, "file": name}
+
+
 def _save(req, out):
     _, values, problems = _checked(req["values"])
     if problems:
@@ -110,7 +120,7 @@ def _load(req, out):
     return {"ok": True, "values": values}
 
 
-OPS = {"update": _update, "pdf": _pdf, "stl": _stl, "save": _save, "load": _load}
+OPS = {"update": _update, "pdf": _pdf, "stl": _stl, "cutlist": _cutlist, "save": _save, "load": _load}
 
 
 def call(request_json: str, out_dir: str) -> None:

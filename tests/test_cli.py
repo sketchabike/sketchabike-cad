@@ -55,7 +55,7 @@ def test_hw1_writes_checked_pdf_and_skips_stl_on_request(tmp_path):
     design = write_design(tmp_path / "sample.sabcad.json", HW1["values"])
     result = run(design, "--no-stl")
     assert result.returncode == 0, result.stderr
-    assert files(tmp_path) == ["sample.pdf", "sample.sabcad.json"]
+    assert files(tmp_path) == ["sample-cutlist.csv", "sample.pdf", "sample.sabcad.json"]
     check_pdf(tmp_path / "sample.pdf", 4)
     assert "sample.pdf" in result.stdout
 
@@ -78,7 +78,7 @@ def test_plain_json_name_gives_same_base(tmp_path):
     design = write_design(tmp_path / "design.json", HW2["values"])
     result = run(design, "--no-stl")
     assert result.returncode == 0, result.stderr
-    assert files(tmp_path) == ["design.json", "design.pdf"]
+    assert files(tmp_path) == ["design-cutlist.csv", "design.json", "design.pdf"]
 
 
 def test_default_name_strips_sabcad_json(tmp_path):
@@ -86,7 +86,7 @@ def test_default_name_strips_sabcad_json(tmp_path):
     design = write_design(tmp_path / "design.sabcad.json", HW2["values"])
     result = run(design, "--no-stl")
     assert result.returncode == 0, result.stderr
-    assert files(tmp_path) == ["design.pdf", "design.sabcad.json"]
+    assert files(tmp_path) == ["design-cutlist.csv", "design.pdf", "design.sabcad.json"]
 
 
 def test_old_extension_is_not_special(tmp_path):
@@ -96,7 +96,8 @@ def test_old_extension_is_not_special(tmp_path):
     design = write_design(tmp_path / ("design" + old), HW2["values"])
     result = run(design, "--no-stl")
     assert result.returncode == 0, result.stderr
-    assert files(tmp_path) == sorted(["design" + old, "design.scad" + "bike.pdf"])
+    assert files(tmp_path) == sorted(["design" + old, "design.scad" + "bike.pdf",
+                                     "design.scad" + "bike-cutlist.csv"])
 
 
 @pytest.mark.pythonscad
@@ -107,7 +108,8 @@ def test_hw1_writes_checked_stl(tmp_path):
     design = write_design(tmp_path / "sample.sabcad.json", HW1["values"])
     result = run(design)
     assert result.returncode == 0, result.stderr
-    assert files(tmp_path) == ["sample.pdf", "sample.sabcad.json", "sample.stl"]
+    assert files(tmp_path) == ["sample-cutlist.csv", "sample.pdf", "sample.sabcad.json",
+                              "sample.stl"]
     check_pdf(tmp_path / "sample.pdf", 4)
     check_stl(tmp_path / "sample.stl")
 
@@ -122,7 +124,8 @@ def test_floating_chainstay_writes_pdf_and_stl(tmp_path):
     design = write_design(tmp_path / "floating.sabcad.json", FLOATING)
     result = run(design)
     assert result.returncode == 0, result.stderr
-    assert files(tmp_path) == ["floating.pdf", "floating.sabcad.json", "floating.stl"]
+    assert files(tmp_path) == ["floating-cutlist.csv", "floating.pdf", "floating.sabcad.json",
+                              "floating.stl"]
     check_pdf(tmp_path / "floating.pdf", 4)
     check_stl(tmp_path / "floating.stl")
     assert "Warning" not in result.stdout and "Warning" not in result.stderr
@@ -142,7 +145,7 @@ def test_without_pythonscad_writes_pdf_and_says_stl_skipped(tmp_path):
     result = run(design, python=(sys.executable, "-S"), env=env)
     assert result.returncode == 0, result.stderr
     assert SKIPPED in result.stdout
-    assert files(tmp_path) == ["sample.pdf", "sample.sabcad.json"]
+    assert files(tmp_path) == ["sample-cutlist.csv", "sample.pdf", "sample.sabcad.json"]
     check_pdf(tmp_path / "sample.pdf", 4)
 
 
@@ -205,7 +208,7 @@ def test_read_only_folder_exits_2_and_keeps_previous_pdf(tmp_path):
     assert result.returncode == 2
     assert result.stderr.strip()
     assert (tmp_path / "sample.pdf").read_bytes() == b"previous pdf"
-    assert files(tmp_path) == ["sample.pdf", "sample.sabcad.json"]
+    assert files(tmp_path) == ["sample.pdf", "sample.sabcad.json"]  # the PDF failed first
 
 
 @pytest.mark.parametrize("ref", PUBLISHED_FRAMES, ids=lambda r: r["name"])
@@ -386,3 +389,29 @@ def test_page_too_large_exits_1_writes_nothing(tmp_path, stl):
     assert (tmp_path / "huge.pdf").read_bytes() == b"old pdf"
     assert (tmp_path / "huge.stl").read_bytes() == b"old stl"
     assert files(tmp_path) == ["huge.pdf", "huge.sabcad.json", "huge.stl"]
+
+
+# --- the cut list CSV (FR-14, FR-35) ----------------------------------------------------
+
+def test_cutlist_written_beside_the_pdf_and_equals_the_core(tmp_path):
+    """FR-14, FR-35: `<stem>-cutlist.csv` is written beside the PDF, named as it is, and is
+    the core's `cut_list_csv` for the same design, as UTF-8."""
+    from sabcad.cutlist import cut_list, cut_list_csv
+    from sabcad.validate import check
+    design = write_design(tmp_path / "sample.sabcad.json", HW1["values"])
+    result = run(design, "--no-stl")
+    assert result.returncode == 0, result.stderr
+    frame, problems = check(HW1["values"])
+    assert problems == []
+    expected = cut_list_csv(cut_list(frame, HW1["values"]))
+    assert (tmp_path / "sample-cutlist.csv").read_bytes() == expected.encode("utf-8")
+    assert "sample-cutlist.csv" in result.stdout
+    assert "Tube,Qty,Size" in expected
+
+
+def test_no_cutlist_skips_the_csv(tmp_path):
+    """FR-14: `--no-cutlist` writes the PDF and no CSV."""
+    design = write_design(tmp_path / "sample.sabcad.json", HW1["values"])
+    result = run(design, "--no-stl", "--no-cutlist")
+    assert result.returncode == 0, result.stderr
+    assert files(tmp_path) == ["sample.pdf", "sample.sabcad.json"]

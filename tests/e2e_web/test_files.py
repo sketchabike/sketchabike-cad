@@ -25,9 +25,9 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/: pdf_tools
 
 import pdf_tools
-from conftest import (FILE_FAULTS, FRAME, core_text, core_type_problem, download, expect_downloads,
-                      field, open_ready, retype, screenshot, serve_bridge, slow, wait_ready,
-                      wait_text)
+from conftest import (COUNT_OPS_SCRIPT, FILE_FAULTS, FRAME, core_text, core_type_problem,
+                      download, expect_downloads, field, open_ready, retype, screenshot,
+                      serve_bridge, slow, wait_ready, wait_text)
 from playwright.sync_api import expect
 from test_cli import HUGE
 
@@ -196,24 +196,13 @@ def test_save_identical(page, site):
 # The bridge, slowed: each update takes 1 s more, so a button can be clicked before the
 # update for what was just typed has come back.
 SLOW_UPDATE = slow(1.0)
-# Counts the requests the page sends to the worker, by op (a test init script).
-COUNT_OPS = """
-window.__ops = [];
-const post = Worker.prototype.postMessage;
-Worker.prototype.postMessage = function (message, ...rest) {
-  window.__ops.push(message && message.op);
-  return post.call(this, message, ...rest);
-};
-"""
-
-
 def test_stl_cache_follows_values(page, site):
     """FR-28, FR-30: an STL already made for the values shown is downloaded again without
     asking the engine. Once the values change, the STL is made anew, even when STL is clicked
     at once, while the update for the new values is still on its way (updates slowed by 1 s)
     and the drawing still shows the old values: a stale STL is never downloaded."""
     serve_bridge(page, SLOW_UPDATE)
-    page.add_init_script(COUNT_OPS)
+    page.add_init_script(COUNT_OPS_SCRIPT)
     open_ready(page, site)
     first = Path(download(page, "STL").path()).read_bytes()
     again = Path(download(page, "STL").path()).read_bytes()

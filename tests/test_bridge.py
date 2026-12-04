@@ -305,3 +305,22 @@ def test_rear_svg_first_group_is_the_dropout_view(tmp_path):
             bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"],
             ss_top_style=v["ss_top_style"], ss_cap_angle=v["ss_cap_angle"],
             rear_dropout=style)), margin=SCREEN_MARGIN), style
+
+
+def test_cutlist_identical(tmp_path):
+    """FR-30, FR-35: the cut list is the core's CSV for the same values, named after the
+    design with the FR-15c rule."""
+    from sabcad.cutlist import cut_list, cut_list_csv
+    v = {**defaults(), "design_name": "Shop frame #2"}
+    reply = run(tmp_path, op="cutlist", values=v)
+    assert reply == {"id": 7, "ok": True, "file": safe_name("Shop frame #2") + "-cutlist.csv"}
+    assert reply["file"] == "Shop_frame__2-cutlist.csv"
+    expected = cut_list_csv(cut_list(check(v)[0], v))
+    assert (tmp_path / reply["file"]).read_bytes() == expected.encode("utf-8")
+
+
+def test_cutlist_invalid(tmp_path):
+    """FR-30, FR-5: invalid values write no file and list the problems, as the PDF does."""
+    reply = run(tmp_path, op="cutlist", values={**defaults(), "head_angle": 95})
+    assert reply["ok"] is False and reply["problems"]
+    assert [p.name for p in tmp_path.iterdir()] == ["reply.json"]

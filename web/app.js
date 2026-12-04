@@ -54,6 +54,7 @@ const REVOKE_MS = 60_000;             // a download's Blob URL outlives the brow
 const FILES = {
   pdf: {button: 'download-pdf', what: 'the PDF'},
   stl: {button: 'download-stl', what: 'the STL'},
+  cutlist: {button: 'download-cutlist', what: 'the cut list'},
   save: {button: 'save-json', what: 'the design file'},
 };
 // FR-27: the core, not the page, judges what is typed. A number field sends a number only

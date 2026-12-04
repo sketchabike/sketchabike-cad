@@ -195,12 +195,13 @@ pip install . pythonscad      # PDF and STL
 With uv: `uv run python -m sabcad ...` from the repository folder.
 
 ```
-python -m sabcad DESIGN.sabcad.json [--no-stl]
+python -m sabcad DESIGN.sabcad.json [--no-stl] [--no-cutlist]
 ```
 
-It writes the PDF and STL **beside the design file, named after the file** (minus
-`.sabcad.json`, else minus `.json`): `my_frame.pdf` and `my_frame.stl`. `--no-stl` writes the
-PDF only. Without the `pythonscad` module the PDF is still written and the command prints
+It writes the PDF, the cut list and the STL **beside the design file, named after the file**
+(minus `.sabcad.json`, else minus `.json`): `my_frame.pdf`, `my_frame-cutlist.csv` and
+`my_frame.stl`. `--no-stl` skips the STL and `--no-cutlist` skips the cut list CSV.
+Without the `pythonscad` module the PDF is still written and the command prints
 "STL skipped: pythonscad module not available" (exit 0).
 
 It refuses a design that fails validation or has a value with more than two decimals, listing
