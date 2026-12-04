@@ -215,12 +215,13 @@ const isNumber = (p) => !p.choices && typeof p.default === 'number';
 const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 // One field per parameter of params.json (from sabcad.params, the one source), in its
-// group. Each group is a <details id="group-<slug>">, open, except the Tapers group (closed:
-// most designs leave it as it is); each field is <input|select id="param-<name>"
-// name="<name>">, labelled as the form labels it. The Tapers group is a grid, one row per
-// tube (FR-33).
-const CLOSED_GROUPS = ['Tapers'];
+// group. Each group is a <details id="group-<slug>">, open, except the Tapers and Curves
+// groups (closed: most designs leave them as they are); each field is
+// <input|select id="param-<name>" name="<name>">, labelled as the form labels it. Those two
+// groups are grids, one row per tube (Tapers) or per tube and bend point (Curves) (FR-33).
+const CLOSED_GROUPS = ['Tapers', 'Curves'];
 const TAPER_COLUMNS = ['Tapered end', 'End Ø (mm)', 'Taper length (mm)'];
+const CURVE_COLUMNS = ['Position (mm)', 'Offset (mm)', 'Plane (deg)', 'Radius (mm)'];
 
 class Form {
   constructor(root, {params, groups}) {
@@ -239,36 +240,43 @@ class Form {
     const details = element('details', {
       className: 'group', id: `group-${slug(name)}`, open: !CLOSED_GROUPS.includes(name)});
     details.dataset.group = name;
-    const rows = name === 'Tapers' ? this.taperRows(params) : params.map((p) => this.field(p));
+    const grids = {
+      Tapers: () => this.gridRows(params, 'taper', TAPER_COLUMNS, / tapered end$/),
+      Curves: () => this.gridRows(params, 'curve', CURVE_COLUMNS, / position$/),
+    };
+    const rows = name in grids ? grids[name]() : params.map((p) => this.field(p));
     details.append(element('summary', {textContent: name}), ...rows);
     return details;
   }
 
-  // The Tapers group: column headers, then a row per tube (its params come three in a row,
-  // in the order of TAPER_COLUMNS). Each cell carries its column's name for a phone, where
-  // the headers are hidden and the cells stack under the tube's name. A control is named by
+  // A grid group (Tapers, Curves): column headers, then a row per tube (or per tube and
+  // point) holding the group's params, `columns.length` to a row in the order of `columns`.
+  // `kind` is the CSS prefix ("taper", "curve"); `strip` takes the first param's column off
+  // its label to leave the row's name. Each cell carries its column's name for a phone, where
+  // the headers are hidden and the cells stack under the row's name. A control is named by
   // its parameter's full label.
-  taperRows(params) {
-    const heads = element('div', {className: 'taper-heads'});
+  gridRows(params, kind, columns, strip) {
+    const heads = element('div', {className: `${kind}-heads`});
     heads.setAttribute('aria-hidden', 'true');
     heads.append(element('span'),
-                 ...TAPER_COLUMNS.map((text) => element('span', {textContent: text})));
+                 ...columns.map((text) => element('span', {textContent: text})));
     const rows = [];
-    for (let i = 0; i < params.length; i += 3) {
-      const row = element('div', {className: 'taper-row'});
+    for (let i = 0; i < params.length; i += columns.length) {
+      const row = element('div', {className: `${kind}-row`});
       row.append(element('span', {
-        className: 'taper-name', textContent: params[i].label.replace(/ tapered end$/, '')}));
-      params.slice(i, i + 3).forEach((p, column) => {
+        className: `${kind}-name`, textContent: params[i].label.replace(strip, '')}));
+      params.slice(i, i + columns.length).forEach((p, column) => {
         const input = this.control(p);
         input.setAttribute('aria-label', p.label);
-        const cell = element('div', {className: `taper-cell ${p.choices ? 'choice' : 'number'}`});
-        cell.append(element('span', {className: 'taper-cap', textContent: TAPER_COLUMNS[column]}),
+        const cell = element('div', {
+          className: `${kind}-cell ${p.choices ? 'choice' : 'number'}`});
+        cell.append(element('span', {className: `${kind}-cap`, textContent: columns[column]}),
                     input);
         row.append(cell);
       });
       rows.push(row);
     }
-    const grid = element('div', {className: 'taper-grid'});
+    const grid = element('div', {className: `${kind}-grid`});
     grid.append(heads, ...rows);
     return [grid];
   }
@@ -524,7 +532,7 @@ const autosave = {
     } catch {
       values = undefined;  // not JSON: unreadable, as below
     }
-    values = upgradeV4(params, values);
+    values = upgradeAutosave(params, values);
     if (fits(params, values)) return values;
     $('note-unreadable').hidden = false;
     return null;
@@ -546,27 +554,42 @@ const autosave = {
   },
 };
 
-// Values autosaved before tapers (the format-4 set: every parameter but the Tapers group's,
-// and nothing else) become the current set, as the core migrates a version-4 design file
-// (FR-13, design_io._migrate_v4): per tube its default tapered end, its outside diameter as
-// stored (a number or the text typed) as the end diameter, and a taper length of 0. The
-// tubes and the key names come from the Tapers group of params. Any other values are
-// returned as they are, for fits to judge.
-function upgradeV4(params, values) {
-  if (typeof values !== 'object' || values === null || Array.isArray(values)) return values;
-  const tapers = params.filter((p) => p.group === 'Tapers');
-  const old = params.filter((p) => p.group !== 'Tapers');
-  if (Object.keys(values).length !== old.length
-      || !old.every((p) => Object.hasOwn(values, p.name))) {
-    return values;
-  }
-  const added = Object.fromEntries(tapers.map((p) => {
+// Autosaved values of an older format become the current set, as the core migrates a design
+// file of that version (FR-13, design_io): a chain of upgrades, oldest first. A set is
+// upgraded only if it is exactly the parameters of its format (every one but those of the
+// groups added since, and nothing else); it then goes through every upgrade from there on.
+// The key names and defaults come from the groups of params, never from a list here. Any
+// other values are returned as they are, for fits to judge.
+//   Version 4 -> 5 adds the Tapers group: per tube its default tapered end, its outside
+//     diameter as stored (a number or the text typed) as the end diameter, and a length of 0.
+//   Version 5 -> 6 adds the Curves group: every key at its default (offsets 0, no bend).
+const UPGRADES = [
+  {adds: 'Tapers', fill: (p, values) => {
     const tube = p.name.replace(/_taper_(end|od|length)$/, '');
-    if (p.name === `${tube}_taper_end`) return [p.name, p.default];
-    if (p.name === `${tube}_taper_od`) return [p.name, values[`${tube}_od`]];
-    return [p.name, 0];
-  }));
-  return {...values, ...added};
+    if (p.name === `${tube}_taper_end`) return p.default;
+    if (p.name === `${tube}_taper_od`) return values[`${tube}_od`];
+    return 0;
+  }},
+  {adds: 'Curves', fill: (p) => p.default},
+];
+
+function upgradeAutosave(params, values) {
+  if (typeof values !== 'object' || values === null || Array.isArray(values)) return values;
+  for (let first = 0; first < UPGRADES.length; first++) {
+    const newer = new Set(UPGRADES.slice(first).map((u) => u.adds));
+    const old = params.filter((p) => !newer.has(p.group));
+    if (Object.keys(values).length !== old.length
+        || !old.every((p) => Object.hasOwn(values, p.name))) {
+      continue;
+    }
+    let upgraded = {...values};
+    for (const {adds, fill} of UPGRADES.slice(first)) {
+      const added = params.filter((p) => p.group === adds);
+      upgraded = {...upgraded, ...Object.fromEntries(added.map((p) => [p.name, fill(p, upgraded)]))};
+    }
+    return upgraded;
+  }
+  return values;
 }
 
 // The format check on autosaved values, not validation: the same names as the parameters',

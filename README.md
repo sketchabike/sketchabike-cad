@@ -213,9 +213,9 @@ Exit codes:
   usage. Each problem is printed to stderr as "- message"; nothing is written.
 - 2: write failure, including an STL that cannot be rendered.
 
-A design file is JSON: `{"format_version": 4, "values": {...}}`, with every input named in
-`values` (no more, no fewer). A file with another format version is refused; version 4 added
-the two dropout inputs `rear_dropout` and `front_dropout`. The easiest way to get one is
+A design file is JSON: `{"format_version": 6, "values": {...}}`, with every input named in
+`values` (no more, no fewer). Files of version 4 and 5 are read and upgraded (tapers, then straight
+bends are added); any other version is refused. The easiest way to get one is
 "Save JSON" on the web page. To start from the defaults instead:
 
 ```

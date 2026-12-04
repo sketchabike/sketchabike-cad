@@ -29,12 +29,14 @@ from sabcad_web.bridge import SCREEN_MARGIN
 
 pytestmark = pytest.mark.web
 
+GRID_GROUPS = ("Tapers", "Curves")  # closed on load; a grid of rows (FR-33)
+
 
 def unit_label(p) -> str:
     """The form's field label, "<label> (<unit>)", or the label alone (FR-1, FR-27); the page
-    builds it in app.js, so the test states it independently. The Tapers grid's inputs are
+    builds it in app.js, so the test states it independently. The grids' inputs are
     named by the full label alone (aria-label; the unit is in its column header, FR-33)."""
-    return p.label if p.group == "Tapers" else f"{p.label} ({p.unit})" if p.unit else p.label
+    return p.label if p.group in GRID_GROUPS else f"{p.label} ({p.unit})" if p.unit else p.label
 
 SEAT_ANGLE = "Seat tube angle (deg)"
 HEAD_ANGLE = "Head tube angle (deg)"
@@ -129,7 +131,7 @@ def _expected_field(p) -> dict:
 
 def test_form_matches_params(page, site):
     """FR-27, FR-15b, FR-11: the form is generated from PARAMS. Every input is there, in
-    the same groups and order, all groups open but Tapers, labelled "label (unit)" (a hint is not
+    the same groups and order, all groups open but Tapers and Curves, labelled "label (unit)" (a hint is not
     part of the label),
     with the range and 0.01 step shown in the tooltip, and the hint, if any, on the
     tooltip's next line; numbers to two decimals, the design name as text, and each choice
@@ -138,7 +140,7 @@ def test_form_matches_params(page, site):
     what is typed reaches the core as typed and the core judges it."""
     page.goto(site)
     page.wait_for_selector("#inputs details")
-    expected = [{"group": g, "open": g != "Tapers",
+    expected = [{"group": g, "open": g not in GRID_GROUPS,
                  "fields": [_expected_field(p) for p in PARAMS if p.group == g]}
                 for g in GROUPS]
     assert page.evaluate(FORM) == expected
@@ -187,8 +189,9 @@ def test_choice_labels_shown_in_full(page, site, context_options):
     page.goto(site)
     page.wait_for_selector("#inputs details")
     # A closed group lays out nothing (its lists measure 0 wide): open them all first.
-    for summary in page.locator("#inputs details:not([open]) > summary").all():
-        summary.click()
+    # (each click leaves the match list, so the first one is clicked again until none is left).
+    for _ in range(len(GRID_GROUPS)):
+        page.locator("#inputs details:not([open]) > summary").first.click()
     expect(page.locator("#inputs details:not([open])")).to_have_count(0)
     result = page.evaluate(OPTIONS_FIT_JS)
     assert {name for name, *_ in result["fits"]} == {p.name for p in PARAMS if p.choices}

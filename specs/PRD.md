@@ -317,7 +317,7 @@ IDs are stable; every test names the requirement it covers.
 ### 6.1 Inputs and validation
 
 - FR-1. All inputs in 5.2 are editable in the web page's form, grouped (Geometry, Front end,
-  Rear triangle, Tubes, Tapers, Layout) with units in the labels. Builder dimensions only. **[U]**
+  Rear triangle, Tubes, Tapers, Curves, Layout) with units in the labels. Builder dimensions only. **[U]**
 - FR-2. Layout is chosen in the form: diamond or Hellenic. **[U]**
 - FR-3. Wall thickness is optional per tube; given, the 3D tube is hollow. **[U]**
 - FR-4. Wheel radii are inputs for BB height and trail only. **[U]** (no wheels drawn)
@@ -688,13 +688,19 @@ IDs are stable; every test names the requirement it covers.
     choice, and the design receives the key: `layout` "Diamond", "Hellenic"; `ss_top_style`
     "Capped", "Butted"; the dropout styles' labels of 5.2 (FR-11). The labels live beside
     the choices in `sabcad.params`, the one source, and only where choices are shown
-    **[P]**. `design_name` is a text input. The web form's Tapers group (5.2) is the last
-    group and is closed on load (every other group is open). Its fields are a grid, one row
+    **[P]**. `design_name` is a text input. The web form's Curves group (5.2) is the last
+    group and its Tapers group the one before it; both are closed on load (every other group
+    is open). The Tapers fields are a grid, one row
     per tube in the order top tube, down tube, seat tube, chainstay, seat stay, fork blade,
     steerer, head tube: the tube's name, then its tapered end (a list), end diameter and taper
     length, under the column headers "Tapered end", "End Ø (mm)" and "Taper length (mm)".
     Each input keeps `id="param-<name>"`, its range tooltip and its accessible name, the
-    parameter's full label ("Seat stay end diameter") **[P]**.
+    parameter's full label ("Seat stay end diameter") **[P]**. The Curves fields are a grid
+    too, one row per tube and bend point in the order chainstay bend 1, chainstay bend 2, seat
+    stay bend 1 ... fork blade bend 2: the row's name ("Chainstay bend 1"), then position,
+    offset, plane and radius (four number inputs) under the column headers "Position (mm)",
+    "Offset (mm)", "Plane (deg)" and "Radius (mm)". Its inputs keep the same ids, range
+    tooltips and full-label accessible names **[P]**.
   - FR-15c. The design name: `<name>` in a file name is `design_name` with every character
     other than letters, digits, `-` and `_` replaced by `_` (`safe_name`); a name that is
     empty or only `_` after this is invalid (FR-5). The web page names its downloads
@@ -995,9 +1001,15 @@ from a link with nothing to install.
     inputs and each value has the right type (number, text, or one of the choices). That is
     a format check, not validation: problems, if any, show once the engine is ready. Values
     that fail the format check are dropped, with a note, and the defaults are used.
-  - Values autosaved by the previous format (exactly today's inputs without the Tapers group's)
-    are upgraded on restore, the same way as a design file of that format (FR-13): each tube
-    straight, its end diameter its stored outside diameter **[P]**.
+  - Values autosaved by an older format are upgraded on restore, the same way as a design
+    file of that format (FR-13), through a chain of upgrades, each taking exactly the inputs
+    of its format. Format 4 (every input but the Tapers and Curves groups') gets the tapers
+    (each tube straight, its end diameter its stored outside diameter), then the curves.
+    Format 5 (every input but the Curves group's) gets the curves: every bend input at its
+    default, offsets 0, so every tube is straight. The key names and defaults come from the
+    input groups of `params.json`, not from a list in the page. Each upgrade equals the
+    core's migration (`sabcad.design_io`) of the same values **[P]**. Any other set that fails
+    the format check is dropped with the note, as above.
   - Values typed while the engine loads are never replaced by the restore, because the
     restore happens at page load, before any typing is possible.
   - "Reset to defaults" is the one item of the top bar's "Menu ▾" (after "? Guide"). The menu
@@ -1030,9 +1042,12 @@ from a link with nothing to install.
 - FR-33. Guide, footer, layout and browsers **[U]** / **[P]**:
   - Breakpoints (viewport width in CSS px): desktop above 1000; narrow desktop above 700 up
     to 1000; phone 700 and below.
-  - The Tapers group (FR-15b) is closed on load and shown as a grid of one row per tube. On a
-    phone each tube's fields stack under its name, each with its column's name beside it, and
-    the column headers are hidden. No input overflows the panel at 390 px **[P]**.
+  - The Tapers and Curves groups (FR-15b) are closed on load and shown as grids: Tapers one
+    row per tube, Curves one row per tube and bend point (six rows, four numbers each). On a
+    phone each row's fields stack under its name, each with its column's name beside it, and
+    the column headers are hidden. No input overflows the panel at 390 px, and every number
+    input of an opened Curves section shows its widest value in full at every width down to
+    320 px **[P]**.
   - A choice input's list is as wide as its longest label. When the row is too narrow for the
     name and the list, the list drops under its name. Every option's full label is visible at
     every width down to 320 px **[P]**.

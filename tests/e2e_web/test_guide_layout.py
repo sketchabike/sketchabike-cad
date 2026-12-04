@@ -103,7 +103,7 @@ def test_guide_show_me_highlights(page, site):
     focuses the button, and highlights it, and only it, for 3 s; the target is visible and in
     view, beside the guide. The guide closes again."""
     open_ready(page, site)
-    for summary in page.locator("#inputs details.group:not(#group-tapers) > summary").all():
+    for summary in page.locator("#inputs details.group:not(#group-tapers, #group-curves) > summary").all():
         summary.click()
     expect(page.locator("#inputs details[open]")).to_have_count(0)
     guide = open_guide(page)

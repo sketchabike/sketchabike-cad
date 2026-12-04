@@ -185,7 +185,7 @@ button[aria-busy="true"] { cursor: progress; }
 
 .field.choice label { flex: 1 1 auto; }
 
-.field input, .field select, .taper-cell input, .taper-cell select {
+.field input, .field select, .taper-cell input, .taper-cell select, .curve-cell input {
   font: inherit;
   width: 100%;
   padding: 0.2rem 0.35rem;
@@ -202,13 +202,13 @@ button[aria-busy="true"] { cursor: progress; }
   margin-left: auto;
 }
 
-.field.number input, .taper-cell.number input {
+.field.number input, .taper-cell.number input, .curve-cell.number input {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .field input:focus, .field select:focus,
-.taper-cell input:focus, .taper-cell select:focus {
+.taper-cell input:focus, .taper-cell select:focus, .curve-cell input:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
@@ -245,6 +245,39 @@ button[aria-busy="true"] { cursor: progress; }
 .taper-heads + .taper-row { border-top: none; }
 .taper-cell { display: contents; }
 .taper-cap { display: none; }
+
+/* The Curves grid (FR-33): a row per tube and bend point, its name on a line of its own
+   (the four numbers need the width), then the four numbers under shared column headers. */
+.curve-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 0.5rem;
+  font-size: 0.88rem;
+}
+
+.curve-heads, .curve-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.curve-heads {
+  padding: 0 0 0.15rem;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.15;
+  align-items: end;
+}
+
+.curve-heads span:first-child { display: none; }
+.curve-heads span:nth-child(n + 2) { text-align: right; }
+.curve-name { grid-column: 1 / -1; font-weight: 600; }
+
+.curve-row { padding: 0.2rem 0; border-top: 1px solid var(--line); }
+.curve-heads + .curve-row { border-top: none; }
+.curve-cell { display: contents; }
+.curve-cap { display: none; }
 
 .form-failed, .load-failed { color: var(--bad); font-weight: 600; }
 
@@ -589,6 +622,18 @@ button[aria-busy="true"] { cursor: progress; }
   .taper-cell { display: contents; }
   .taper-cap { display: block; color: var(--muted); font-size: 0.82rem; }
   .taper-cell.choice select { width: 100%; }
+
+  .curve-heads { display: none; }
+  .curve-grid { grid-template-columns: minmax(0, 1fr) 6rem; }
+
+
+  .curve-row {
+    row-gap: 0.15rem;
+    padding: 0.35rem 0 0.45rem;
+  }
+
+  .curve-cell { display: contents; }
+  .curve-cap { display: block; color: var(--muted); font-size: 0.82rem; }
 
   .guide {
     position: fixed;
