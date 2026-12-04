@@ -26,14 +26,15 @@ sabcad/tapers.py:125 profile: attach stores taper_od
 
 # Built from the inputs.
 sabcad/solve.py:114 straight od: Tube.od of a main tube, its far end (taper_od carries the other)
-sabcad/solve.py:188 straight od: Tube.od of a stay, blade or steerer, as above
+sabcad/solve.py:191 straight od: Tube.od of a stay, blade or steerer, as above
 sabcad/design_io.py:83 inputs: format 4 migration, taper_od starts at the file's od
 
 # Core checks: the end or point each concerns.
-sabcad/solve.py:162 profile: chainstay OD at the BB end (the inset and spacing at the shell)
-sabcad/solve.py:163 inputs: BB shell OD, not a tube
-sabcad/solve.py:211 profile: seat stay OD at its top end (cap reach, tip)
-sabcad/solve.py:213 profile: receiving tube OD at the stay top's joint point
+sabcad/solve.py:163 profile: chainstay OD at the BB end (the inset and spacing at the shell)
+sabcad/solve.py:164 inputs: BB shell OD, not a tube
+sabcad/solve.py:199 straight od: the chainstay OD input, compared with its BB-end OD to name the diameter a refusal used
+sabcad/solve.py:223 profile: seat stay OD at its top end (cap reach, tip)
+sabcad/solve.py:225 profile: receiving tube OD at the stay top's joint point
 sabcad/validate.py:207 straight od: far-side overlap of a straight receiving tube (its OD is the profile everywhere)
 sabcad/validate.py:452 profile: seat stay OD at its top end (the stay-top warnings)
 sabcad/validate.py:453 profile: receiving tube OD at the stay top's joint point

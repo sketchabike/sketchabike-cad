@@ -156,11 +156,14 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
     stay_od = tapers.end_od(v, "seat_stay", "top")
     numbers["ss_spacing_top"] = top_spacing(receiving_od, stay_od, v["ss_overlap"])
     numbers["ss_overlap"] = v["ss_overlap"]
-    numbers["cs_spacing_bb"] = spacing_for_inset(
-        v["cs_inset_bb"], bb=nodes["bb"], rear_axle=nodes["rear_axle"],
-        cs_spacing_dropout=v["cs_spacing_dropout"],
-        chainstay_od=tapers.end_od(v, "chainstay", "bb"),
-        bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"])
+    try:
+        numbers["cs_spacing_bb"] = spacing_for_inset(
+            v["cs_inset_bb"], bb=nodes["bb"], rear_axle=nodes["rear_axle"],
+            cs_spacing_dropout=v["cs_spacing_dropout"],
+            chainstay_od=tapers.end_od(v, "chainstay", "bb"),
+            bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"])
+    except SolveError as err:
+        raise _name_taper_od(err, v) from None
 
     def pair(base: str, point: Vec3, spacing: float) -> None:
         x, _, z = point
@@ -188,6 +191,15 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
         tubes.append(Tube(name, start, end, v[f"{size}_od"], v[f"{size}_wall"]))
         numbers[f"tube_length:{name}"] = math.dist(nodes[start], nodes[end])
     numbers["seat_stay_tip"] = _seat_stay_tip(v, nodes, layout, receiving_od)
+
+
+def _name_taper_od(err: SolveError, v: dict) -> SolveError:
+    """A chainstay joint refusal, naming `chainstay_taper_od` for `chainstay_od` when the
+    chainstay tapers at the BB end, where that diameter is the one the joint uses (FR-5)."""
+    if tapers.end_od(v, "chainstay", "bb") == v["chainstay_od"]:
+        return err
+    params = tuple("chainstay_taper_od" if n == "chainstay_od" else n for n in err.params)
+    return SolveError(params, str(err).replace("chainstay_od", "chainstay_taper_od"))
 
 
 def _receiving_od(v: dict, nodes: dict, tubes: list, layout) -> float:

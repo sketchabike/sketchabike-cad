@@ -200,3 +200,34 @@ def test_all_od_sites_listed():
     assert sorted(found - listed.keys()) == [], "OD uses missing from tests/od_sites.txt"
     assert sorted(listed.keys() - found) == [], "stale lines in tests/od_sites.txt"
     assert all(end.strip() for end in listed.values())
+
+
+# --- The chainstay joint's refusals name the diameter they used ----------------------------
+
+BB_REFUSALS = [  # a chainstay tapered at bb: the inputs that make each refusal
+    {"chainstay_taper_od": 40.0},  # at least as wide as the shell
+    {"chainstay_taper_od": 20.0, "cs_inset_bb": 30.0},  # inset out of reach
+    {"chainstay_taper_od": 20.0, "chainstay_length": 60.0, "bb_drop": 10.0},  # short stays
+    # (The empty-bracket refusal, _BRACKET_PARAMS, needs a chainstay OD of twice the shell
+    # width at least, which the shell's own OD range keeps out of reach through the inputs.)
+]
+
+
+@pytest.mark.parametrize("overrides", BB_REFUSALS)
+def test_bb_refusals_name_the_taper_diameter(overrides):
+    """FR-5: a chainstay tapered at its BB end gives the joint its taper diameter, so each
+    joint refusal names `chainstay_taper_od` in place of `chainstay_od`, in its inputs and
+    in its text; a straight chainstay still names `chainstay_od`."""
+    values = dict(defaults(), chainstay_taper_end="bb", chainstay_taper_length=100.0,
+                  **overrides)
+    problems = check(values)[1]
+    assert len(problems) == 1
+    assert "chainstay_taper_od" in problems[0].params
+    assert "chainstay_od" not in problems[0].params
+    assert "chainstay_taper_od" in problems[0].message
+    assert "chainstay_od" not in problems[0].message
+    straight = {k: v for k, v in overrides.items() if k != "chainstay_taper_od"}
+    other = check(dict(defaults(), chainstay_od=overrides["chainstay_taper_od"],
+                       **straight))[1]
+    assert len(other) == 1
+    assert "chainstay_od" in other[0].params and "chainstay_taper_od" not in other[0].params

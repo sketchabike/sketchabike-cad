@@ -295,7 +295,8 @@ IDs are stable; every test names the requirement it covers.
   `hellenic_offset`, `seat_tube_od` and `seat_stay_od`; a chainstay inset the geometry
   cannot reach, or chainstays too short or too wide for a defined joint (5.4), the
   chainstay OD there being its OD at the BB end (`chainstay_taper_od` when it tapers at
-  `bb`). **[P]**
+  `bb`); when it tapers there, each of these problems names `chainstay_taper_od` in place of
+  `chainstay_od`, in its inputs and its text. **[P]**
   Also invalid **[U]**: the front axle's horizontal distance ahead of
   the BB centre is not greater than `front_wheel_radius` (the front wheel would hit the BB
   and down tube); reported against `top_tube_length` and the front-end inputs. This catches
