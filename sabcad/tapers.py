@@ -54,6 +54,30 @@ def od_at(tube: Tube, d_from_node: float) -> float:
     return tube.taper_od + (tube.od - tube.taper_od) * s / tube.taper_length
 
 
+def is_straight(values: dict, base: str) -> bool:
+    """Whether the tube `base` ("seat_stay", "top_tube", ...) is straight in the inputs."""
+    return _straight(values[f"{base}_od"], values[f"{base}_taper_od"],
+                     values[f"{base}_taper_length"])
+
+
+def end_od(values: dict, base: str, end: str) -> float:
+    """The outside diameter at the tapered-end choice `end` ("top", "bb", ...) of the tube
+    `base`, from the inputs alone: `taper_od` when the tube tapers there, else its `od`. A
+    taper from the other end counts as reaching it only past the tube's length, which
+    validation refuses (FR-5)."""
+    if not is_straight(values, base) and values[f"{base}_taper_end"] == end:
+        return values[f"{base}_taper_od"]
+    return values[f"{base}_od"]
+
+
+def od_at_point(nodes: dict, tube: Tube, point) -> float:
+    """The outside diameter where the tube's centre line passes `point`, a point on it: the
+    profile at `point`'s distance from `taper_node`. For a tube with no tang."""
+    if tube.taper_node is None:
+        return tube.od
+    return od_at(tube, math.dist(nodes[tube.taper_node], point))
+
+
 def _physical_end(frame: Frame, tube: Tube, node: str):
     """Where the tube physically ends at `node`: a stay or blade's dropout end is its tang,
     unless its dropout is a plate (`Tube.tang`)."""

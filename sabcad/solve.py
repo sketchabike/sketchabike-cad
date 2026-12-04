@@ -152,12 +152,14 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
     stays' length to their tip."""
     layout = _layout(v)
     nodes["ss_top"] = layout.stay_top(nodes, v)
-    numbers["ss_spacing_top"] = top_spacing(v[f"{layout.receiving_tube}_od"],
-                                            v["seat_stay_od"], v["ss_overlap"])
+    receiving_od = _receiving_od(v, nodes, tubes, layout)
+    stay_od = tapers.end_od(v, "seat_stay", "top")
+    numbers["ss_spacing_top"] = top_spacing(receiving_od, stay_od, v["ss_overlap"])
     numbers["ss_overlap"] = v["ss_overlap"]
     numbers["cs_spacing_bb"] = spacing_for_inset(
         v["cs_inset_bb"], bb=nodes["bb"], rear_axle=nodes["rear_axle"],
-        cs_spacing_dropout=v["cs_spacing_dropout"], chainstay_od=v["chainstay_od"],
+        cs_spacing_dropout=v["cs_spacing_dropout"],
+        chainstay_od=tapers.end_od(v, "chainstay", "bb"),
         bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"])
 
     def pair(base: str, point: Vec3, spacing: float) -> None:
@@ -185,10 +187,18 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
     for name, start, end, size in members:
         tubes.append(Tube(name, start, end, v[f"{size}_od"], v[f"{size}_wall"]))
         numbers[f"tube_length:{name}"] = math.dist(nodes[start], nodes[end])
-    numbers["seat_stay_tip"] = _seat_stay_tip(v, nodes, layout)
+    numbers["seat_stay_tip"] = _seat_stay_tip(v, nodes, layout, receiving_od)
 
 
-def _seat_stay_tip(v: dict, nodes: dict, layout) -> float:
+def _receiving_od(v: dict, nodes: dict, tubes: list, layout) -> float:
+    """The receiving tube's OD where the seat stays join it, at the top node's place on its
+    centre line (FR-5a): its profile there when it tapers."""
+    partial = tapers.attach(Frame(v["layout"], nodes, tuple(tubes), {}), v)
+    tube = next(t for t in partial.tubes if t.name == layout.receiving_tube)
+    return tapers.od_at_point(nodes, tube, nodes["ss_top"])
+
+
+def _seat_stay_tip(v: dict, nodes: dict, layout, receiving_od: float) -> float:
     """The seat stays' length to their tip (FR-5a; the stays mirror, so the left one's).
     Geometry with no defined tip (in practice a stay within 1 degree of parallel to the tube
     it joins) is a SolveError naming the inputs of its cause (_tip_inputs). Any other error,
@@ -198,9 +208,9 @@ def _seat_stay_tip(v: dict, nodes: dict, layout) -> float:
     try:
         return length_to_tip(
             dropout_end=nodes["ss_dropout_l"], top_node=nodes["ss_top_l"],
-            stay_od=v["seat_stay_od"], style=v["ss_top_style"],
+            stay_od=tapers.end_od(v, "seat_stay", "top"), style=v["ss_top_style"],
             cap_angle_deg=v["ss_cap_angle"], receiving_axis=(nodes[start], nodes[end]),
-            receiving_od=v[f"{layout.receiving_tube}_od"])
+            receiving_od=receiving_od)
     except TipUndefined as err:
         names = _tip_inputs(err.cause, layout)
         raise SolveError(names, f"{str(err).removesuffix('.')} ({', '.join(names)}).") \

@@ -154,7 +154,10 @@ def tang_radius(frame: Frame, tube: str, *, old: float, thickness: float) -> flo
     """min(TANG_OD_FRACTION x OD, the hidden limit), at least TANG_MIN_R."""
     _, u = _axis(frame, tube)
     offset = abs(abs(tube_end(frame, tube)[1]) - plate_mid(old, thickness))
-    od = _tube(frame, tube).od
+    from .tapers import od_at_node  # tapers imports this module
+
+    t = _tube(frame, tube)
+    od = od_at_node(frame, t, t.end)  # the OD where the tube stops, at its tang
     limit = hidden_limit(od, offset, thickness, abs(u[1]))
     return max(TANG_MIN_R, min(TANG_OD_FRACTION * od, limit))
 
@@ -296,10 +299,14 @@ def outline_segments(pieces: list[list[Point]], cutouts: list[list[Point]]) -> l
 
 
 def tube_band(frame: Frame, tube: str, *, start: str) -> list[Point]:
-    """The tube's side-plane rectangle, its OD wide, counter-clockwise, from `start` to the
-    projected far node: `"tang"` starts at the projected tube end, `"node"` at the projected
-    dropout node (for `plate`). A tube whose projection has no length gives a square of side
-    OD at the start. ValueError for any other `start`."""
+    """The tube's side-plane outline, counter-clockwise, from `start` to the projected far
+    node, as wide as the tube's OD there: a rectangle when straight, else its profile
+    (sabcad.tapers): 4 points, or 6 when the taper ends along the tube. `"tang"` starts at
+    the projected tube end, `"node"` at the projected dropout node (for `plate`). A tube
+    whose projection has no length gives a square of side OD at the start. ValueError for
+    any other `start`."""
+    from .tapers import od_at  # tapers imports this module
+
     if start not in ("tang", "node"):
         raise ValueError(f"Unknown band start {start!r}.")
     t = _tube(frame, tube)
@@ -307,13 +314,36 @@ def tube_band(frame: Frame, tube: str, *, start: str) -> list[Point]:
     far = frame.nodes[t.start]
     a, b = (node[0], node[2]), (far[0], far[2])
     length = math.dist(a, b)
-    if length > EPS:
-        dx, dz = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+
+    reach = math.dist(node, far)  # 3D; the projection is linear, so fractions carry over
+    at_node = 0.0 if t.taper_node is None else math.dist(frame.nodes[t.taper_node], node)
+
+    def od(f: float) -> float:
+        """The OD a fraction f of the way from the start to the far node."""
+        if t.taper_node is None:
+            return t.od
+        return od_at(t, at_node + f * reach if t.taper_node == t.end else (1 - f) * reach)
+
+    if length <= EPS:
+        dx, dz, b = 1.0, 0.0, (a[0] + od(0), a[1])
+        widths = [(0.0, od(0)), (1.0, od(0))]
     else:
-        dx, dz, b = 1.0, 0.0, (a[0] + t.od, a[1])
-    nx, nz = -dz * t.od / 2, dx * t.od / 2
-    return [(a[0] - nx, a[1] - nz), (b[0] - nx, b[1] - nz), (b[0] + nx, b[1] + nz),
-            (a[0] + nx, a[1] + nz)]
+        dx, dz = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        fractions = [0.0, 1.0]
+        if t.taper_node is not None and reach > EPS:
+            # Where the profile stops tapering, when that is along the tube.
+            f = (t.taper_length + t.taper_offset - at_node) / reach \
+                if t.taper_node == t.end else 1 - t.taper_length / reach
+            if EPS < f < 1 - EPS:
+                fractions.insert(1, f)
+        widths = [(f, od(f)) for f in fractions]
+    rows = []
+    for f, width in widths:
+        w = width / 2
+        c = (a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]))
+        rows.append(((c[0] + dz * w, c[1] - dx * w), (c[0] - dz * w, c[1] + dx * w)))
+    # `rows` hold (right-hand, left-hand) points; the outline runs along one side and back.
+    return [r[0] for r in rows] + [r[1] for r in reversed(rows)]
 
 
 def hidden_by(segments: list[Segment], covers: list[list[Point]]) -> list[Segment]:

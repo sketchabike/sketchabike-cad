@@ -20,7 +20,7 @@ LINES = ("Copyright (C) 2026 Reagen Ward", "SPDX-License-Identifier: GPL-2.0-or-
 
 # Each line's comment form, (before, after), by file type.
 HASH = ("# ", "")
-BY_SUFFIX = {".py": HASH, ".toml": HASH, ".sh": HASH, ".js": ("// ", ""),
+BY_SUFFIX = {".py": HASH, ".toml": HASH, ".txt": HASH, ".sh": HASH, ".js": ("// ", ""),
              ".css": ("/* ", " */"), ".html": ("<!-- ", " -->")}
 DEPLOY_NAMES = re.compile(r"(Caddyfile[^/]*|[^/]*Containerfile|Dockerfile)$")
 

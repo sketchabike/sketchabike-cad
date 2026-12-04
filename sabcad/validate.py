@@ -23,7 +23,7 @@ from sabcad.model import DesignWarning, Frame, SolveError, Vec3
 from sabcad.params import PARAMS, by_name
 from sabcad.solve import solve
 from sabcad.stay_tops import stay_top_warnings
-from sabcad.tapers import physical_length
+from sabcad.tapers import end_od, is_straight, od_at_point, physical_length
 
 _EPS = 1e-9  # mm: float slack on limits (inputs carry two decimals)
 _TUBES = tuple(p.name[:-5] for p in PARAMS if p.name.endswith("_wall"))
@@ -162,23 +162,68 @@ def _stay_ends(values: dict, bad: set) -> list[Problem]:
     return problems
 
 
-def _stay_tops_far_side(values: dict, bad: set) -> list[Problem]:
-    """Each seat stay overlaps the tube it joins by at least 1 mm (FR-5), on the tube's far
-    side too: there its overlap is the tube's OD + seat_stay_od - ss_overlap. The near side
-    is the ss_overlap input's lower bound, the same 1 mm."""
-    if "layout" in bad:
-        return []
+def _taper_names(values: dict, tube: str) -> tuple[str, ...]:
+    """The taper inputs of `tube`, when it is not straight; none when it is."""
+    if is_straight(values, tube):
+        return ()
+    return tuple(f"{tube}_taper_{k}" for k in ("end", "od", "length"))
+
+
+def _far_side(values: dict, receiving_od: float, stay_od: float,
+              names: tuple[str, ...]) -> list[Problem]:
+    """A seat stay overlaps the tube it joins by at least 1 mm (FR-5), on the tube's far
+    side too: there its overlap is the tube's OD + the stay's OD - ss_overlap, each at the
+    joint (the stay's at its top end, the tube's where the stays join it). The near side is
+    the ss_overlap input's lower bound, the same 1 mm."""
     tube = LAYOUTS[values["layout"]].receiving_tube
-    names = ("ss_overlap", f"{tube}_od", "seat_stay_od")
-    if bad.intersection(names):
-        return []
     least = by_name("ss_overlap").minimum
-    limit = values[f"{tube}_od"] + values["seat_stay_od"] - least
+    limit = receiving_od + stay_od - least
     if values["ss_overlap"] <= limit + _EPS:
         return []
     return [Problem(names, f"Seat stay overlap must be at most {_fmt(limit)} mm, so each seat "
                            f"stay overlaps the {tube.replace('_', ' ')} it joins by at least "
                            f"{_fmt(least)} mm on the tube's far side ({', '.join(names)}).")]
+
+
+def _far_side_names(values: dict, tube: str) -> tuple[str, ...]:
+    return ("ss_overlap", f"{tube}_od", "seat_stay_od", *_taper_names(values, "seat_stay"),
+            *_taper_names(values, tube))
+
+
+def _stay_tops_far_side(values: dict, bad: set) -> list[Problem]:
+    """The far-side overlap check (FR-5) from the inputs alone, for a straight receiving
+    tube; one that tapers is checked after the solve, where the stays join it
+    (_far_side_after_solve)."""
+    if "layout" in bad:
+        return []
+    tube = LAYOUTS[values["layout"]].receiving_tube
+    stay_taper = [f"seat_stay_taper_{k}" for k in ("end", "od", "length")]
+    receiver_taper = [f"{tube}_taper_{k}" for k in ("end", "od", "length")]
+    if bad.intersection(("ss_overlap", f"{tube}_od", "seat_stay_od", *stay_taper,
+                         *receiver_taper)):
+        return []
+    if not is_straight(values, tube):
+        return []
+    return _far_side(values, values[f"{tube}_od"], end_od(values, "seat_stay", "top"),
+                     _far_side_names(values, tube))
+
+
+def _receiving_od(values: dict, frame: Frame) -> float:
+    """The receiving tube's OD where the seat stays join it: its profile at the stay top
+    node's place on its centre line."""
+    tube = next(t for t in frame.tubes
+                if t.name == LAYOUTS[values["layout"]].receiving_tube)
+    return od_at_point(frame.nodes, tube, frame.nodes["ss_top"])
+
+
+def _far_side_after_solve(values: dict, frame: Frame) -> list[Problem]:
+    """The far-side overlap check for a receiving tube that tapers (FR-5): its OD at the
+    joint needs the solved frame. A straight one was checked from the inputs."""
+    tube = LAYOUTS[values["layout"]].receiving_tube
+    if is_straight(values, tube):
+        return []
+    return _far_side(values, _receiving_od(values, frame), end_od(values, "seat_stay", "top"),
+                     _far_side_names(values, tube))
 
 
 def _post_solve(values: dict, frame: Frame) -> list[Problem]:
@@ -209,6 +254,7 @@ def _post_solve(values: dict, frame: Frame) -> list[Problem]:
         problems += _stays_clear_seat_tube(values, frame)
     problems += dropout_problems(values, frame)
     problems += _tapers_too_long(values, frame)
+    problems += _far_side_after_solve(values, frame)
     return problems
 
 
@@ -321,11 +367,21 @@ def dropout_problems(values: dict, frame: Frame) -> list[Problem]:
 def _stays_clear_seat_tube(values: dict, frame: Frame) -> list[Problem]:
     """Hellenic seat stays pass the seat tube without touching it (FR-5): the shortest
     3D distance between each stay's centre line and the seat tube's centre line (segments,
-    node to node) is at least (seat_tube_od + seat_stay_od) / 2."""
+    node to node) is at least half the sum of the two tubes' ODs at the points where they
+    are closest (the stay's with its taper, the seat tube's with its own)."""
     n = frame.nodes
-    need = (values["seat_tube_od"] + values["seat_stay_od"]) / 2
-    gap = min(segment_distance(n[f"ss_top_{s}"], n[f"ss_dropout_{s}"],
-                               n["bb"], n["seat_tube_top"]) for s in "lr")
+    seat_tube = next(t for t in frame.tubes if t.name == "seat_tube")
+    worst = None
+    for side in "lr":
+        stay = next(t for t in frame.tubes if t.name == f"seat_stay_{side}")
+        top, dropout = n[f"ss_top_{side}"], n[f"ss_dropout_{side}"]
+        s, t, gap = segment_closest(top, dropout, n["bb"], n["seat_tube_top"])
+        on_stay = tuple(a + s * (b - a) for a, b in zip(top, dropout))
+        on_tube = tuple(a + t * (b - a) for a, b in zip(n["bb"], n["seat_tube_top"]))
+        need = (od_at_point(n, seat_tube, on_tube) + od_at_point(n, stay, on_stay)) / 2
+        if worst is None or gap - need < worst[0] - worst[1]:
+            worst = gap, need
+    gap, need = worst
     if gap >= need - _EPS:
         return []
     # The overlap and the top tube's OD set the stays' spacing at the top (FR-5a).
@@ -338,8 +394,14 @@ def _stays_clear_seat_tube(values: dict, frame: Frame) -> list[Problem]:
 
 
 def segment_distance(p0: Vec3, p1: Vec3, q0: Vec3, q1: Vec3) -> float:
-    """Shortest distance between the segments p0-p1 and q0-q1 (closest points by
-    clamping; Ericson, Real-Time Collision Detection, 5.1.9)."""
+    """Shortest distance between the segments p0-p1 and q0-q1."""
+    return segment_closest(p0, p1, q0, q1)[2]
+
+
+def segment_closest(p0: Vec3, p1: Vec3, q0: Vec3, q1: Vec3) -> tuple[float, float, float]:
+    """(s, t, distance) of the closest points p0 + s(p1 - p0) and q0 + t(q1 - q0) of two
+    segments, s and t in [0, 1] (closest points by clamping; Ericson, Real-Time Collision
+    Detection, 5.1.9)."""
     def dot(a, b):
         return sum(x * y for x, y in zip(a, b))
 
@@ -353,7 +415,7 @@ def segment_distance(p0: Vec3, p1: Vec3, q0: Vec3, q1: Vec3) -> float:
     a, e, f = dot(d1, d1), dot(d2, d2), dot(d2, r)
     eps = 1e-12
     if a <= eps and e <= eps:  # both segments are points
-        return math.dist(p0, q0)
+        return 0.0, 0.0, math.dist(p0, q0)
     if a <= eps:  # p is a point: closest point on q
         s, t = 0.0, clamp(f / e)
     else:
@@ -368,10 +430,11 @@ def segment_distance(p0: Vec3, p1: Vec3, q0: Vec3, q1: Vec3) -> float:
             if t < 0 or t > 1:  # clamp t and recompute s for that end of q
                 t = clamp(t)
                 s = clamp((b * t - c) / a)
-    return math.dist([x + s * y for x, y in zip(p0, d1)], [x + t * y for x, y in zip(q0, d2)])
+    return s, t, math.dist([x + s * y for x, y in zip(p0, d1)],
+                           [x + t * y for x, y in zip(q0, d2)])
 
 
-def _design_warnings(values: dict) -> tuple[DesignWarning, ...]:
+def _design_warnings(values: dict, frame: Frame) -> tuple[DesignWarning, ...]:
     """What is not invalid, but warned (FR-5, FR-5a), for valid values, in this order:
     chainstays that overhang the BB shell faces, by -cs_inset_bb (the solved spacing gives
     exactly that inset, PRD 5.4; exactly flush, inset 0, is no overhang); then the seat
@@ -386,8 +449,8 @@ def _design_warnings(values: dict) -> tuple[DesignWarning, ...]:
     tube = LAYOUTS[values["layout"]].receiving_tube
     warnings += stay_top_warnings(
         style=values["ss_top_style"], overlap=values["ss_overlap"],
-        stay_od=values["seat_stay_od"], receiving_od=values[f"{tube}_od"],
-        receiving_tube=tube)
+        stay_od=end_od(values, "seat_stay", "top"),
+        receiving_od=_receiving_od(values, frame), receiving_tube=tube)
     return tuple(warnings)
 
 
@@ -404,4 +467,4 @@ def check(values: dict) -> tuple[Frame | None, list[Problem]]:
     problems = _post_solve(values, frame)
     if problems:
         return None, problems
-    return replace(frame, warnings=_design_warnings(values)), []
+    return replace(frame, warnings=_design_warnings(values, frame)), []

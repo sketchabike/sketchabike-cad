@@ -290,9 +290,12 @@ IDs are stable; every test names the requirement it covers.
   distance between a seat stay's centre line (`ss_top` to `ss_dropout`) and the seat tube's
   centre line (`bb` to `seat_tube_top`, extension included) is less than
   (`seat_tube_od` + `seat_stay_od`)/2, i.e. the tubes touch or cross where the stays pass
-  the seat tube; reported against `ss_overlap`, `top_tube_od`, `ss_spacing_dropout`,
+  the seat tube (for tubes that taper, each tube's OD is taken where the two centre lines
+  are closest, and the worse side is reported); reported against `ss_overlap`, `top_tube_od`, `ss_spacing_dropout`,
   `hellenic_offset`, `seat_tube_od` and `seat_stay_od`; a chainstay inset the geometry
-  cannot reach, or chainstays too short or too wide for a defined joint (5.4). **[P]**
+  cannot reach, or chainstays too short or too wide for a defined joint (5.4), the
+  chainstay OD there being its OD at the BB end (`chainstay_taper_od` when it tapers at
+  `bb`). **[P]**
   Also invalid **[U]**: the front axle's horizontal distance ahead of
   the BB centre is not greater than `front_wheel_radius` (the front wheel would hit the BB
   and down tube); reported against `top_tube_length` and the front-end inputs. This catches
@@ -308,7 +311,11 @@ IDs are stable; every test names the requirement it covers.
   lower bound (FR-5a), refused by its range check. A stay can also pass the tube's far side:
   its overlap is then receiving tube OD + `seat_stay_od` − `ss_overlap`, so an `ss_overlap`
   above that tube's OD + `seat_stay_od` − 1 is refused, naming `ss_overlap`, that tube's OD
-  and `seat_stay_od` (43.6 mm at the defaults) **[U]**.
+  and `seat_stay_od` (43.6 mm at the defaults) **[U]**. The stay's OD there is its OD at
+  its top end (`seat_stay_taper_od` when it tapers at `top`), and the tube's is its OD where
+  the stays join it, its profile at the stay top node's place on its centre line; for a tube
+  that tapers that needs the solved frame, so the check runs after the solve, with the same
+  text and the taper inputs also named **[P]**.
   And **[P]**, for a tube that tapers (5.2): a `<t>_wall` of at least half `<t>_taper_od`
   (the bore would close at the taper's end), "{Wall label} must be less than half the end
   diameter (<t>_wall, <t>_taper_od)."; and a `<t>_taper_length` longer than the tube's
@@ -330,6 +337,7 @@ IDs are stable; every test names the requirement it covers.
     (`vertical_hanger`, `vertical`), and the slot refuses it below about 28°, i.e. a
     `bb_drop`/`chainstay_length` above about 0.73 for that slot. The `track` slot is level and
     rearward, so these figures do not apply to it.
+  - The band the slot is measured against follows the tube's profile (FR-11) **[P]**.
   - Not rules: the slot against the hanger (both are constants), and a stay over the hanger
     eye (the hole is cut last). FR-5's rule that a stay end lies within its plate is
     unchanged. The dropouts add no warning: a plate too thick for its stay to hide shows in
@@ -360,6 +368,11 @@ IDs are stable; every test names the requirement it covers.
     designs need keeping **[P]**.
 
 - FR-5a. Seat stay tops, piece 1 of 3 **[U]** / **[P]**:
+  - Every OD here is read where it applies **[P]**: the stay's at its top end (its
+    `seat_stay_taper_od` when `seat_stay_taper_end` is `top`, else `seat_stay_od`), for the
+    spacing, the cap reach, the tip and both warnings; the receiving tube's at the joint,
+    its profile (5.2) at the stay top node's place on its centre line. Straight tubes have
+    one OD, so nothing changes for them.
   - The stays' overlap on the tube they join becomes a direct input, replacing
     `ss_spacing_top`; the centre spacing at the top becomes a derived number **[U]**. Overlap
     is measured sideways at the stay top: (receiving tube OD + `seat_stay_od`)/2 − spacing/2.
@@ -424,6 +437,11 @@ IDs are stable; every test names the requirement it covers.
     default); and `plate`, the plate above, unchanged, at both ends. Each end's style is a
     choice input (5.2). Thru-axle, UDH, the horizontal road dropout and a rear-facing front
     end are a later piece (section 8).
+  - Where a stay or blade tapers (5.2), its OD at the tang is its OD at its dropout end,
+    where it stops (`taper_od` when it tapers at the dropout end): the tang radius is
+    min(0.35 x that OD, the hidden limit), and the hidden limit uses it too **[P]**. The tube's
+    side-plane band, which hides the dropout's lines (FR-19), is its profile polygon, not a
+    rectangle: 4 points, or 6 when the taper ends along the tube **[P]**.
   - The joint is a tang that the stay or blade slides over **[U]**. Stays and blades are cut
     back in 3D only (3D conventions), and no node moves, so no number changes with the style
     **[U]**; nor do pages 1 and 2 (FR-19) **[U]**, or any warning (FR-5) **[P]**.
