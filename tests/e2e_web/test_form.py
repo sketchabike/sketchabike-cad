@@ -32,8 +32,9 @@ pytestmark = pytest.mark.web
 
 def unit_label(p) -> str:
     """The form's field label, "<label> (<unit>)", or the label alone (FR-1, FR-27); the page
-    builds it in app.js, so the test states it independently."""
-    return f"{p.label} ({p.unit})" if p.unit else p.label
+    builds it in app.js, so the test states it independently. The Tapers grid's inputs are
+    named by the full label alone (aria-label; the unit is in its column header, FR-33)."""
+    return p.label if p.group == "Tapers" else f"{p.label} ({p.unit})" if p.unit else p.label
 
 SEAT_ANGLE = "Seat tube angle (deg)"
 HEAD_ANGLE = "Head tube angle (deg)"
@@ -102,7 +103,7 @@ FORM = """() => [...document.querySelectorAll('#inputs details')].map((d) => ({
   group: d.querySelector('summary').textContent,
   open: d.open,
   fields: [...d.querySelectorAll('input, select')].map((e) => ({
-    label: e.labels.length === 1 ? e.labels[0].textContent : null,
+    label: e.labels.length === 1 ? e.labels[0].textContent : e.getAttribute('aria-label'),
     name: e.name,
     kind: e.localName === 'select' ? 'select' : e.type,
     value: e.value,
@@ -128,7 +129,7 @@ def _expected_field(p) -> dict:
 
 def test_form_matches_params(page, site):
     """FR-27, FR-15b, FR-11: the form is generated from PARAMS. Every input is there, in
-    the same groups and order, all groups open, labelled "label (unit)" (a hint is not
+    the same groups and order, all groups open but Tapers, labelled "label (unit)" (a hint is not
     part of the label),
     with the range and 0.01 step shown in the tooltip, and the hint, if any, on the
     tooltip's next line; numbers to two decimals, the design name as text, and each choice
@@ -137,7 +138,7 @@ def test_form_matches_params(page, site):
     what is typed reaches the core as typed and the core judges it."""
     page.goto(site)
     page.wait_for_selector("#inputs details")
-    expected = [{"group": g, "open": True,
+    expected = [{"group": g, "open": g != "Tapers",
                  "fields": [_expected_field(p) for p in PARAMS if p.group == g]}
                 for g in GROUPS]
     assert page.evaluate(FORM) == expected

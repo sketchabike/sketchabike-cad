@@ -185,7 +185,7 @@ button[aria-busy="true"] { cursor: progress; }
 
 .field.choice label { flex: 1 1 auto; }
 
-.field input, .field select {
+.field input, .field select, .taper-cell input, .taper-cell select {
   font: inherit;
   width: 100%;
   padding: 0.2rem 0.35rem;
@@ -202,15 +202,42 @@ button[aria-busy="true"] { cursor: progress; }
   margin-left: auto;
 }
 
-.field.number input {
+.field.number input, .taper-cell.number input {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.field input:focus, .field select:focus {
+.field input:focus, .field select:focus,
+.taper-cell input:focus, .taper-cell select:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
+
+/* The Tapers grid (FR-33): a row per tube, its name then its three controls, under column
+   headers; hairlines between the rows. On a phone (below) the headers go and each control
+   stacks under the name with its column's name beside it. */
+.taper-heads, .taper-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.7rem 4.3rem 4.3rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+}
+
+.taper-heads {
+  padding: 0 0 0.15rem;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.15;
+  align-items: end;
+}
+
+.taper-heads span:nth-child(n + 3) { text-align: right; }
+
+.taper-row { padding: 0.2rem 0; border-top: 1px solid var(--line); }
+.taper-heads + .taper-row { border-top: none; }
+.taper-cell { display: contents; }
+.taper-cap { display: none; }
 
 .form-failed, .load-failed { color: var(--bad); font-weight: 600; }
 
@@ -541,6 +568,19 @@ button[aria-busy="true"] { cursor: progress; }
     border-right: none;
     border-top: 1px solid var(--line);
   }
+
+  .taper-heads { display: none; }
+
+  .taper-row {
+    grid-template-columns: minmax(0, 1fr) 8rem;
+    row-gap: 0.15rem;
+    padding: 0.35rem 0 0.45rem;
+  }
+
+  .taper-name { grid-column: 1 / -1; font-weight: 600; }
+  .taper-cell { display: contents; }
+  .taper-cap { display: block; color: var(--muted); font-size: 0.82rem; }
+  .taper-cell.choice select { width: 100%; }
 
   .guide {
     position: fixed;

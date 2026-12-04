@@ -215,8 +215,13 @@ const isNumber = (p) => !p.choices && typeof p.default === 'number';
 const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 // One field per parameter of params.json (from sabcad.params, the one source), in its
-// group. Each group is a <details id="group-<slug>">, open; each field is
-// <input|select id="param-<name>" name="<name>">, labelled as the form labels it.
+// group. Each group is a <details id="group-<slug>">, open, except the Tapers group (closed:
+// most designs leave it as it is); each field is <input|select id="param-<name>"
+// name="<name>">, labelled as the form labels it. The Tapers group is a grid, one row per
+// tube (FR-33).
+const CLOSED_GROUPS = ['Tapers'];
+const TAPER_COLUMNS = ['Tapered end', 'End Ø (mm)', 'Taper length (mm)'];
+
 class Form {
   constructor(root, {params, groups}) {
     this.params = params;
@@ -231,13 +236,43 @@ class Form {
   }
 
   group(name, params) {
-    const details = element('details', {className: 'group', id: `group-${slug(name)}`, open: true});
+    const details = element('details', {
+      className: 'group', id: `group-${slug(name)}`, open: !CLOSED_GROUPS.includes(name)});
     details.dataset.group = name;
-    details.append(element('summary', {textContent: name}), ...params.map((p) => this.field(p)));
+    const rows = name === 'Tapers' ? this.taperRows(params) : params.map((p) => this.field(p));
+    details.append(element('summary', {textContent: name}), ...rows);
     return details;
   }
 
-  field(p) {
+  // The Tapers group: column headers, then a row per tube (its params come three in a row,
+  // in the order of TAPER_COLUMNS). Each cell carries its column's name for a phone, where
+  // the headers are hidden and the cells stack under the tube's name. A control is named by
+  // its parameter's full label.
+  taperRows(params) {
+    const heads = element('div', {className: 'taper-heads'});
+    heads.setAttribute('aria-hidden', 'true');
+    heads.append(element('span'),
+                 ...TAPER_COLUMNS.map((text) => element('span', {textContent: text})));
+    const rows = [];
+    for (let i = 0; i < params.length; i += 3) {
+      const row = element('div', {className: 'taper-row'});
+      row.append(element('span', {
+        className: 'taper-name', textContent: params[i].label.replace(/ tapered end$/, '')}));
+      params.slice(i, i + 3).forEach((p, column) => {
+        const input = this.control(p);
+        input.setAttribute('aria-label', p.label);
+        const cell = element('div', {className: `taper-cell ${p.choices ? 'choice' : 'number'}`});
+        cell.append(element('span', {className: 'taper-cap', textContent: TAPER_COLUMNS[column]}),
+                    input);
+        row.append(cell);
+      });
+      rows.push(row);
+    }
+    return [heads, ...rows];
+  }
+
+  // The input or list for one parameter, registered under its name.
+  control(p) {
     const id = `param-${p.name}`;
     let input;
     if (p.choices) {
@@ -256,6 +291,12 @@ class Form {
     }
     Object.assign(input, {id, name: p.name});
     this.fields.set(p.name, input);
+    return input;
+  }
+
+  field(p) {
+    const input = this.control(p);
+    const id = input.id;
     const kind = p.choices ? 'choice' : isNumber(p) ? 'number' : 'wide';
     const row = element('div', {className: `field ${kind}`});
     row.append(element('label', {htmlFor: id, textContent: p.unit ? `${p.label} (${p.unit})` : p.label}),

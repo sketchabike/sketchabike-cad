@@ -1,0 +1,160 @@
+# Copyright (C) 2026 Reagen Ward
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""The Tapers section of the input panel (PRD FR-33, with FR-15b and FR-13).
+
+It is closed on load; its fields are a grid of one row per tube (name, tapered end, end
+diameter, taper length) whose inputs keep their ids and their full labels; on a phone each
+tube's fields stack under its name. Typing in it updates the drawing like any other input,
+and a version-4 design file loaded and saved again is written as version 5.
+"""
+
+import json
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/: pdf_tools
+
+from conftest import core_text, download, field, open_ready, retype, wait_text
+from playwright.sync_api import expect
+from test_files import load, shown
+from test_form import core_side_svg, dom_items, svg_items
+
+from sabcad.design_io import to_json
+from sabcad.params import PARAMS, defaults
+
+pytestmark = pytest.mark.web
+
+TUBES = ("top_tube", "down_tube", "seat_tube", "chainstay", "seat_stay", "fork_blade",
+         "steerer", "head_tube")
+BY_NAME = {p.name: p for p in PARAMS}
+GROUPS = "#inputs details.group"
+ROWS = "#group-tapers .taper-row"
+SIDE = "#view-side svg"
+
+
+def side(page) -> list:
+    return dom_items(page.locator(SIDE))
+
+
+def side_is(page, values: dict) -> list:
+    """Wait (up to 30 s) until the Side drawing is the core's for `values`; return it."""
+    expected = svg_items(core_side_svg(values))
+    deadline = time.monotonic() + 30
+    while (got := side(page)) != expected and time.monotonic() < deadline:
+        page.wait_for_timeout(200)
+    assert got == expected
+    return got
+
+
+def test_tapers_closed_on_load(page, site):
+    """FR-33: the Tapers group is the last group and starts closed; every other group is
+    open. Opening it shows its fields."""
+    open_ready(page, site)
+    groups = page.locator(GROUPS).evaluate_all("(g) => g.map((d) => [d.dataset.group, d.open])")
+    assert groups[-1] == ["Tapers", False]
+    assert len(groups) > 1 and all(is_open for _, is_open in groups[:-1])
+    expect(page.locator(ROWS).first).to_be_hidden()
+    page.locator("#group-tapers > summary").click()
+    expect(page.locator(ROWS).first).to_be_visible()
+
+
+def test_tapers_grid_rows(page, site):
+    """FR-33, FR-15b: eight rows in the order top tube ... head tube, each with a name and
+    three inputs (tapered end, end diameter, taper length) whose accessible names are the
+    full labels and whose ids are param-<name>; the grid has column headers, and the number
+    inputs keep their range tooltip."""
+    open_ready(page, site)
+    page.locator("#group-tapers > summary").click()
+    rows = page.locator(ROWS)
+    assert rows.count() == 8
+    for row, tube in zip(rows.all(), TUBES):
+        names = [f"{tube}_taper_end", f"{tube}_taper_od", f"{tube}_taper_length"]
+        ids = row.locator("select, input").evaluate_all("(e) => e.map((x) => x.id)")
+        assert ids == [f"param-{n}" for n in names]
+        for name in names:
+            label = BY_NAME[name].label
+            assert field(page, label).get_attribute("id") == f"param-{name}"
+        tube_name = BY_NAME[names[0]].label.removesuffix(" tapered end")
+        assert row.locator(".taper-name").text_content() == tube_name
+    heads = page.locator("#group-tapers .taper-heads").inner_text().lower()
+    for text in ("tapered end", "end ø (mm)", "taper length (mm)"):
+        assert text in heads
+    od = BY_NAME["seat_stay_taper_od"]
+    assert page.locator("#param-seat_stay_taper_od").get_attribute("title") == (
+        f"{od.minimum:g} to {od.maximum:g} {od.unit}, in steps of {od.step:g}")
+
+
+def test_editing_taper_updates_drawing(page, site):
+    """FR-28: a taper length of 0 makes the seat stay straight: the Side drawing is the
+    core's for those values and has fewer outline lines than the tapered default."""
+    open_ready(page, site)
+    before = side(page)
+    assert before == svg_items(core_side_svg(defaults()))
+    page.locator("#group-tapers > summary").click()
+    retype(field(page, BY_NAME["seat_stay_taper_length"].label), "0")
+    values = {**defaults(), "seat_stay_taper_length": 0.0}
+    wait_text(page, "#numbers", core_text(values))
+    page.wait_for_function(
+        "(n) => document.querySelectorAll('#view-side svg *').length < n", arg=len(before))
+    after = side_is(page, values)
+    assert len(after) < len(before)
+
+
+def test_phone_layout_stacks(page, site):
+    """FR-33: at 390 x 844 each tube's fields stack under its name and no input is wider
+    than the panel."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    open_ready(page, site)
+    page.locator("#group-tapers > summary").click()
+    panel = page.locator("#inputs").bounding_box()
+    assert page.locator("#inputs").evaluate("(e) => e.scrollWidth <= e.clientWidth")
+    assert page.locator(ROWS).count() == 8
+    for row in page.locator(ROWS).all():
+        name = row.locator(".taper-name").bounding_box()
+        bottom = name["y"] + name["height"]
+        for control in row.locator("select, input").all():
+            box = control.bounding_box()
+            assert box["x"] >= panel["x"] - 1
+            assert box["x"] + box["width"] <= panel["x"] + panel["width"] + 1
+            assert box["y"] >= bottom - 1, "fields stack under the name"
+            bottom = box["y"] + box["height"]
+    expect(page.locator("#group-tapers .taper-heads")).to_be_hidden()
+
+
+def _v4_file(tmp_path):
+    """A version-4 file, the defaults without taper keys as format 4 wrote them, and the
+    values it migrates to: every taper straight."""
+    values = {k: v for k, v in defaults().items() if "_taper_" not in k}
+    path = tmp_path / "old.sabcad.json"
+    path.write_text(json.dumps({"format_version": 4, "values": values}), encoding="utf-8")
+    migrated = dict(defaults())
+    for tube in TUBES:
+        migrated[f"{tube}_taper_length"] = 0.0
+        migrated[f"{tube}_taper_od"] = defaults()[f"{tube}_od"]
+    return path, migrated
+
+
+def test_v4_file_round_trip(page, site, tmp_path):
+    """FR-13, FR-30: a version-4 file loads straight, saves as format 5, and loading the
+    saved file gives the same drawing."""
+    path, migrated = _v4_file(tmp_path)
+    open_ready(page, site)
+    load(page, path)
+    wait_text(page, "#numbers", core_text(migrated))
+    page.wait_for_function(
+        "() => document.getElementById('param-seat_stay_taper_length').value === '0.00'")
+    first = side_is(page, migrated)
+    saved = Path(download(page, "Save JSON").path())
+    text = saved.read_text(encoding="utf-8")
+    assert json.loads(text)["format_version"] == 5
+    assert text == to_json(migrated)
+    page.goto(site)
+    wait_text(page, "#numbers", core_text(migrated))
+    load(page, saved)
+    wait_text(page, "#numbers", core_text(migrated))
+    assert shown(page)["seat_stay_taper_length"] == "0.00"
+    side_is(page, migrated)

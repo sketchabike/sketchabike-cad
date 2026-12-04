@@ -579,7 +579,13 @@ IDs are stable; every test names the requirement it covers.
     choice, and the design receives the key: `layout` "Diamond", "Hellenic"; `ss_top_style`
     "Capped", "Butted"; the dropout styles' labels of 5.2 (FR-11). The labels live beside
     the choices in `sabcad.params`, the one source, and only where choices are shown
-    **[P]**. `design_name` is a text input.
+    **[P]**. `design_name` is a text input. The web form's Tapers group (5.2) is the last
+    group and is closed on load (every other group is open). Its fields are a grid, one row
+    per tube in the order top tube, down tube, seat tube, chainstay, seat stay, fork blade,
+    steerer, head tube: the tube's name, then its tapered end (a list), end diameter and taper
+    length, under the column headers "Tapered end", "End Ø (mm)" and "Taper length (mm)".
+    Each input keeps `id="param-<name>"`, its range tooltip and its accessible name, the
+    parameter's full label ("Seat stay end diameter") **[P]**.
   - FR-15c. The design name: `<name>` in a file name is `design_name` with every character
     other than letters, digits, `-` and `_` replaced by `_` (`safe_name`); a name that is
     empty or only `_` after this is invalid (FR-5). The web page names its downloads
@@ -892,6 +898,9 @@ from a link with nothing to install.
 - FR-33. Guide, footer, layout and browsers **[U]** / **[P]**:
   - Breakpoints (viewport width in CSS px): desktop above 1000; narrow desktop above 700 up
     to 1000; phone 700 and below.
+  - The Tapers group (FR-15b) is closed on load and shown as a grid of one row per tube. On a
+    phone each tube's fields stack under its name, each with its column's name beside it, and
+    the column headers are hidden. No input overflows the panel at 390 px **[P]**.
   - A choice input's list is as wide as its longest label. When the row is too narrow for the
     name and the list, the list drops under its name. Every option's full label is visible at
     every width down to 320 px **[P]**.
