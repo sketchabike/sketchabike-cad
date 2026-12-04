@@ -312,13 +312,17 @@ def title_block_items(title: TitleBlock, x0: float, y0: float, width: float,
 # --- 1:1 page --------------------------------------------------------------------
 
 
-def layout_page(views: list[View], title: TitleBlock) -> Page:
-    """Place views left to right above the title block; size the page (FR-21)."""
+def layout_page(views: list[View], title: TitleBlock, below: tuple[str, ...] = ()) -> Page:
+    """Place views left to right above the title block; size the page (FR-21). The views named
+    in `below` make a second row under the others, VIEW_GAP lower."""
     if not views:
         raise ValueError("a page needs at least one view")
-    boxes = [v.bbox() for v in views]
-    content_w = sum(b[2] - b[0] for b in boxes) + VIEW_GAP * (len(views) - 1)
-    content_h = max(b[3] - b[1] for b in boxes)
+    rows = [[v for v in views if v.name not in below], [v for v in views if v.name in below]]
+    rows = [r for r in rows if r]
+    sizes = [[v.bbox() for v in row] for row in rows]
+    content_w = max(sum(b[2] - b[0] for b in row) + VIEW_GAP * (len(row) - 1) for row in sizes)
+    content_h = (sum(max(b[3] - b[1] for b in row) for row in sizes)
+                 + VIEW_GAP * (len(rows) - 1))
 
     width = _round_up(max(content_w, title_min_width(title)) + 2 * MARGIN)
     band = title_height(title, width - 2 * MARGIN)
@@ -329,11 +333,13 @@ def layout_page(views: list[View], title: TitleBlock) -> Page:
         )
 
     items = title_block_items(title, MARGIN, MARGIN, width - 2 * MARGIN)
-    x = MARGIN
     base = MARGIN + band
-    for view, (xmin, ymin, xmax, _) in zip(views, boxes):
-        items += [translate(i, x - xmin, base - ymin) for i in view.items]
-        x += xmax - xmin + VIEW_GAP
+    for row, boxes in zip(reversed(rows), reversed(sizes)):  # the lower row first
+        x = MARGIN
+        for view, (xmin, ymin, xmax, _) in zip(row, boxes):
+            items += [translate(i, x - xmin, base - ymin) for i in view.items]
+            x += xmax - xmin + VIEW_GAP
+        base += max(b[3] - b[1] for b in boxes) + VIEW_GAP
     return Page(width, height, items)
 
 

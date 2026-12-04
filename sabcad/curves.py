@@ -86,7 +86,12 @@ def _cross(u: Vec3, v: Vec3) -> Vec3:
 
 def path_of(nodes: dict, tube: Tube) -> Path:
     """The tube's centre line, from its dropout node (`tube.end`) to its far node
-    (`tube.start`). BendError if its bends do not fit."""
+    (`tube.start`). BendError if its bends do not fit. A wrap-around seat stay (`wrap_radius`)
+    is one tube, so its path is the whole wrap, from its dropout node to the other one
+    (sabcad.wrap.tube_path); WrapError if the wrap does not fit."""
+    if tube.wrap_radius:
+        from sabcad.wrap import tube_path  # wrap uses this module
+        return tube_path(nodes, tube)
     a, b = nodes[tube.end], nodes[tube.start]
     if not tube.bends:
         return centre_line(a, b, [], (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
@@ -111,7 +116,7 @@ def leg_direction(nodes: dict, tube: Tube, *, at_dropout: bool) -> Vec3:
     butt plane, the joint on the BB shell) follows this direction, not the chord's: they
     differ by about atan(offset / leg length). BendError if the tube's bends do not fit."""
     a, b = nodes[tube.end], nodes[tube.start]
-    if not tube.bends:
+    if not tube.bends and not tube.wrap_radius:
         near, far = (a, b) if at_dropout else (b, a)
         length = math.dist(near, far)
         return tuple((f - n) / length for n, f in zip(near, far))

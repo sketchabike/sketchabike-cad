@@ -708,6 +708,16 @@ IDs are stable; every test names the requirement it covers.
     change, byte for byte. A tube's two sides are built from their own nodes and bends, the
     right the mirror of the left. The page's engine builds the same sweep as the native one
     (volume within 0.5 mm³, bounding box within 0.001 mm).
+  - A wrap-around seat stay (FR-5a) is ONE swept tube **[P]**: the same ring sweep along the
+    whole wrap, from the left dropout end through the left join, the ring and the right join
+    to the right dropout end, hollow, built once (the part is the left stay's, and there is no
+    right one). Each end is a dropout end as any stay's: the tube ends square to its end leg at
+    its tang, bore open, or at its node with `plate`; there is no top, so no cap, butt cut or
+    mitre. Each side tapers from its own dropout end, the profile measured along the developed
+    length from the nearer end, so the ring is at the large diameter. The volume is the shell
+    area times the developed length less the two tangs (the tapers by their frusta), within
+    0.2 %, and the extents are the drawings'. The page's engine builds it with the same
+    facets as the native one. A design without a wrap is unchanged, byte for byte.
 
   The
   BB shell is solid (no wall input); the crown is a box 20 mm along the steering axis, 30 mm
@@ -852,6 +862,12 @@ IDs are stable; every test names the requirement it covers.
   corner that reaches farther, at the tip's place along the axis. That is the corner itself
   unless the tip lies on the mitre into the receiving tube, which the true-length view does not
   draw. For a square end it starts on the dimension's side **[P]**.
+  A wrap-around seat stay (FR-5a) is drawn as one tube **[P]**: its first half from the axle,
+  the stay, the join and half the ring, to the ring's front, where a half circle of the tube's
+  radius closes the outline (the tube seen end-on; the other half lies exactly over this
+  one). It is nearer the viewer than the seat tube, so the seat tube's outline lines are
+  hidden where the wrap covers them; its centre line is the projected centre line. The stay is
+  not trimmed to the seat tube, and no tip is shown. The top tube's dimension clears it.
   Dimension text **[U]** (from the builder drawings the author supplied, 2026-12-02): every
   linear dimension's text runs parallel to its dimension line, centred along it and just
   outside it, turned so it reads left to right or bottom to top (never upside down); a
@@ -917,6 +933,27 @@ IDs are stable; every test names the requirement it covers.
   the tube from the dropout node), offset, plane, radius, turn, and the tube's developed and
   chord lengths. The chord lengths are shown there and not in the title block (FR-21), whose
   tube lengths are the developed lengths. A design with no bends has no table.
+  A wrap-around seat stay (FR-5a) changes page 3 so **[P]**:
+  - the plan draws the whole wrap tube as one centre line and outline, from one dropout end
+    to the other, ring included, and the dropout view's stub follows its first half;
+  - the stay's true-length view is the developed strip of the whole tube (its developed
+    length, "Seat stay tube, true 3D", dimensioned once; a tick at the start and end of each
+    arc: the join, the ring and the other join, and any seat stay bend; the profile of a
+    taper at both ends), with no angle to horizontal, no length to tip and no cap angle;
+  - below the strip, a view for each plane the seat stay's bends are in, as above, along the
+    chord to the join's corner V, and then the wrap's own views, each true shape in the plane
+    of its arc and stating its radius and turn ("Join: R<ρ>mm, turn <θ>°", "Ring: R<s/2>mm,
+    turn 180.0°"): the join (x along the stay's last leg, y toward the ring, with the leg, the
+    arc and the ring's tangent going on) and the ring (looking down the seat tube, front to
+    the right, the rider's left up, its diameter, the stays' spacing at the top,
+    dimensioned);
+  - the bend table lists, after any seat stay bends, "Join 1", "Ring" and "Join 2" (the join,
+    the ring, the other join): their arc start and end (mm along the whole tube from the left
+    dropout node), radius (ρ, s/2, ρ) and turn (θ, 180, θ), and the tube's developed length;
+    position, offset, plane and chord are "-", as the chord of every row of that tube;
+  - the strip (and the table, on the page) go in a second row under the other views, since
+    the whole wrap is a metre or more long; the Rear tab does the same. No other design's
+    layout changes.
 - FR-20. Every 1:1 page (pages 2 and 3; the overview per FR-17, the cut list per FR-35) carries a 100 mm scale-check ruler, the note "Print at 100 % / actual
   size", and a title block: design name, date, layout, the product name and tool version, and the derived numbers. **[P]**
   The title block's fourth line reads `Sketch-A-Bike CAD <version>` (for example
@@ -947,7 +984,12 @@ IDs are stable; every test names the requirement it covers.
   point of a mitred end." All its text is 3 mm, the title block's size on that page; it is never
   smaller, and a cell too long for its column wraps at its spaces within the cell. The table
   has one row for each of the seat tube, top tube, down tube, head tube, chainstay (Qty 2),
-  seat stay (Qty 2), fork blade (Qty 2) and steerer, the left and right sharing a row, and these
+  seat stay (Qty 2), fork blade (Qty 2) and steerer, the left and right sharing a row (a
+  wrap-around seat stay, FR-5a, is one tube: ONE row "Seat stay wrap", Qty 1, in place of the
+  seat stays' row, its C-C the whole wrap's developed length, its cut length that less a tang
+  at each end, End A and End B both `square at tang` (`square` with `plate`), no twist, and
+  its Bends the join, the ring and the other join, after any seat stay bend, as the bend
+  table's; a taper reads `<end> over <length> mm (both ends)`), and these
   columns, in order:
   - Tube; Qty; Size, `Ø<od>×<wall>`, or `Ø<od>→<taper od>×<wall>` for a tapered tube (the PDF's
     font has no arrow, so it draws "->" there); Taper, `<end> over <length> mm` or `—`;

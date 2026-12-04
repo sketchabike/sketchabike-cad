@@ -46,12 +46,14 @@ from sabcad.drawing.primitives import (
     Polyline,
     Text,
     View,
+    arc_points,
     bbox,
     item_points,
     text_box,
 )
 from sabcad.curves import path_of, polyline
 from sabcad.model import Frame
+from sabcad.wrap import half_path
 
 # Dimension placement, mm from the feature (chosen by visual check of the drawn page at
 # 3.5 mm text). The offsets of dimensions whose label sits between the line and a tube
@@ -188,9 +190,12 @@ class _Curved(_Body):
         for s in keep:
             t = project(path.tangent_at(s))
             norm = math.hypot(*t)
-            if norm < 1e-9:
+            if norm < 1e-9 and samples and s == keep[-1]:  # the tube turns back: the limit
+                tangent = samples[-1][2]
+            elif norm < 1e-9:
                 raise ValueError("a bent tube seen end-on cannot be drawn in this view")
-            tangent = (t[0] / norm, t[1] / norm)
+            else:
+                tangent = (t[0] / norm, t[1] / norm)
             x, y = project(path.point_at(s))
             samples.append((s, (x - origin[0], y - origin[1]), tangent))
         if reverse:
@@ -271,6 +276,8 @@ def _tube_body(frame: Frame, tube, a: Point, b: Point, f0: float = 0.0,
     the side, 0, 1: the plan), from a (its far node) to b (its dropout node); else, or when
     not `curved`, along the line from a to b, with its profile along its developed length."""
     from sabcad.tapers import outline_profile
+    if tube.wrap_radius and curved:
+        return _wrap_body(frame, tube, axes)
     profile = outline_profile(frame, tube, f0, f1)
     if tube.bends and curved:
         path = path_of(frame.nodes, tube)
@@ -279,6 +286,72 @@ def _tube_body(frame: Frame, tube, a: Point, b: Point, f0: float = 0.0,
     length = math.dist(a, b)
     return _Body(a, b, tube.od / 2,
                  None if profile is None else [(f * length, od / 2) for f, od in profile])
+
+
+def _wrap_body(frame: Frame, tube, axes: tuple[int, int]) -> _Curved:
+    """A wrap-around seat stay (sabcad.wrap) seen along the axis not in `axes`: in the side
+    view (0, 2) its first half, the stay, the join and half the ring (`wrap.half_path`), from
+    the tube's far end, the ring's front, to its dropout node; the other half, mirrored, lies
+    over it. In the plan (0, 1) the whole tube, the two halves being apart there. The profile
+    is the tube's: the taper at each dropout end, and the large diameter between."""
+    from sabcad.tapers import radii_along
+    path = path_of(frame.nodes, tube) if axes == (0, 1) else half_path(frame.nodes, tube)
+    profile = radii_along(frame, tube, 0.0, path.length)
+    return _Curved.of(path, lambda v: (v[axes[0]], v[axes[1]]), tube.od / 2, profile)
+
+
+def _wrap_cap(body: _Curved) -> Polyline:
+    """The front of a wrap's ring seen from the side, where the tube turns back: its end-on
+    section, a half circle of the tube's radius round the end of the centre line, on the side
+    away from the rest of the tube."""
+    (_, tip, (tx, ty)) = body.samples[0]  # the far end's tangent points back into the tube
+    bulge = math.degrees(math.atan2(-ty, -tx))
+    return Polyline(arc_points(tip, body.r_at(0.0), bulge - 90.0, bulge + 90.0), "outline")
+
+
+def _inside_polygon(p: Point, polygon: list[Point]) -> bool:
+    """Whether p is inside the polygon (even-odd rule)."""
+    inside = False
+    for (x0, y0), (x1, y1) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (y0 > p[1]) != (y1 > p[1]) and p[0] < x0 + (p[1] - y0) * (x1 - x0) / (y1 - y0):
+            inside = not inside
+    return inside
+
+
+def _hide_behind(lines: list, polygon: list[Point]) -> list:
+    """The straight `lines` less the parts inside `polygon`, a nearer tube's silhouette that
+    hides them: each line is cut where it crosses the polygon's edges, and the pieces whose
+    middle is inside are dropped."""
+    kept = []
+    for line in lines:
+        if not isinstance(line, Line):
+            kept.append(line)
+            continue
+        cuts = {0.0, 1.0}
+        for c, d in zip(polygon, polygon[1:] + polygon[:1]):
+            s = _crossing(line.a, line.b, c, d)
+            if s is not None and _on_segment(line.a, line.b, s, c, d):
+                cuts.add(s)
+        ordered = sorted(cuts)
+        for s0, s1 in zip(ordered, ordered[1:]):
+            if s1 - s0 < 1e-9:
+                continue
+            a = (line.a[0] + s0 * (line.b[0] - line.a[0]), line.a[1] + s0 * (line.b[1] - line.a[1]))
+            b = (line.a[0] + s1 * (line.b[0] - line.a[0]), line.a[1] + s1 * (line.b[1] - line.a[1]))
+            if not _inside_polygon(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), polygon):
+                kept.append(Line(a, b, line.style))
+    return kept
+
+
+def _wrap_silhouette(body: _Curved) -> list[Point]:
+    """The outline of a wrap's half seen from the side as one closed polygon: down one edge,
+    round the front's cap, and back up the other."""
+    left = [p for _, p in body.edge_points(1)]
+    right = [p for _, p in body.edge_points(-1)]
+    cap = list(_wrap_cap(body).points)  # from one edge's first point round to the other's
+    if math.dist(cap[0], left[0]) < math.dist(cap[0], right[0]):
+        cap.reverse()
+    return left + right[::-1] + cap
 
 
 def _t_on_body_edge(p0: Point, u: Point, receiver: _Body, toward: Point) -> float | None:
@@ -450,6 +523,7 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
         raise ValueError(f"no side drawing for layout {frame.layout!r}")
     stay_on = {"seat_tube": st, "top_tube": tt}[STAY_TOP_ON[frame.layout]]
     shell = (n["bb"], bb_shell_od / 2) if bb_shell_od else None
+    wrapped = bool(tubes["seat_stay_l"].wrap_radius)  # one tube, drawn to the ring's front
 
     items: list = []
     # Centre lines (FR-18, FR-22): full node-to-node lengths.
@@ -474,11 +548,13 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
     # Outlines (FR-18): edges at +-OD/2, trimmed at the joint they butt against.
     items += [
         Marked("OutlineHeadTube", _outline(ht, caps=(True, True))),
-        Marked("OutlineSeatTube", _outline(st, start=shell, caps=(False, True))),
+        Marked("OutlineSeatTube", _behind_wrap(_outline(st, start=shell, caps=(False, True)),
+                                               ss if wrapped else None)),
         Marked("OutlineTopTube", _outline(tt, start=st, end=ht)),
         Marked("OutlineDownTube", _outline(dt, start=shell, end=ht)),
         Marked("OutlineChainstay", _outline(cs, start=shell)),
-        Marked("OutlineSeatStay", _outline(ss, start=stay_on)),
+        Marked("OutlineSeatStay", _outline(ss) + [_wrap_cap(ss)] if wrapped
+               else _outline(ss, start=stay_on)),
         Marked("OutlineForkBlade", _outline(fb, caps=(True, False))),
     ]
     if shell:
@@ -496,8 +572,14 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
 
     radius = {"seat_tube": st.r, "head_tube": ht.r, "fork": fb.clearance,
               "chainstay": cs.clearance}
-    items += _dimensions(items, n, num, foot, rake, fwd, radius, text_size)
+    items += _dimensions(items, n, num, foot, rake, fwd, radius, text_size, wrapped)
     return View("side", break_dim_lines(items))
+
+
+def _behind_wrap(lines: list, wrap: _Curved | None) -> list:
+    """The seat tube's outline, less what a wrap-around seat stay's ring hides: the stay is
+    nearer the viewer than the seat tube."""
+    return lines if wrap is None else _hide_behind(lines, _wrap_silhouette(wrap))
 
 
 def _unit_between(a: Point, b: Point) -> Point:
@@ -531,10 +613,11 @@ def _chainstay_dim(ra: Point, bb: Point, r: float, size: float) -> list:
 
 
 def _dimensions(geometry: list, n: dict, num: dict, foot: Point, rake: float, fwd: Point,
-                radius: dict, size: float) -> list:
+                radius: dict, size: float, wrapped: bool = False) -> list:
     """FR-18 dimensions and angles, labelled in text of `size`; `radius` holds the radii
     of the tubes whose dimension labels sit beside them. Local ones first; stack, reach and
-    wheelbase then go outside the bounding box of everything drawn so far."""
+    wheelbase then go outside the bounding box of everything drawn so far. The top tube's goes
+    clear of a wrap-around seat stay's ring too (`wrapped`), which may stand above the top tube."""
     bb, ra, fa = n["bb"], n["rear_axle"], n["front_axle"]
     crown, top = n["crown_race"], n["head_tube_top"]
     sta = _deg_from_back(bb, n["seat_tube_top"])
@@ -542,7 +625,8 @@ def _dimensions(geometry: list, n: dict, num: dict, foot: Point, rake: float, fw
 
     # The TT dimension goes above the top tube, clear of everything at its two ends.
     ends = [p for item in geometry if isinstance(item, Marked)
-            and item.tag in ("OutlineSeatTube", "OutlineHeadTube", "OutlineSteerer")
+            and item.tag in ("OutlineSeatTube", "OutlineHeadTube", "OutlineSteerer",
+                             *(("OutlineSeatStay",) if wrapped else ()))
             for p in item_points(item)]
     tt_dir = _unit_between(n["st_tt"], n["tt_ht"])
     tt_up = (-tt_dir[1], tt_dir[0])

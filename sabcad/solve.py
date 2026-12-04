@@ -201,7 +201,8 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
     wrapped_path = _wrap_path(v, nodes) if wrapped else None
     for name, start, end, size in members:
         bends = tuple(b for _, b in curves.active(v, size)) if size in BENDABLE else ()
-        tube = Tube(name, start, end, v[f"{size}_od"], v[f"{size}_wall"], bends=bends)
+        tube = Tube(name, start, end, v[f"{size}_od"], v[f"{size}_wall"], bends=bends,
+                    wrap_radius=v["ss_wrap_radius"] if wrapped and size == "seat_stay" else 0.0)
         tubes.append(tube)
         chord = math.dist(nodes[start], nodes[end])
         numbers[f"tube_length:{name}"] = chord

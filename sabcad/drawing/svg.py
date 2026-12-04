@@ -91,17 +91,26 @@ def view_svg(view: View, margin: float = 10.0) -> str:
     )
 
 
-def combine_views(views: list[View], gap: float = 30.0) -> View:
-    """The views side by side, `gap` mm apart, all bottoms at y = 0; each is a Marked group."""
+def combine_views(views: list[View], gap: float = 30.0, below: tuple[str, ...] = ()) -> View:
+    """The views side by side, `gap` mm apart, all bottoms at y = 0; each is a Marked group.
+    The views named in `below` make a second row under the others, `gap` mm lower (a view too
+    long to sit beside the rest: a wrap-around seat stay's developed strip, sabcad.drawing.rear.
+    second_row); the lower row has its bottoms at y = 0."""
     if not views:
         raise ValueError("no views to combine")
+    rows = [[v for v in views if v.name not in below], [v for v in views if v.name in below]]
+    rows = [r for r in rows if r]
+    lift = 0.0
     items = []
-    cursor = 0.0
-    for view in views:
-        _require_items(view)
-        xmin, ymin, xmax, _ = view.bbox()
-        moved = [translate(i, cursor - xmin, -ymin) for i in view.items]
-        tag = "".join(c for c in view.name if c.isalnum()) or "View"
-        items.append(Marked(tag, moved))
-        cursor += xmax - xmin + gap
+    for row in reversed(rows):  # the lower row first
+        cursor, top = 0.0, 0.0
+        for view in row:
+            _require_items(view)
+            xmin, ymin, xmax, ymax = view.bbox()
+            moved = [translate(i, cursor - xmin, lift - ymin) for i in view.items]
+            tag = "".join(c for c in view.name if c.isalnum()) or "View"
+            items.append(Marked(tag, moved))
+            cursor += xmax - xmin + gap
+            top = max(top, ymax - ymin)
+        lift += top + gap
     return View("combined", items)

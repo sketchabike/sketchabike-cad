@@ -27,6 +27,10 @@ Parts (each a separate solid, unioned as they are):
     closed cap;
   - butted: the stay ends square at its top node, its bore open;
   either way the dropout end keeps its open bore;
+  - wrap-around: the two stays are ONE tube, a single ring sweep along the whole wrap
+    (_wrap_tube, under the left stay's name; the right stay has no part of its own). Each end
+    is a dropout end as any stay's; there is no top, so no cap, butt cut or mitre. Each side
+    tapers from its own dropout end, so the ring is at the large diameter;
 - bb_shell: solid cylinder of bb_shell_od, bb_shell_width long along y, centred on bb;
 - crown: a box with its top face at the crown race, CROWN_HEIGHT down the steering axis,
   CROWN_DEPTH across it in the side plane, and across y the blade spacing plus a blade OD;
@@ -268,6 +272,49 @@ def _bent_tube(start: Vec3, end: Vec3, od: float, wall: float, cap_angle: float 
     return body - _half_space(start, normal, size) - _half_space(end, end_leg, size)
 
 
+def _wrap_sections(total: float, ends: float, od: float, taper: Taper | None, lo: float,
+                   hi: float, trim: float = 0.0) -> list[tuple[float, float, float, float]]:
+    """A wrap-around tube's outer profile along its path, z the distance from the right
+    dropout node (the path's far end) and `total` at the left one, from `lo` to `hi`, less
+    `trim` from every diameter (the pieces of `_sections`). The tube physically ends `ends`
+    from each dropout node (its tang; 0 for a plate); a taper runs from each physical end, over
+    its length or as far as halfway if that is shorter, and the ring, the middle, keeps the
+    large diameter `od`."""
+    if taper is None or taper[2] <= 0 or math.isclose(taper[1], od, abs_tol=1e-9):
+        return [(lo, hi, od - trim, od - trim)]
+    at_start, taper_od, taper_length, _ = taper
+    if at_start:
+        raise ValueError("A wrap-around seat stay tapers from its dropout ends, not its top.")
+    right, left = ends, total - ends
+    reach = min(taper_length, (left - right) / 2)
+    far_od = taper_od + (od - taper_od) * reach / taper_length
+    cuts = [(lo, right, taper_od, taper_od), (right, right + reach, taper_od, far_od),
+            (right + reach, left - reach, far_od, far_od), (left - reach, left, far_od, taper_od),
+            (left, hi, taper_od, taper_od)]
+    return [(z0, z1, d0 - trim, d1 - trim) for z0, z1, d0, d1 in cuts if z1 - z0 > 1e-9]
+
+
+def _wrap_tube(frame: Frame, tube, left_end: Vec3, right_end: Vec3):
+    """The whole wrap-around seat stay (sabcad.wrap): the tube swept along its centre line
+    from the left dropout node to the right one, hollow at OD - 2 wall, its bore open at both
+    ends and each end cut square to its end leg through `left_end` and `right_end`, where the
+    stays stop (their tangs, or their nodes for a plate). The profile is measured along the
+    developed length from each end (`_wrap_sections`)."""
+    path = path_of(frame.nodes, tube)
+    total = path.length
+    taper = _taper_of(tube)
+    ends = math.dist(path.point_at(0.0), left_end)
+    size = 2 * (total + 2 * CAP_OVERRUN + tube.od)
+    lo, hi = -CAP_OVERRUN, total + CAP_OVERRUN
+    body = _sweep(path, _wrap_sections(total, ends, tube.od, taper, lo, hi))
+    if tube.wall > 0:
+        body -= _sweep(path, _wrap_sections(total, ends, tube.od, taper, lo - BORE_OVERRUN,
+                                            hi + BORE_OVERRUN, 2 * tube.wall))
+    left_leg = path.start_tangent
+    right_leg = tuple(-t for t in path.end_tangent)
+    return body - _half_space(left_end, left_leg, size) - _half_space(right_end, right_leg, size)
+
+
 def tube_solid(start: Vec3, end: Vec3, od: float, wall: float,
                cap_angle: float | None = None, taper: Taper | None = None,
                path: CentreLine | None = None):
@@ -414,6 +461,11 @@ def part_solids(frame: Frame, values: dict) -> dict[str, object]:
     tang_ends = _tang_ends(frame, values)
     parts = {}
     for t in frame.tubes:
+        if t.wrap_radius:  # one tube for both stays: built once, under the left one's name
+            if t.name.endswith("_l"):
+                parts[t.name] = _wrap_tube(frame, t, tang_ends.get(t.name, n[t.end]),
+                                           tang_ends.get("seat_stay_r", n["ss_dropout_r"]))
+            continue
         cap_angle = stay_cap_angle if t.name in STAY_TOPS else None
         built_end = tang_ends.get(t.name, n[t.end])
         taper = _taper_of(t)

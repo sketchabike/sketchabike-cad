@@ -306,6 +306,10 @@ def whole_view_boxes(page, site, view: str, changes: dict | None = None) -> tupl
 BENT = dict(chainstay_bend1_offset=20.0, seat_stay_bend1_offset=12.0, seat_stay_bend1_plane=90.0,
             fork_blade_bend1_pos=150.0, fork_blade_bend1_offset=15.0)
 
+WRAPS = {"wrap": dict(ss_top_style="wraparound"),
+         "wrap above top tube": dict(ss_top_style="wraparound", seat_tube_extension=80.0,
+                                     seat_stay_offset=-30.0)}
+
 # Each drawing at the whole-drawing view; the Rear one with each of page 3's seat stay tops (FR-5a), on both
 # layouts (tests/test_rear_page.py, STAY_TOPS), and with each rear dropout style (FR-11).
 AT_FIT = {"side": ("side", {})} | {
@@ -314,7 +318,11 @@ AT_FIT = {"side": ("side", {})} | {
     f"rear {style}": ("rear", {"rear_dropout": style}) for style in REAR_DROPOUTS} | {
     # Bent tubes (curves): a plan-plane chainstay bend, a side-plane seat stay bend and a fork
     # blade bend, within the F3 limit; the true-length views gain a strip and bend-plane views.
-    f"{view} bent": (view, BENT) for view in ("side", "rear")}
+    f"{view} bent": (view, BENT) for view in ("side", "rear")} | {
+    # A wrap-around seat stay (FR-5a): below the top tube at the default offset, and above it
+    # (the seat tube extended, the stays' top node above its joint with the top tube).
+    f"{view} {name}": (view, changes) for view in ("side", "rear")
+    for name, changes in WRAPS.items()}
 
 
 @pytest.mark.parametrize("view, changes", AT_FIT.values(), ids=AT_FIT.keys())

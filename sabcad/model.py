@@ -29,7 +29,11 @@ class Tube:
     physically ends, non-zero only for a stay or blade tapering at its dropout. `tang` is
     True for a stay or blade that stops at its tang (a dropout style other than `plate`), and
     False when it ends at its node. `bends` are the bend points of a bent stay or blade
-    (sabcad.curves): those with an offset, in input order, empty when straight."""
+    (sabcad.curves): those with an offset, in input order, empty when straight. `wrap_radius`
+    is `ss_wrap_radius` for a wrap-around seat stay (sabcad.wrap) and 0 for every other tube:
+    the two seat stay tubes are then ONE tube, from the left dropout node through the ring to
+    the right one, and each tube's path (`curves.path_of`) is that whole tube, from its own
+    dropout node."""
 
     name: str
     start: str
@@ -42,6 +46,7 @@ class Tube:
     taper_offset: float = 0.0
     tang: bool = False
     bends: "tuple[Bend, ...]" = ()
+    wrap_radius: float = 0.0
 
 
 @dataclass(frozen=True)

@@ -77,6 +77,46 @@ def wrap_geometry(nodes: dict, values: dict) -> Wrap:
     centre on the seat tube's axis, the dropout nodes, `bb` and `seat_tube_top`) and the
     inputs. WrapError when the ring has no radius or the join does not fit; BendError when the
     seat stay's bends do not fit."""
+    stay_tube = Tube("seat_stay_l", "ss_top_l", "ss_dropout_l", values["seat_stay_od"],
+                     values["seat_stay_wall"],
+                     bends=tuple(b for _, b in active(values, "seat_stay")))
+    return _wrap_of(nodes, stay_tube, values["ss_wrap_radius"], length_inputs(values))
+
+
+def tube_wrap(nodes: dict, tube: Tube) -> Wrap:
+    """The wrap of a wrap-around seat stay `tube` of a solved frame (its `wrap_radius` is
+    `ss_wrap_radius`; its `bends` the seat stay's): the same as `wrap_geometry`, from the
+    frame's tube instead of the inputs. The left half is built, whichever side `tube` is."""
+    stay = Tube("seat_stay_l", "ss_top_l", "ss_dropout_l", tube.od, tube.wall, bends=tube.bends)
+    names = ("ss_top_style", "ss_wrap_radius", "seat_stay_od")
+    return _wrap_of(nodes, stay, tube.wrap_radius, names)
+
+
+def tube_path(nodes: dict, tube: Tube) -> Path:
+    """The whole wrap tube's centre line from `tube`'s own dropout node: the left stay's path
+    for the left tube, and its mirror image for the right one (from the right dropout node,
+    through the ring, to the left)."""
+    path = tube_wrap(nodes, tube).path
+    if tube.name.endswith("_l"):
+        return path
+    return Path(tuple(_mirrored(p) for p in path.pieces))
+
+
+def half_path(nodes: dict, tube: Tube) -> Path:
+    """The wrap tube's first half from `tube`'s own dropout node: its stay, its join and half
+    the ring, to the ring's front, where the tube turns back. What a side view draws, since
+    the other half, mirrored, lies exactly over it."""
+    pieces = tube_path(nodes, tube).pieces
+    half = (len(pieces) - 1) // 2  # index of the ring, the middle piece
+    ring = pieces[half]
+    front = Arc(ring.centre, ring.start, ring.point_at(ring.length / 2), ring.radius,
+                ring.angle / 2, ring.start_dir, ring.inward)
+    return Path(pieces[:half] + (front,))
+
+
+def _wrap_of(nodes: dict, stay_tube: Tube, rho: float, names: tuple[str, ...]) -> Wrap:
+    """The wrap of the left stay `stay_tube` (nodes `ss_top_l`, `ss_dropout_l`, its bends and
+    OD), join radius `rho`; `names` are the inputs a refusal that the join does not fit names."""
     top, dropout, centre = nodes["ss_top_l"], nodes["ss_dropout_l"], nodes["ss_top"]
     axis = _unit(_sub(nodes["seat_tube_top"], nodes["bb"]))
     forward = (axis[2], 0.0, -axis[0])
@@ -87,12 +127,6 @@ def wrap_geometry(nodes: dict, values: dict) -> Wrap:
             f"{2 * radius:.2f} mm, and must be above 0 (ss_top_style, ss_overlap, "
             f"seat_tube_od, seat_stay_od).",
             ("ss_top_style", "ss_overlap", "seat_tube_od", "seat_stay_od"))
-    rho = values["ss_wrap_radius"]
-    stay_tube = Tube("seat_stay_l", "ss_top_l", "ss_dropout_l", values["seat_stay_od"],
-                     values["seat_stay_wall"],
-                     bends=tuple(b for _, b in active(values, "seat_stay")))
-    names = length_inputs(values)
-
     def no_fit(why: str) -> WrapError:
         return WrapError(f"The wrap's join does not fit: {why} ({', '.join(names)}).", names)
 
@@ -144,6 +178,14 @@ def _mirrored_reversed(piece):
     centre = _mirror(piece.centre)
     return Arc(centre, start, _mirror(piece.start), piece.radius, piece.angle,
                _mul(_mirror(piece.tangent_at(piece.length)), -1.0), _unit(_sub(centre, start)))
+
+
+def _mirrored(piece):
+    """The piece in the plane y = 0 (y -> -y), run the same way."""
+    if isinstance(piece, Line):
+        return Line(_mirror(piece.start), _mirror(piece.end), piece.length)
+    return Arc(_mirror(piece.centre), _mirror(piece.start), _mirror(piece.end), piece.radius,
+               piece.angle, _mirror(piece.start_dir), _mirror(piece.inward))
 
 
 def _mirror(p: Vec3) -> Vec3:

@@ -641,9 +641,10 @@ def _tapers_too_long(values: dict, frame: Frame) -> list[Problem]:
             continue
         seen.add(base)
         physical = physical_length(frame, tube)
-        if _is_wrapped(values, base):  # the taper must end before the ring, at node L
-            physical += wrap_geometry(frame.nodes, values).left_length \
-                - developed_length(frame, tube)
+        if _is_wrapped(values, base):  # one tube, a tang at each end: the taper must end
+            # before the ring, at node L
+            tang = (developed_length(frame, tube) - physical) / 2
+            physical = wrap_geometry(frame.nodes, values).left_length - tang
         if length > physical + _EPS:
             label = by_name(f"{base}_od").label.removesuffix(" outside diameter").lower()
             name = f"{base}_taper_length"
@@ -704,6 +705,8 @@ def _tang_too_long(values: dict, frame: Frame, tube: str) -> Problem | None:
     end, style_input, plural, _ = _DROPOUT_TUBES[tube]
     t = next(t for t in frame.tubes if t.name == f"{tube}_l")
     length = developed_length(frame, t)
+    if _is_wrapped(values, tube):  # one tube: the stay is its part up to the ring
+        length = wrap_geometry(frame.nodes, values).left_length
     tang = TANG_DISTANCE[tube]
     if not too_short_for_tang(length, tang):
         return None

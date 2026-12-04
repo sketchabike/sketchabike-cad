@@ -8,6 +8,12 @@ along the chord), where its arc starts and ends (mm from the dropout node along 
 developed distance), its offset, plane, radius and turn, and the tube's developed and chord
 lengths (so the chord, `chord_length:*`, is shown here and not in the title block). The cut
 list reuses `bend_rows`.
+
+A wrap-around seat stay (sabcad.wrap) is one tube: its bends below the wrap are numbered as
+any, and then come its two join arcs and its ring ("Join 1", "Ring", "Join 2", in order along
+the tube from the left dropout node), whose radius and turn are their own and which have no
+position, offset, plane or chord (blank, "-"): they are given by the wrap, not by bend inputs.
+The developed distances run along the whole tube.
 """
 
 import math
@@ -17,6 +23,7 @@ from sabcad.curves import path_of
 from sabcad.drawing.primitives import Line, Marked, Text, View, text_width
 from sabcad.model import Frame
 from sabcad.tube_shape import Arc
+from sabcad.wrap import tube_wrap
 
 # The tubes with bends, in table order: (tube, its name in the table, its tag).
 TUBES = (("chainstay_l", "Chainstay", "Chainstay"),
@@ -33,35 +40,43 @@ VERTEX_TOLERANCE = 1e-6  # mm: an arc belongs to the bend whose vertex it is rou
 @dataclass(frozen=True)
 class BendRow:
     """One bend point of a tube. `arc_start`, `arc_end` and `turn` (degrees) are None for a
-    bend whose two legs are straight on (no arc)."""
+    bend whose two legs are straight on (no arc). For a wrap-around seat stay's join or ring the
+    `point` is "Join 1", "Ring" or "Join 2", and the position, offset, plane and chord are None
+    (as the chord of every row of that tube)."""
 
     tube: str
-    point: int
-    pos: float
+    point: int | str
+    pos: float | None
     arc_start: float | None
     arc_end: float | None
-    offset: float
-    plane: float
+    offset: float | None
+    plane: float | None
     radius: float
     turn: float | None
     developed: float
-    chord: float
+    chord: float | None
 
 
 def bend_rows(frame: Frame) -> list[BendRow]:
-    """The rows of the bend table: each bend of each left tube, in position order."""
+    """The rows of the bend table: each bend of each left tube, in position order; a
+    wrap-around seat stay's then its join, ring and other join."""
     rows = []
     for name, _, _ in TUBES:
         tube = next((t for t in frame.tubes if t.name == name), None)
-        if tube is None or not tube.bends:
+        if tube is None or not (tube.bends or tube.wrap_radius):
             continue
         path = path_of(frame.nodes, tube)
+        developed = frame.numbers[f"tube_length:{name}"]
+        pieces, wrap = path.pieces, None
         a, b = frame.nodes[tube.end], frame.nodes[tube.start]
+        if tube.wrap_radius:  # the bends are the left stay's, measured along its chord to V
+            wrap = tube_wrap(frame.nodes, tube)
+            pieces, b = path.pieces[:(len(path.pieces) - 1) // 2], wrap.corner
         chord = math.dist(a, b)
         axis = [(q - p) / chord for p, q in zip(a, b)]
         arcs, s = [], 0.0  # (vertex's place along the chord, start, end, turn in degrees)
-        for piece in path.pieces:
-            if isinstance(piece, Arc):
+        for piece in pieces:
+            if isinstance(piece, Arc) and not (wrap and piece is pieces[-1] and wrap.left_join):
                 tangent = piece.radius * math.tan(piece.angle / 2)
                 vertex = [p + tangent * d for p, d in zip(piece.start, piece.start_dir)]
                 along = sum((v - p) * c for v, p, c in zip(vertex, a, axis))
@@ -71,8 +86,25 @@ def bend_rows(frame: Frame) -> list[BendRow]:
             arc = next((x for x in arcs if abs(x[0] - bend.pos) < VERTEX_TOLERANCE), None)
             rows.append(BendRow(
                 name, k, bend.pos, arc and arc[1], arc and arc[2], bend.offset, bend.plane,
-                bend.radius, arc and arc[3], frame.numbers[f"tube_length:{name}"],
+                bend.radius, arc and arc[3], developed, None if wrap else
                 frame.numbers[f"chord_length:{name}"]))
+        if wrap:
+            rows += _wrap_rows(name, path, wrap, developed)
+    return rows
+
+
+def _wrap_rows(name: str, path, wrap, developed: float) -> list[BendRow]:
+    """The rows of a wrap's join, ring and other join: the arcs of the path after the left
+    stay's, each with its developed start and end and its radius and turn."""
+    half = (len(path.pieces) - 1) // 2  # the ring's index in the path's pieces
+    labels = ({half - 1: "Join 1"} if wrap.left_join else {}) | {half: "Ring"} \
+        | ({half + 1: "Join 2"} if wrap.right_join else {})
+    rows = []
+    for i, label in sorted(labels.items()):
+        start = sum(p.length for p in path.pieces[:i])
+        piece = path.pieces[i]
+        rows.append(BendRow(name, label, None, start, start + piece.length, None, None,
+                            piece.radius, math.degrees(piece.angle), developed, None))
     return rows
 
 
@@ -110,6 +142,6 @@ def bend_table_view(frame: Frame) -> View | None:
              Marked("OutlineBendTable", [Line((0.0, top - 2.0), (total, top - 2.0), "outline")])]
     tags = {name: tag for name, _, tag in TUBES}
     for i, (row, cells) in enumerate(zip(rows, table[1:]), 1):
-        items.append(Marked(f"BendRow{tags[row.tube]}{row.point}",
+        items.append(Marked(f"BendRow{tags[row.tube]}{str(row.point).replace(' ', '')}",
                             line_of(cells, top - i * ROW)))
     return View("bend_table", items)

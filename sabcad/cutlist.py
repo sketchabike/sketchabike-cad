@@ -26,6 +26,12 @@ is (tapers.od_at_node, od_at_point), and the tube's end leg (curves.leg_directio
 chord, when it is bent. The joint is on the receiver's axis, except the seat stays', which
 sit beside it and so are taken from the tip.
 
+A wrap-around seat stay (sabcad.wrap) is ONE tube: one row, `WRAP_LABEL`, Qty 1, in place of
+the seat stays' row. Its C-C is the whole tube's developed length, its cut length that less its
+tang at each end, End A the left dropout end and End B the right one (both square at the tang,
+or square for a plate), no twist (it has no mitre), and its bends the join, the ring and the
+other join, after any stay bend.
+
 The twist is the angle about the tube's axis, in degrees to 0.1, from End A's mitre to End
 B's (right-handed about the axis from A to B). A mitre is symmetric about the plane of its
 tube's axis and its receiver's; its direction is the line in that plane across the tube,
@@ -63,6 +69,7 @@ ROWS = (("Seat tube", "seat_tube", 1), ("Top tube", "top_tube", 1),
         ("Chainstay", "chainstay_l", 2), ("Seat stay", "seat_stay_l", 2),
         ("Fork blade", "fork_blade_l", 2), ("Steerer", "steerer", 1))
 DROPOUT_TUBES = ("chainstay", "seat_stay", "fork_blade")  # End A is their dropout end
+WRAP_LABEL = "Seat stay wrap"  # the one row of a wrap-around seat stay, Qty 1
 BB_SHELL_AXIS = (0.0, 1.0, 0.0)  # the shell runs along y through the BB
 
 
@@ -217,7 +224,7 @@ def _receiver(frame: Frame, values: dict, name: str, point: Vec3) -> tuple[Vec3,
 
 def _end(frame: Frame, values: dict, tube: Tube, node: str) -> _End:
     nodes = frame.nodes
-    if node == tube.end and base_of(tube.name) in DROPOUT_TUBES:
+    if (node == tube.end or tube.wrap_radius) and base_of(tube.name) in DROPOUT_TUBES:
         return _End("square at tang" if tube.tang else "square")  # physical_length has it
     receiver = dict(MITRES.get(tube.name, ())).get(node)
     if receiver is None:
@@ -254,7 +261,8 @@ def _size(tube: Tube) -> str:
 def _taper(tube: Tube, values: dict) -> str:
     if tube.taper_node is None:
         return NONE
-    return f"{values[f'{base_of(tube.name)}_taper_end']} over {_n(tube.taper_length)} mm"
+    text = f"{values[f'{base_of(tube.name)}_taper_end']} over {_n(tube.taper_length)} mm"
+    return text + " (both ends)" if tube.wrap_radius else text
 
 
 def cut_list(frame: Frame, values: dict) -> list[CutRow]:
@@ -271,6 +279,8 @@ def cut_list(frame: Frame, values: dict) -> list[CutRow]:
     rows = []
     for label, name, qty in ROWS:
         tube = next(t for t in frame.tubes if t.name == name)
+        if tube.wrap_radius:  # one tube, one row, in place of the pair's
+            label, qty = WRAP_LABEL, 1
         near, far = (tube.end, tube.start) if base_of(name) in DROPOUT_TUBES \
             else (tube.start, tube.end)
         a, b = _end(frame, values, tube, near), _end(frame, values, tube, far)

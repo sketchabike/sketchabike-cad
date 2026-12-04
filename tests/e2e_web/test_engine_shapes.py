@@ -257,3 +257,62 @@ def test_engine_builds_hollow_bent_tube(page, site, tmp_path):
         d = 12.5 + 3.5 * min(s, 250.0) / 250.0
         shell += math.pi / 4 * (d * d - (d - 1.6) ** 2) * path.length / steps
     assert volume(downloaded) == pytest.approx(shell, rel=0.005)
+
+
+# The whole wrap-around seat stay as the 3D model builds it (sabcad_3d.solids): ONE polyhedron
+# ring sweep from the left dropout end, through a join, the ring round the seat tube, and the
+# other join, to the right one, tapered from each end, hollow. The defaults with the Wrap-around
+# top style. It runs the project's own sabcad and sabcad_3d; run with `out` (a Path) defined, it
+# writes out / "probe.stl".
+WRAP_PROBE = '''\
+from pythonscad import export
+
+from sabcad.params import defaults
+from sabcad.solve import solve
+from sabcad_3d.solids import part_solids
+
+values = dict(defaults(), ss_top_style="wraparound")
+export(part_solids(solve(values), values)["seat_stay_l"], str(out / "probe.stl"))
+'''
+
+
+def test_engine_builds_the_wrap_around_seat_stay(page, site, tmp_path):
+    """PRD 3D conventions (wrap-around): the browser engine builds the whole wrap tube, one
+    polyhedron sweep through the joins and the ring, as the native module does. The probe runs
+    in the engine first (an error there fails as "engine error"), then here. The two STL files
+    agree: the same number of facets, volume within 0.5 mm³, bounding box within 0.001 mm; and
+    the volume is the shell area times the developed length less the tangs, the tapers by their
+    frusta, within 0.2 % (Pappus), so no face is inside out."""
+    serve_bridge(page, textwrap.indent(WRAP_PROBE, "    ")
+                 + '    return {"ok": True, "file": "probe.stl"}\n', functions=("_stl",))
+    open_ready(page, site)
+    started = time.monotonic()
+    web = engine_stl(page)
+    print(f"wrap tube built in the page's engine: {time.monotonic() - started:.2f} s")
+    check_stl(web)
+
+    native = tmp_path / "probe.stl"
+    try:
+        exec(WRAP_PROBE, {"out": tmp_path})
+        check_stl(native)
+    except Exception:
+        pytest.fail(f"local Python error: {traceback.format_exc()}")
+
+    downloaded = triangles(web.read_bytes())
+    expected = triangles(native.read_bytes())
+    assert len(downloaded) == len(expected)
+    assert volume(downloaded) == pytest.approx(volume(expected), abs=0.5)
+    assert bounding_box(downloaded) == pytest.approx(bounding_box(expected), abs=0.001)
+
+    from sabcad.params import defaults
+    from sabcad.solve import solve
+    values = dict(defaults(), ss_top_style="wraparound")
+    length = solve(values).numbers["tube_length:seat_stay_l"]
+    facet = math.sin(2 * math.pi / 48) * 48 / (2 * math.pi)
+
+    def frustum(h, d1, d2):
+        return math.pi * h / 12 * (d1 * d1 + d1 * d2 + d2 * d2)
+
+    cone = frustum(300, 12.5, 16.0) - frustum(300, 10.9, 14.4)
+    straight = math.pi / 4 * (16.0**2 - 14.4**2) * (length - 60.0 - 600.0)
+    assert volume(downloaded) == pytest.approx((2 * cone + straight) * facet, rel=0.002)

@@ -31,7 +31,7 @@ from pathlib import Path
 from sabcad.cli import design_from_text
 from sabcad.design_io import FORMAT_VERSION, to_json
 from sabcad.cutlist import cut_list, cut_list_csv
-from sabcad.drawing.rear import rear_views
+from sabcad.drawing.rear import rear_views, second_row
 from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views, view_svg
@@ -58,7 +58,7 @@ def _svgs(frame, values) -> tuple[str, str]:
                       ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
                       rear_dropout=values["rear_dropout"])
     return (view_svg(side, margin=SCREEN_MARGIN),
-            view_svg(combine_views(rear), margin=SCREEN_MARGIN))
+            view_svg(combine_views(rear, below=second_row(frame)), margin=SCREEN_MARGIN))
 
 
 def _update(req, out):

@@ -94,6 +94,10 @@ from sabcad.dropouts import (
 )
 from sabcad.model import Frame
 from sabcad.stay_tops import built_cap_angle, cap_offset
+from sabcad.tube_shape import Arc as ArcPiece
+from sabcad.tube_shape import Line as LinePiece
+from sabcad.tube_shape import Path as CentrePath
+from sabcad.wrap import tube_wrap
 
 DIM_GAP = 15.0  # first dimension line this far from the feature it measures
 # Stacked parallel dimension lines this far apart (FR-18): their labels, enlarged on
@@ -110,6 +114,7 @@ STAY_ANGLE_RADIUS = 60.0  # the stay angle's arc [P]
 STRIP_GAP = 40.0  # a bent stay's bend-plane views this far below its developed strip [P]
 TICK_PAST = 3.0  # a developed strip's arc ticks reach this far past the strip's edges [P]
 BEND_DIM_GAP = 15.0  # the first bend dimension this far from the curve [P]
+JOIN_STUB = 50.0  # a wrap's join view shows this much of the stay before it, and of the ring after [P]
 
 
 class _Top(NamedTuple):
@@ -163,11 +168,23 @@ def rear_views(frame: Frame, *, rear_old: float, dropout_thickness: float,
     if rear_dropout not in REAR_STYLES:
         raise ValueError(f"rear_dropout must be one of {', '.join(REAR_STYLES)}, "
                          f"got {rear_dropout!r}.")
-    top = _Top(built_cap_angle(ss_top_style, ss_cap_angle), frame.numbers["seat_stay_tip"])
+    wrapped = any(t.wrap_radius for t in frame.tubes)  # no top to cap, so no tip
+    top = None if wrapped else _Top(built_cap_angle(ss_top_style, ss_cap_angle),
+                                    frame.numbers["seat_stay_tip"])
     return [_dropout_side(frame, rear_dropout, rear_old, dropout_thickness),
             _plan(frame, rear_old, dropout_thickness, bb_shell_od, bb_shell_width),
             _stay_view(frame, "chainstay_l", "Chainstay"),
             _stay_view(frame, "seat_stay_l", "SeatStay", top)]
+
+
+def second_row(frame: Frame) -> tuple[str, ...]:
+    """The names of the views that go in a second row under the others, on page 3 and the Rear
+    tab: with a wrap-around seat stay, its developed strip, which is the whole wrap's length
+    (a metre or more), and the bend table that goes with it. None otherwise, so no other
+    design's layout changes."""
+    if any(t.wrap_radius for t in frame.tubes):
+        return ("seat_stay_true", "bend_table")
+    return ()
 
 
 def _side(p) -> Point:
@@ -185,7 +202,7 @@ def _stay_deg(frame: Frame, tube: str, dropout: str, far: str) -> float:
     """The angle, from +x, of the side projection of the stay `tube` where it leaves the
     dropout: toward its far node, or along its end leg when it bends."""
     t = next(t for t in frame.tubes if t.name == tube)
-    if not t.bends:
+    if not t.bends and not t.wrap_radius:
         return _direction_deg(frame, dropout, far)
     d = leg_direction(frame.nodes, t, at_dropout=True)
     return math.degrees(math.atan2(d[2], d[0]))
@@ -215,7 +232,7 @@ class _Stub(NamedTuple):
 def _stub(frame: Frame, tube: str, plate: bool) -> _Stub:
     t = next(t for t in frame.tubes if t.name == tube)
     axle, far = _side(frame.nodes[t.end]), _side(frame.nodes[t.start])
-    if t.bends:  # drawn along its centre line, as far as STAY_REACH of the drawing
+    if t.bends or t.wrap_radius:  # drawn along its centre line, as far as STAY_REACH of the drawing
         body = _stay_body(frame, t, axle, far)
         begin = 0.0 if plate else math.dist(frame.nodes[t.end], tube_end(frame, tube))
         reach = body.distance_at(STAY_REACH)
@@ -363,10 +380,12 @@ def _plan(frame: Frame, rear_old: float, thickness: float, shell_od: float,
     for name, tag in (("chainstay", "Chainstay"), ("seat_stay", "SeatStay")):
         for side in "lr":
             t = tubes[f"{name}_{side}"]
+            if t.wrap_radius and side == "r":  # one tube: drawn whole, with the left
+                continue
             body = _tube_body(frame, t, _xy(n[t.start]), _xy(n[t.end]), axes=(0, 1))
             if name == "seat_stay":
                 seat_stays.append(body)
-            suffix = side.upper()
+            suffix = "Wrap" if t.wrap_radius else side.upper()
             items.append(Marked(f"Centre{tag}{suffix}", body.centre_items()))
             start = shell if name == "chainstay" else None
             items.append(Marked(f"Outline{tag}{suffix}", _outline(body, start=start)))
@@ -460,12 +479,15 @@ def _stay_view(frame: Frame, tube: str, tag: str, top: _Top | None = None) -> Vi
     at the start and end of each arc), with its bend-plane views below it."""
     t = next(t for t in frame.tubes if t.name == tube)
     name = f"{tube.removesuffix('_l')}_true"
-    if not t.bends:
+    if not t.bends and not t.wrap_radius:
         return View(name, break_dim_lines(_true_items(frame, tube, tag, top)))
     strip = _true_items(frame, tube, tag, top, developed=True)
     strip.append(_arc_ticks(frame, t, tag))
     floor = bbox(strip)[1]
-    for block in _bend_plane_blocks(frame, t, tag):
+    blocks = _bend_plane_blocks(frame, t, tag)
+    if t.wrap_radius:
+        blocks += _wrap_blocks(frame, t, tag)
+    for block in blocks:
         _, ymin, _, ymax = bbox(block)
         strip += [translate(i, 0.0, floor - STRIP_GAP - ymax) for i in block]
         floor -= STRIP_GAP + ymax - ymin
@@ -490,14 +512,19 @@ def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
     dimensioned (below and left of the curve, STACK_STEP apart) and its radius and turn
     stated under the view. A bend in another plane is not true in this one, so it is only
     drawn. A stay with bends in one plane has one view."""
-    from sabcad.tapers import outline_profile
+    from sabcad.tapers import outline_profile, radii_along
     a, b = frame.nodes[t.end], frame.nodes[t.start]
     path = path_of(frame.nodes, t)
+    scaled = None
+    if t.wrap_radius:  # the stay to the corner of its join, where its last leg ends
+        wrap = tube_wrap(frame.nodes, t)
+        path, b = wrap.stay, wrap.corner
+        scaled = radii_along(frame, t, 0.0, path.length)
+    elif (profile := outline_profile(frame, t)) is not None:
+        scaled = [(f * path.length, od / 2) for f, od in profile]
     chord = math.dist(a, b)
     axis = tuple((q - p) / chord for p, q in zip(a, b))
     out, up = bend_axes(a, b, side=1)  # the left stay
-    profile = outline_profile(frame, t)
-    scaled = None if profile is None else [(f * path.length, od / 2) for f, od in profile]
     rows = {r.point: r for r in bend_rows(frame) if r.tube == t.name}
     bends = list(enumerate(sorted(t.bends, key=lambda k: k.pos), 1))
     planes = sorted({k.plane for _, k in bends})
@@ -539,6 +566,74 @@ def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
         block.append(Marked(f"Note{tag}Bend{suffix}", legend))
         blocks.append(block)
     return blocks
+
+
+def _wrap_blocks(frame: Frame, t, tag: str) -> list[list]:
+    """The views of a wrap-around seat stay's own arcs (sabcad.wrap), each in the plane of
+    its arc, true shape: the join (the stay's last straight leg, the join arc, and the ring's
+    tangent going on from it, in the plane of the leg and the forward direction), and the ring
+    (seen down the seat tube's axis, front to the right, the rider's left up, with its
+    diameter dimensioned). Each states its radius and turn, those of the bend table."""
+    wrap = tube_wrap(frame.nodes, t)
+    rows = {r.point: r for r in bend_rows(frame) if r.tube == t.name}
+    blocks = []
+    if wrap.left_join is not None:
+        blocks.append(_join_block(frame, t, tag, wrap, rows["Join 1"]))
+    blocks.append(_ring_block(frame, t, tag, wrap, rows["Ring"]))
+    return blocks
+
+
+def _dot3(u, v) -> float:
+    return sum(a * b for a, b in zip(u, v))
+
+
+def _view_block(tag: str, name: str, body, heading: str, legend: str, extra: list) -> list:
+    """The items of one view of a wrap's arcs: its centre line and outline, its heading above
+    and its legend of radius and turn below, and `extra` (dimensions)."""
+    pts = [p for side in (1, -1) for _, p in body.edge_points(side)]
+    ymin, ymax = min(y for _, y in pts), max(y for _, y in pts)
+    return [Marked(f"Centre{tag}{name}", body.centre_items()),
+            Marked(f"Outline{tag}{name}", _outline(body)),
+            Marked(f"Note{tag}{name}Plane", [Text((0.0, ymax + BEND_DIM_GAP / 2), heading)]),
+            *extra,
+            Marked(f"Note{tag}{name}", [Text((0.0, ymin - 2 * BEND_DIM_GAP), legend)])]
+
+
+def _join_block(frame: Frame, t, tag: str, wrap, row) -> list:
+    """The join's view: x along the stay's last leg, y toward the ring."""
+    from sabcad.tapers import radii_along
+    join, leg = wrap.left_join, wrap.stay.end_tangent
+    before = min(JOIN_STUB, max(0.0, wrap.last_leg - wrap.tangent))  # straight leg shown
+    pieces = [LinePiece(tuple(p - before * d for p, d in zip(join.start, leg)), join.start,
+                        before)] if before > 1e-9 else []
+    tail = tuple(p + JOIN_STUB * d for p, d in zip(join.end, wrap.forward))
+    path = CentrePath((*pieces, join, LinePiece(join.end, tail, JOIN_STUB)))
+
+    def project(v):
+        return (_dot3(v, leg), _dot3(v, join.inward))
+
+    begin = wrap.left_length - join.length - before
+    profile = radii_along(frame, t, begin, path.length)
+    body = _Curved.of(path, project, t.od / 2, profile,
+                      origin=project(path.point_at(0.0))).reversed()
+    return _view_block(tag, "Join", body, "Join plane",
+                       f"Join: R{row.radius:.1f}mm, turn {row.turn:.1f}°", [])
+
+
+def _ring_block(frame: Frame, t, tag: str, wrap, row) -> list:
+    """The ring's view, looking down the seat tube: x forward from the axis, y toward the
+    rider's left; the stays leave the ring at its two ends, out of this plane, so only the
+    ring is shown, with its diameter, the stays' spacing at the top."""
+    def project(v):
+        return (_dot3(v, wrap.forward), v[1])
+
+    body = _Curved.of(CentrePath((wrap.ring,)), project, t.od / 2, None,
+                      origin=project(wrap.centre)).reversed()
+    span = 2 * wrap.radius
+    dim = Marked(f"Dim{tag}RingSpan", linear_dim(
+        (0.0, -span / 2), (0.0, span / 2), BEND_DIM_GAP, mm_label(span), direction=(0, 1)))
+    return _view_block(tag, "Ring", body, "Ring plane (seen down the seat tube)",
+                       f"Ring: R{row.radius:.1f}mm, turn {row.turn:.1f}°", [dim])
 
 
 def _true_view(frame: Frame, tube: str, tag: str, top: _Top | None = None) -> View:
