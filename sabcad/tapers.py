@@ -1,0 +1,95 @@
+# Copyright (C) 2026 Reagen Ward
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Tube tapers (PRD 5.2): the profile, and each tube's tapered end as a node.
+
+A tube's outside diameter at distance s along it from its tapered end, where the tube
+physically ends, is `taper_od + (od - taper_od) s / taper_length` up to s = taper_length, and
+`od` beyond. A stay or blade tapering at its dropout end physically ends at its tang
+(`sabcad.dropouts.tube_end`); every other tapered end is its node. The bore is that diameter
+less twice the wall. A tube is straight when `taper_length` is 0 or `taper_od` is `od`.
+"""
+
+import math
+from dataclasses import replace
+
+from .dropouts import TANG_DISTANCE, tube_end
+from .model import Frame, Tube
+
+# Per tube: the end of the tube (its `start` or `end` node) each tapered-end choice is at.
+_END_OF = {
+    "top_tube": {"seat": "start", "head": "end"},
+    "down_tube": {"bb": "start", "head": "end"},
+    "seat_tube": {"bb": "start", "top": "end"},
+    "chainstay": {"bb": "start", "dropout": "end"},
+    "seat_stay": {"top": "start", "dropout": "end"},
+    "fork_blade": {"crown": "start", "dropout": "end"},
+    "steerer": {"crown": "start", "top": "end"},
+    "head_tube": {"bottom": "start", "top": "end"},
+}
+
+
+def _base(name: str) -> str:
+    """'chainstay_l' -> 'chainstay'; the names of the main tubes are their own."""
+    return name[:-2] if name.endswith(("_l", "_r")) else name
+
+
+def _straight(od: float, taper_od: float, length: float) -> bool:
+    return length <= 0 or math.isclose(taper_od, od, abs_tol=1e-9)
+
+
+def od_at(tube: Tube, d_from_node: float) -> float:
+    """The outside diameter at distance `d_from_node` along the axis from `tube.taper_node`.
+    Nearer than the physical end (`taper_offset`) it is `taper_od`."""
+    if tube.taper_node is None or _straight(tube.od, tube.taper_od, tube.taper_length):
+        return tube.od
+    s = max(0.0, d_from_node - tube.taper_offset)
+    if s >= tube.taper_length:
+        return tube.od
+    return tube.taper_od + (tube.od - tube.taper_od) * s / tube.taper_length
+
+
+def _physical_end(frame: Frame, tube: Tube, node: str):
+    """Where the tube physically ends at `node`: a stay or blade's dropout end is its tang."""
+    if node == tube.end and _base(tube.name) in TANG_DISTANCE:
+        return tube_end(frame, tube.name)
+    return frame.nodes[node]
+
+
+def od_at_node(frame: Frame, tube: Tube, node: str) -> float:
+    """The outside diameter at the tube's physical end at `node`, its start or its end."""
+    if node not in (tube.start, tube.end):
+        raise ValueError(f"{node!r} is not an end of the tube {tube.name!r}.")
+    if tube.taper_node is None:
+        return tube.od
+    return od_at(tube, math.dist(frame.nodes[tube.taper_node],
+                                 _physical_end(frame, tube, node)))
+
+
+def physical_length(frame: Frame, tube: Tube) -> float:
+    """The tube's length between its physical ends: a stay or blade stops at its tang."""
+    return math.dist(_physical_end(frame, tube, tube.start),
+                     _physical_end(frame, tube, tube.end))
+
+
+def attach(frame: Frame, values: dict) -> Frame:
+    """The frame with each tube's taper from the inputs: `taper_node`, `taper_od`,
+    `taper_length` and `taper_offset`. A straight tube has no `taper_node`, its own
+    diameter as `taper_od` and a length of 0."""
+    tubes = []
+    for tube in frame.tubes:
+        base = _base(tube.name)
+        taper_od = values[f"{base}_taper_od"]
+        length = values[f"{base}_taper_length"]
+        if _straight(tube.od, taper_od, length):
+            tubes.append(replace(tube, taper_node=None, taper_od=tube.od, taper_length=0.0,
+                                 taper_offset=0.0))
+            continue
+        at = _END_OF[base][values[f"{base}_taper_end"]]
+        node = tube.start if at == "start" else tube.end
+        offset = 0.0
+        if base in TANG_DISTANCE and node == tube.end:
+            offset = math.dist(frame.nodes[node], tube_end(frame, tube.name))
+        tubes.append(replace(tube, taper_node=node, taper_od=taper_od, taper_length=length,
+                             taper_offset=offset))
+    return replace(frame, tubes=tuple(tubes))

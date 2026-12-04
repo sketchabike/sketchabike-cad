@@ -9,6 +9,7 @@ Angles in the inputs are degrees from horizontal.
 
 import math
 
+from . import tapers
 from .bb_joint import spacing_for_inset
 from .dropouts import plate_mid
 from .layouts import LAYOUTS, along
@@ -130,7 +131,8 @@ def solve(values: dict) -> Frame:
         "bb_height": v["rear_wheel_radius"] - drop,
     })
     _add_3d(v, nodes, tubes, numbers)
-    return Frame(layout=v["layout"], nodes=nodes, tubes=tuple(tubes), numbers=numbers)
+    frame = Frame(layout=v["layout"], nodes=nodes, tubes=tuple(tubes), numbers=numbers)
+    return tapers.attach(frame, v)
 
 
 def _layout(v: dict):

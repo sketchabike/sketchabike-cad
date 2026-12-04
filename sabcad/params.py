@@ -15,7 +15,7 @@ from .stay_tops import STYLES
 
 STEP = 0.01  # FR-15b
 
-GROUPS = ("Layout", "Geometry", "Front end", "Rear triangle", "Tubes")
+GROUPS = ("Layout", "Geometry", "Front end", "Rear triangle", "Tubes", "Tapers")
 
 
 @dataclass(frozen=True)
@@ -73,16 +73,47 @@ def _tube(tube, label, od, wall):
     )
 
 
-_TUBES = (
-    _tube("top_tube", "Top tube", 28.6, 0.8)
-    + _tube("down_tube", "Down tube", 31.8, 0.9)
-    + _tube("seat_tube", "Seat tube", 28.6, 0.9)
-    + _tube("chainstay", "Chainstay", 22.2, 0.8)
-    + _tube("seat_stay", "Seat stay", 16.0, 0.8)
-    + _tube("fork_blade", "Fork blade", 25.4, 0.9)
-    + _tube("steerer", "Steerer", 28.6, 2.0)
-    + _tube("head_tube", "Head tube", 36.0, 1.0)
+# Each tube: name, label, default outside diameter and wall.
+_SIZES = (
+    ("top_tube", "Top tube", 28.6, 0.8),
+    ("down_tube", "Down tube", 31.8, 0.9),
+    ("seat_tube", "Seat tube", 28.6, 0.9),
+    ("chainstay", "Chainstay", 22.2, 0.8),
+    ("seat_stay", "Seat stay", 16.0, 0.8),
+    ("fork_blade", "Fork blade", 25.4, 0.9),
+    ("steerer", "Steerer", 28.6, 2.0),
+    ("head_tube", "Head tube", 36.0, 1.0),
 )
+_TUBES = tuple(p for size in _SIZES for p in _tube(*size))
+
+# Each tube's two ends: (choice, label), the default end first (PRD 5.2). The choices are the
+# tapered-end input's values; sabcad.tapers maps each to a node.
+TAPER_ENDS: dict[str, tuple[tuple[str, str], ...]] = {
+    "top_tube": (("head", "Head end"), ("seat", "Seat end")),
+    "down_tube": (("bb", "BB end"), ("head", "Head end")),
+    "seat_tube": (("bb", "BB end"), ("top", "Top end")),
+    "chainstay": (("dropout", "Dropout end"), ("bb", "BB end")),
+    "seat_stay": (("dropout", "Dropout end"), ("top", "Top end")),
+    "fork_blade": (("dropout", "Dropout end"), ("crown", "Crown end")),
+    "steerer": (("crown", "Crown end"), ("top", "Top end")),
+    "head_tube": (("bottom", "Bottom end"), ("top", "Top end")),
+}
+
+
+def _taper(tube, label, od):
+    """A tube's three taper inputs: its tapered end, the diameter there and the taper's
+    length. Straight by default: that diameter is the tube's own, the length 0 (PRD 5.2)."""
+    ends = TAPER_ENDS[tube]
+    return (
+        _choice(f"{tube}_taper_end", f"{label} tapered end", ends[0][0], "Tapers",
+                tuple(c for c, _ in ends), tuple(s for _, s in ends)),
+        Param(f"{tube}_taper_od", f"{label} end diameter", "mm", od, 10, 60, STEP, "Tapers"),
+        Param(f"{tube}_taper_length", f"{label} taper length", "mm", 0.0, 0, 2000, STEP,
+              "Tapers"),
+    )
+
+
+_TAPERS = tuple(p for tube, label, od, _ in _SIZES for p in _taper(tube, label, od))
 
 PARAMS: tuple[Param, ...] = (
     Param("design_name", "Design name", "", "Untitled", None, None, None, "Layout"),
@@ -137,6 +168,7 @@ PARAMS: tuple[Param, ...] = (
     *_TUBES,
     _mm("bb_shell_od", "BB shell outside diameter", 38, 20, 60, "Tubes"),
     _mm("bb_shell_width", "BB shell width", 68, 60, 120, "Tubes"),
+    *_TAPERS,
 )
 
 _BY_NAME = {p.name: p for p in PARAMS}

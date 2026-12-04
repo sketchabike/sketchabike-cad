@@ -18,13 +18,21 @@ class SolveError(ValueError):
 
 @dataclass(frozen=True)
 class Tube:
-    """A straight tube along its centre line from node `start` to node `end`."""
+    """A tube along its centre line from node `start` to node `end`, straight unless it
+    tapers: from `taper_od` at its tapered end, linearly over `taper_length`, to `od`
+    (sabcad.tapers). `taper_node` is the node at the tapered end, None when straight;
+    `taper_offset` is the distance along the axis from that node to where the tube
+    physically ends, non-zero only for a stay or blade tapering at its dropout."""
 
     name: str
     start: str
     end: str
     od: float
     wall: float
+    taper_node: str | None = None
+    taper_od: float = 0.0
+    taper_length: float = 0.0
+    taper_offset: float = 0.0
 
 
 @dataclass(frozen=True)

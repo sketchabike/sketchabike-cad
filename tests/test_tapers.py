@@ -1,0 +1,220 @@
+# Copyright (C) 2026 Reagen Ward
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Tube tapers: parameters, profile, format 5 migration and refusals (PRD 5.2, FR-5, FR-13)."""
+
+import json
+import math
+
+import pytest
+
+from sabcad import design_io, params, tapers
+from sabcad.dropouts import tube_end
+from sabcad.model import Tube
+from sabcad.params import defaults
+from sabcad.solve import solve
+from sabcad.validate import check, validate
+
+# tube -> (label, ((choice, label), (choice, label))), the default end first (PRD 5.2).
+EXPECTED = {
+    "top_tube": ("Top tube", (("head", "Head end"), ("seat", "Seat end"))),
+    "down_tube": ("Down tube", (("bb", "BB end"), ("head", "Head end"))),
+    "seat_tube": ("Seat tube", (("bb", "BB end"), ("top", "Top end"))),
+    "chainstay": ("Chainstay", (("dropout", "Dropout end"), ("bb", "BB end"))),
+    "seat_stay": ("Seat stay", (("dropout", "Dropout end"), ("top", "Top end"))),
+    "fork_blade": ("Fork blade", (("dropout", "Dropout end"), ("crown", "Crown end"))),
+    "steerer": ("Steerer", (("crown", "Crown end"), ("top", "Top end"))),
+    "head_tube": ("Head tube", (("bottom", "Bottom end"), ("top", "Top end"))),
+}
+
+# The solved numbers of a version-4 design today (before tapers existed), per layout.
+V4_NUMBERS = {
+    "diamond": {"stack": 549.9334874861313, "reach": 390.7570120728645,
+                "wheelbase": 1008.1382399465529, "seat_stay_tip": 488.30697644160813,
+                "tube_length:seat_stay_l": 488.30697644160813,
+                "tube_length:chainstay_l": 423.0206623059569,
+                "cs_spacing_bb": 40.07466645543538},
+    "hellenic": {"stack": 549.9334874861313, "reach": 390.7570120728645,
+                 "wheelbase": 1008.1382399465529, "seat_stay_tip": 581.2685518836711,
+                 "tube_length:seat_stay_l": 581.2685518836711,
+                 "tube_length:chainstay_l": 423.0206623059569,
+                 "cs_spacing_bb": 40.07466645543538},
+}
+
+
+def _tube(od, taper_od, length, offset=0.0, node="n"):
+    return Tube("t", "a", "b", od, 1.0, taper_node=node, taper_od=taper_od,
+                taper_length=length, taper_offset=offset)
+
+
+def test_profile_linear_then_constant():
+    """PRD 5.2: OD(s) runs linearly from taper_od to od over taper_length, then is od."""
+    t = _tube(16.0, 12.5, 300.0)
+    assert [tapers.od_at(t, d) for d in (0, 150, 300, 400)] == [12.5, 14.25, 16.0, 16.0]
+
+
+def test_flare():
+    """PRD 5.2: taper_od above od is a flare, by the same profile."""
+    t = _tube(44.0, 56.0, 100.0)
+    assert tapers.od_at(t, 0) == 56.0
+    assert tapers.od_at(t, 50) == 50.0
+
+
+def test_straight_when_length_zero_or_equal_od():
+    """PRD 5.2: a tube is straight when taper_length is 0 or taper_od equals od."""
+    for length, taper_od in ((0.0, 12.5), (300.0, 16.0)):
+        t = _tube(16.0, taper_od, length)
+        assert tapers.od_at(t, 0) == 16.0 and tapers.od_at(t, 100) == 16.0
+    frame = solve(dict(defaults(), seat_stay_taper_length=300.0))  # taper_od == od
+    assert all(t.taper_node is None for t in frame.tubes)
+    frame = solve(dict(defaults(), seat_stay_taper_od=12.5))  # length 0
+    assert all(t.taper_node is None for t in frame.tubes)
+
+
+def test_offset_measured_from_tang():
+    """PRD 5.2: a stay tapering at its dropout end tapers from where it physically ends
+    (the tang end), so its end there has exactly taper_od."""
+    frame = solve(dict(defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=300.0))
+    t = next(t for t in frame.tubes if t.name == "seat_stay_l")
+    assert t.taper_node == "ss_dropout_l"
+    assert t.taper_offset == math.dist(frame.nodes["ss_dropout_l"],
+                                       tube_end(frame, "seat_stay_l"))
+    assert t.taper_offset > 0
+    assert tapers.od_at_node(frame, t, "ss_dropout_l") == 12.5
+    assert tapers.od_at_node(frame, t, "ss_top_l") == 16.0
+    assert tapers.physical_length(frame, t) == math.dist(tube_end(frame, "seat_stay_l"),
+                                                         frame.nodes["ss_top_l"])
+
+
+def test_taper_at_the_far_end_of_a_stay():
+    """A stay tapered at its top: the dropout end is where it physically ends (the tang)."""
+    frame = solve(dict(defaults(), seat_stay_taper_end="top", seat_stay_taper_od=12.5,
+                       seat_stay_taper_length=100.0))
+    t = next(t for t in frame.tubes if t.name == "seat_stay_r")
+    assert (t.taper_node, t.taper_offset) == ("ss_top_r", 0.0)
+    assert tapers.od_at_node(frame, t, "ss_top_r") == 12.5
+    assert tapers.od_at_node(frame, t, "ss_dropout_r") == 16.0
+    with pytest.raises(ValueError):
+        tapers.od_at_node(frame, t, "bb")
+
+
+@pytest.mark.parametrize("tube, end, node", [
+    ("top_tube", "seat", "st_tt"), ("top_tube", "head", "tt_ht"),
+    ("down_tube", "bb", "bb"), ("down_tube", "head", "dt_ht"),
+    ("seat_tube", "bb", "bb"), ("seat_tube", "top", "seat_tube_top"),
+    ("chainstay_l", "bb", "cs_bb_l"), ("chainstay_r", "dropout", "cs_dropout_r"),
+    ("seat_stay_l", "top", "ss_top_l"), ("seat_stay_l", "dropout", "ss_dropout_l"),
+    ("fork_blade_r", "crown", "fork_crown_r"), ("fork_blade_l", "dropout", "fork_dropout_l"),
+    ("steerer", "crown", "crown_race"), ("steerer", "top", "steerer_top"),
+    ("head_tube", "top", "head_tube_top"), ("head_tube", "bottom", "head_tube_bottom"),
+])
+def test_every_choice_names_its_node(tube, end, node):
+    """PRD 5.2: each tapered-end choice is the node at that end of the tube."""
+    base = tube.removesuffix("_l").removesuffix("_r")
+    frame = solve(dict(defaults(), **{f"{base}_taper_end": end, f"{base}_taper_od": 12.5,
+                                      f"{base}_taper_length": 50.0}))
+    assert next(t for t in frame.tubes if t.name == tube).taper_node == node
+
+
+def test_params_and_groups():
+    """PRD 5.2: three taper inputs per tube, in group Tapers, last group of the form."""
+    assert params.GROUPS == ("Layout", "Geometry", "Front end", "Rear triangle", "Tubes",
+                             "Tapers")
+    assert params.GROUPS[-1] == "Tapers"
+    assert len([p for p in params.PARAMS if p.group == "Tapers"]) == 24
+    assert params.TAPER_ENDS == {t: ends for t, (_, ends) in EXPECTED.items()}
+    for tube, (label, ends) in EXPECTED.items():
+        end, od, length = (params.by_name(f"{tube}_taper_{k}") for k in ("end", "od", "length"))
+        assert all(p.group == "Tapers" for p in (end, od, length))
+        assert (end.label, od.label, length.label) == (
+            f"{label} tapered end", f"{label} end diameter", f"{label} taper length")
+        assert end.choices == tuple(c for c, _ in ends)
+        assert end.choice_labels == tuple(s for _, s in ends)
+        assert end.default == ends[0][0]
+        assert (od.unit, od.minimum, od.maximum, od.step) == ("mm", 10, 60, params.STEP)
+        assert od.default == params.by_name(f"{tube}_od").default
+        assert (length.unit, length.minimum, length.maximum, length.step) == (
+            "mm", 0, 2000, params.STEP)
+        assert length.default == 0.0
+
+
+def test_refusal_taper_too_long():
+    """FR-5: a taper longer than the physical tube is refused, naming its length input
+    (a short stay: no crash anywhere)."""
+    values = dict(defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=2000.0)
+    frame, problems = check(values)
+    solved = solve(values)
+    physical = tapers.physical_length(solved, next(t for t in solved.tubes
+                                                   if t.name == "seat_stay_l"))
+    assert frame is None
+    assert [(q.params, q.message) for q in problems] == [(
+        ("seat_stay_taper_length",),
+        f"The seat stay taper is 2000.0 mm long, longer than the seat stay itself "
+        f"({physical:.1f} mm) (seat_stay_taper_length).")]
+    # a taper as long as the tube is allowed (Review Focus 1)
+    ok = dict(values, seat_stay_taper_length=math.floor(physical * 100) / 100)
+    assert check(ok)[1] == []
+
+
+def test_no_taper_refusal_when_straight():
+    """FR-5: a straight design is never refused for a taper, however short the stay."""
+    assert check(defaults())[1] == []
+
+
+def test_refusal_bore_closed():
+    """FR-5: a wall of half the end diameter or more closes the bore at the taper's end."""
+    low = dict(defaults(), chainstay_wall=4.0, chainstay_taper_od=8.0,
+               chainstay_taper_length=100.0)
+    assert [p.params for p in validate(low)] == [("chainstay_taper_od",)]  # range first
+    values = dict(defaults(), chainstay_wall=5.0, chainstay_taper_od=10.0,
+                  chainstay_taper_length=100.0)
+    assert [(p.params, p.message) for p in validate(values)] == [(
+        ("chainstay_wall", "chainstay_taper_od"),
+        "Chainstay wall must be less than half the end diameter "
+        "(chainstay_wall, chainstay_taper_od).")]
+    assert validate(dict(values, chainstay_taper_length=0.0)) == []  # straight
+
+
+@pytest.mark.parametrize("layout", ["diamond", "hellenic"])
+def test_v4_file_migrates_straight(layout):
+    """FR-13: a version-4 file loads, gains every taper key as straight, solves as before,
+    and saves as version 5."""
+    values = dict(defaults(), layout=layout, chainstay_od=23.5, head_tube_od=40.0)
+    v4 = {k: v for k, v in values.items() if "_taper_" not in k}
+    assert len(v4) == len(values) - 24
+    loaded = design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
+    for tube, (_, ends) in EXPECTED.items():
+        assert loaded[f"{tube}_taper_end"] == ends[0][0]
+        assert loaded[f"{tube}_taper_od"] == loaded[f"{tube}_od"]
+        assert loaded[f"{tube}_taper_length"] == 0.0
+    assert loaded["chainstay_taper_od"] == 23.5 and loaded["head_tube_taper_od"] == 40.0
+    frame, problems = check(dict(loaded, chainstay_od=22.2, chainstay_taper_od=22.2,
+                                 head_tube_od=36.0, head_tube_taper_od=36.0))
+    assert problems == []
+    assert all(t.taper_node is None for t in frame.tubes)
+    assert {k: frame.numbers[k] for k in V4_NUMBERS[layout]} == pytest.approx(
+        V4_NUMBERS[layout], rel=1e-12)
+    saved = json.loads(design_io.to_json(loaded))
+    assert saved["format_version"] == 5 == design_io.FORMAT_VERSION
+    assert saved["values"] == loaded
+
+
+def test_v4_file_with_taper_keys_is_refused():
+    """FR-13: a version-4 file cannot carry the keys version 5 added."""
+    v4 = {k: v for k, v in defaults().items() if "_taper_" not in k}
+    v4["seat_stay_taper_length"] = 10.0
+    with pytest.raises(design_io.DesignError) as info:
+        design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
+    assert info.value.problems == ["seat_stay_taper_length: unknown key"]
+
+
+def test_v3_still_refused():
+    """FR-13: a version-3 file is refused, as before, naming the current version, and
+    nothing converts it."""
+    v3 = {k: v for k, v in defaults().items()
+          if "_taper_" not in k and k not in ("rear_dropout", "front_dropout")}
+    with pytest.raises(design_io.DesignError) as info:
+        design_io.from_json(json.dumps({"format_version": 3, "values": v3}))
+    missing = sorted(set(defaults()) - set(v3))
+    assert info.value.problems == ["format_version: expected 5, got 3"] + [
+        f"{k}: missing" for k in missing]

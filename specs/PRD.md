@@ -191,6 +191,29 @@ Every number input in this section, lengths and angles alike, has step 0.01 (FR-
 | `rear_dropout` | `vertical_hanger` (FR-11; group Rear triangle; choices and their labels: `vertical_hanger` "Vertical, with derailleur hanger", `vertical` "Vertical, no hanger", `track` "Track end, rear-facing", `plate` "Plate (simple block)"; the choices and default **[U]**, the labels **[P]**) | - |
 | `front_dropout` | `vertical` (FR-11; group Front end; choices and their labels: `vertical` "Vertical fork end", `plate` "Plate (simple block)"; the choices and default **[U]**, the labels **[P]**) | - |
 
+Tube tapers **[P]** (`sabcad/tapers.py`; group Tapers). Each of the eight tubes (top tube,
+down tube, seat tube, chainstay, seat stay, fork blade, steerer, head tube) can taper at one
+end, with three inputs, `<t>_taper_end`, `<t>_taper_od` and `<t>_taper_length`:
+
+| Input | Label | Range | Default |
+|---|---|---|---|
+| `<t>_taper_end` | "<Tube> tapered end" | a choice of the tube's two ends, below | the first |
+| `<t>_taper_od` | "<Tube> end diameter" | 10-60 mm | the tube's `<t>_od` |
+| `<t>_taper_length` | "<Tube> taper length" | 0-2000 mm | 0 |
+
+The ends, as choice "label" (the default first): `top_tube` head "Head end", seat "Seat end";
+`down_tube` bb "BB end", head "Head end"; `seat_tube` bb "BB end", top "Top end";
+`chainstay` dropout "Dropout end", bb "BB end"; `seat_stay` dropout "Dropout end", top "Top
+end"; `fork_blade` dropout "Dropout end", crown "Crown end"; `steerer` crown "Crown end", top
+"Top end"; `head_tube` bottom "Bottom end", top "Top end". Each choice is the node at that end of the tube (`Tube.taper_node`).
+The profile: s is the distance along the tube from its tapered end, where the tube physically
+ends: for a stay or blade tapering at its dropout end, its tang end (`dropouts.tube_end`,
+`Tube.taper_offset` from the node); otherwise the end node. The outside diameter is
+`taper_od + (od - taper_od) s / taper_length` for 0 <= s <= `taper_length`, and `od` beyond;
+the bore is that less twice the wall. A tube is straight when `taper_length` is 0 or
+`taper_od` equals `od`; a straight tube has no `taper_node`. `taper_od` above `od` is a
+flare. The defaults are all straight, so a design that does not taper is as before.
+
 ### 5.3 Solving (side view) **[P]**
 
 1. Rear axle R = (−√(chainstay_length² − bb_drop²), bb_drop).
@@ -254,7 +277,7 @@ IDs are stable; every test names the requirement it covers.
 ### 6.1 Inputs and validation
 
 - FR-1. All inputs in 5.2 are editable in the web page's form, grouped (Geometry, Front end,
-  Rear triangle, Tubes, Layout) with units in the labels. Builder dimensions only. **[U]**
+  Rear triangle, Tubes, Tapers, Layout) with units in the labels. Builder dimensions only. **[U]**
 - FR-2. Layout is chosen in the form: diamond or Hellenic. **[U]**
 - FR-3. Wall thickness is optional per tube; given, the 3D tube is hollow. **[U]**
 - FR-4. Wheel radii are inputs for BB height and trail only. **[U]** (no wheels drawn)
@@ -285,6 +308,12 @@ IDs are stable; every test names the requirement it covers.
   its overlap is then receiving tube OD + `seat_stay_od` − `ss_overlap`, so an `ss_overlap`
   above that tube's OD + `seat_stay_od` − 1 is refused, naming `ss_overlap`, that tube's OD
   and `seat_stay_od` (43.6 mm at the defaults) **[U]**.
+  And **[P]**, for a tube that tapers (5.2): a `<t>_wall` of at least half `<t>_taper_od`
+  (the bore would close at the taper's end), "{Wall label} must be less than half the end
+  diameter (<t>_wall, <t>_taper_od)."; and a `<t>_taper_length` longer than the tube's
+  physical length from its tapered end to its far node, "The {tube} taper is L mm long, longer
+  than the {tube} itself (P mm) (<t>_taper_length)." (a taper as long as the tube is allowed;
+  a taper length of 0 is never refused).
   And, with a dropout style other than `plate` (FR-11), two rules, each problem naming the
   style input first and worded in one place **[P]**:
   - A rear stay or fork blade whose centre-line length is at most its tang distance + 1 mm
@@ -470,7 +499,8 @@ IDs are stable; every test names the requirement it covers.
 
 ### 6.4 Design files and command line
 
-- FR-13. A design is a JSON file: format version (4; other versions are refused, FR-5;
+- FR-13. A design is a JSON file: format version (5; a version-4 file is migrated, below;
+  other versions are refused, FR-5;
   version 2 added `cs_inset_bb` with the chainstay spacing at the BB derived; version 3
   replaced `ss_spacing_top` with `ss_overlap` and added `ss_top_style` and `ss_cap_angle`,
   FR-5a). Until the first public release a format bump refuses older files, as there are no
@@ -479,7 +509,13 @@ IDs are stable; every test names the requirement it covers.
   adds `rear_dropout` and `front_dropout`; a version-3 file is refused,
   "format_version: expected 4, got 3", and nothing converts it, as allowed before the first
   public release. If that release comes first, the migration adds `plate` at both ends,
-  which reproduces version 3 exactly **[P]**. Its other fields:
+  which reproduces version 3 exactly **[P]**. Version 5 adds the 24 taper inputs (5.2). A
+  version-4 file is migrated by the core (and so in the browser): for each tube it gains
+  `<t>_taper_end` = the tube's default end, `<t>_taper_od` = the file's `<t>_od` and
+  `<t>_taper_length` = 0, so it solves, draws and builds as before, and saves as version 5.
+  A version-4 file that already carries a taper key reports it as an unknown key. A file below
+  version 4 is refused, "format_version: expected 5, got 3", and nothing converts it **[P]**.
+  Its other fields:
   `design_name` (text, FR-15c/FR-20),
   layout, every input in 5.2. Neutral
   key names from 5.2, not BikeCAD's, until the BikeCAD format is examined. **[P]**
@@ -488,7 +524,7 @@ IDs are stable; every test names the requirement it covers.
     rounding; text and choices compare as strings.
   - A design file is named `<name>.sabcad.json`; the extension is a convention. The loader
     checks the content and the format version, never the file name, and a file named
-    `.json` loads the same. The format version stays 4. **[P]**
+    `.json` loads the same. The format version stays 5. **[P]**
 - FR-14. `python -m sabcad design.json` writes the PDF next to the JSON, and the STL
   when the pythonscad module is importable. Exit code non-zero and a message on any error. **[P]** The command line has no
   other command or form: `python -m sabcad DESIGN.json [--no-stl]`.

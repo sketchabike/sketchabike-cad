@@ -27,13 +27,20 @@ REAR_FORK_NAMES = [
     "fork_blade_spacing_crown",
     "steerer_length_above", "dropout_thickness", "rear_dropout", "front_dropout",
 ]
+TAPER_NAMES = [
+    f"{tube}_taper_{part}"
+    for tube in ("top_tube", "down_tube", "seat_tube", "chainstay",
+                 "seat_stay", "fork_blade", "steerer", "head_tube")
+    for part in ("end", "od", "length")
+]
 EXTRA_NAMES = ["design_name"]  # used by the title block (FR-20)
 
 
 def test_every_prd_input_is_defined():
     """FR-1: every input in PRD 5.2 (and the tube/rear/fork inputs) is a Param."""
     names = {p.name for p in params.PARAMS}
-    expected = set(PRD_5_2_NAMES + TUBE_NAMES + REAR_FORK_NAMES + EXTRA_NAMES)
+    expected = set(PRD_5_2_NAMES + TUBE_NAMES + REAR_FORK_NAMES + TAPER_NAMES
+                + EXTRA_NAMES)
     assert expected - names == set()
     assert names - expected == set()
 
@@ -184,7 +191,12 @@ EXPECTED = {
 
 def test_expected_table_is_complete():
     """FR-1: the table covers every defined input (and no others)."""
-    assert set(EXPECTED) == {p.name for p in params.PARAMS}
+    assert set(EXPECTED) | set(TAPER_NAMES) == {p.name for p in params.PARAMS}
+
+
+def test_taper_inputs_are_tested_in_test_tapers():
+    """The taper inputs' defaults, ranges, labels and choices are pinned in test_tapers."""
+    assert not set(TAPER_NAMES) & set(EXPECTED)
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))

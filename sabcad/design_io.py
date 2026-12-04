@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Design files: JSON of the form {"format_version": 4, "values": {...}} (FR-13).
+"""Design files: JSON of the form {"format_version": 5, "values": {...}} (FR-13).
 
 This module checks a file's structure and types only: its keys, the format version, and
 that each value is text or a finite number as its parameter needs (true and false are not
@@ -16,12 +16,15 @@ from decimal import Decimal
 from pathlib import Path
 
 from sabcad.outputs import write_checked
-from sabcad.params import PARAMS, Param, by_name
+from sabcad.params import PARAMS, TAPER_ENDS, Param, by_name
 
 # FR-13: 2 replaced cs_spacing_bb with cs_inset_bb (FR-5); 3 replaced ss_spacing_top with
 # ss_overlap, ss_top_style and ss_cap_angle (FR-5a); 4 added rear_dropout and front_dropout
-# (FR-11). An older version is refused, never converted.
-FORMAT_VERSION = 4
+# (FR-11); 5 added the taper inputs (PRD 5.2). A version-4 file is migrated; an older version
+# is refused, never converted.
+FORMAT_VERSION = 5
+MIGRATES_FROM = 4
+_TAPER_KEYS = {p.name for p in PARAMS if p.group == "Tapers"}
 MAX_DECIMALS = 2  # FR-15b: step 0.01 is the precision a design carries
 
 
@@ -65,6 +68,24 @@ def _check_values(values) -> list[str]:
     return problems
 
 
+def _migrate_v4(values):
+    """A version-4 file's values as version 5: every tube straight, that is, its default
+    tapered end, its own outside diameter at the end and a taper length of 0 (FR-13). A key
+    version 5 added is left as it is: from_json reports it. Anything else wrong is
+    _check_values' to report."""
+    if not isinstance(values, dict):
+        return values
+    migrated = dict(values)
+    for tube, ends in TAPER_ENDS.items():
+        od = values.get(f"{tube}_od")
+        added = {f"{tube}_taper_end": ends[0][0], f"{tube}_taper_length": 0.0}
+        if _finite_number(od):
+            added[f"{tube}_taper_od"] = od
+        for name, value in added.items():
+            migrated.setdefault(name, value)
+    return migrated
+
+
 def to_json(values: dict) -> str:
     problems = _check_values(values)
     if problems:
@@ -84,11 +105,15 @@ def from_json(text: str) -> dict:
         f"{k}: unknown key" for k in sorted(set(doc) - {"format_version", "values"})
     ]
     version = doc.get("format_version")
-    if type(version) is not int or version != FORMAT_VERSION:
+    if type(version) is not int or version not in (MIGRATES_FROM, FORMAT_VERSION):
         problems.append(f"format_version: expected {FORMAT_VERSION}, got {version!r}")
     if "values" not in doc:
         problems.append("values: missing")
     else:
+        migrating = type(version) is int and version == MIGRATES_FROM
+        if migrating and isinstance(doc["values"], dict):
+            problems += [f"{k}: unknown key" for k in sorted(set(doc["values"]) & _TAPER_KEYS)]
+            doc["values"] = _migrate_v4(doc["values"])
         problems += _check_values(doc["values"])
     if problems:
         raise DesignError(problems)

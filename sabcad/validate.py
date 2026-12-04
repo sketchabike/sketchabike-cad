@@ -23,6 +23,7 @@ from sabcad.model import DesignWarning, Frame, SolveError, Vec3
 from sabcad.params import PARAMS, by_name
 from sabcad.solve import solve
 from sabcad.stay_tops import stay_top_warnings
+from sabcad.tapers import physical_length
 
 _EPS = 1e-9  # mm: float slack on limits (inputs carry two decimals)
 _TUBES = tuple(p.name[:-5] for p in PARAMS if p.name.endswith("_wall"))
@@ -99,10 +100,23 @@ def validate(values: dict) -> list[Problem]:
             problems.append(Problem(
                 (wall, od), f"{by_name(wall).label} must be less than half the outside "
                             f"diameter ({wall}, {od})."))
+        problems += _bore_closed(values, tube, bad)
     problems += _head_tube_joints(values, bad)
     problems += _stay_ends(values, bad)
     problems += _stay_tops_far_side(values, bad)
     return problems
+
+
+def _bore_closed(values: dict, tube: str, bad: set) -> list[Problem]:
+    """A tapered tube's wall is less than half its end diameter (FR-5), so its bore stays
+    open. A straight tube has only its outside diameter's check."""
+    wall, od, end_od, length = (f"{tube}_{n}" for n in ("wall", "od", "taper_od",
+                                                       "taper_length"))
+    if bad.intersection((wall, od, end_od, length)) or values[length] <= 0 \
+            or values[end_od] == values[od] or values[wall] < values[end_od] / 2:
+        return []
+    return [Problem((wall, end_od), f"{by_name(wall).label} must be less than half the end "
+                                    f"diameter ({wall}, {end_od}).")]
 
 
 def _head_tube_joints(values: dict, bad: set) -> list[Problem]:
@@ -194,6 +208,28 @@ def _post_solve(values: dict, frame: Frame) -> list[Problem]:
                 "(hellenic_offset, top_tube_length)."))
         problems += _stays_clear_seat_tube(values, frame)
     problems += dropout_problems(values, frame)
+    problems += _tapers_too_long(values, frame)
+    return problems
+
+
+def _tapers_too_long(values: dict, frame: Frame) -> list[Problem]:
+    """Each taper is no longer than its tube between its physical ends (FR-5); the left of a
+    pair stands for both. A tube with no taper length is never refused."""
+    problems: list[Problem] = []
+    seen = set()
+    for tube in frame.tubes:
+        base = tube.name[:-2] if tube.name.endswith(("_l", "_r")) else tube.name
+        length = values[f"{base}_taper_length"]
+        if base in seen or length <= 0:
+            continue
+        seen.add(base)
+        physical = physical_length(frame, tube)
+        if length > physical + _EPS:
+            label = by_name(f"{base}_od").label.removesuffix(" outside diameter").lower()
+            name = f"{base}_taper_length"
+            problems.append(Problem(
+                (name,), f"The {label} taper is {length:.1f} mm long, longer than the {label} "
+                         f"itself ({physical:.1f} mm) ({name})."))
     return problems
 
 

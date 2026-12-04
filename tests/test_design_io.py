@@ -47,7 +47,7 @@ def test_json_shape():
     """FR-13: the file carries a format version and a values object, sorted, indented."""
     text = design_io.to_json(defaults())
     doc = json.loads(text)
-    assert doc["format_version"] == 4 == design_io.FORMAT_VERSION
+    assert doc["format_version"] == 5 == design_io.FORMAT_VERSION
     assert doc["values"] == defaults()
     assert list(doc["values"]) == sorted(doc["values"])
     assert text.startswith('{\n  "format_version"')
@@ -139,9 +139,9 @@ def test_decimal_problems_skip_non_numbers():
 def test_wrong_version():
     """FR-13: an unsupported format version is reported."""
     doc = _doc()
-    doc["format_version"] = 5
+    doc["format_version"] = 6
     problems = _problems(doc)
-    assert problems == ["format_version: expected 4, got 5"]
+    assert problems == ["format_version: expected 5, got 6"]
 
 
 def test_version_1_refused():
@@ -152,7 +152,7 @@ def test_version_1_refused():
     del old["cs_inset_bb"]
     old["cs_spacing_bb"] = 48.0
     problems = _problems({"format_version": 1, "values": old})
-    assert problems[0] == "format_version: expected 4, got 1"
+    assert problems[0] == "format_version: expected 5, got 1"
     assert sum("format_version" in p for p in problems) == 1
     current = _doc(cs_spacing_bb=48.0)
     assert _problems(current) == ["cs_spacing_bb: unknown key"]
@@ -168,7 +168,7 @@ def test_version_2_refused():
         del old[name]
     old["ss_spacing_top"] = 28.6
     problems = _problems({"format_version": 2, "values": old})
-    assert problems[0] == "format_version: expected 4, got 2"
+    assert problems[0] == "format_version: expected 5, got 2"
     assert sum("format_version" in p for p in problems) == 1
     assert _problems(_doc(ss_spacing_top=28.6)) == ["ss_spacing_top: unknown key"]
 
@@ -181,10 +181,10 @@ def test_version_3_refused():
     old = defaults()
     del old["rear_dropout"], old["front_dropout"]
     assert _problems({"format_version": 3, "values": old}) == [
-        "format_version: expected 4, got 3", "front_dropout: missing", "rear_dropout: missing"]
+        "format_version: expected 5, got 3", "front_dropout: missing", "rear_dropout: missing"]
     doc = _doc()
     doc["format_version"] = 3
-    assert _problems(doc) == ["format_version: expected 4, got 3"]
+    assert _problems(doc) == ["format_version: expected 5, got 3"]
 
 
 def test_round_trip_dropout_styles():
@@ -206,9 +206,9 @@ def test_unknown_top_level_key():
     assert len(problems) == 1 and "junk" in problems[0]
 
 
-@pytest.mark.parametrize("version", [True, 4.0, "4"])
+@pytest.mark.parametrize("version", [True, 4.0, "4", 5.0, "5"])
 def test_version_must_be_exact_int(version):
-    """FR-13: format_version true, 4.0 or "4" is not the integer 4."""
+    """FR-13: format_version true, 4.0, 5.0 or the text is not the integer 5 (or 4)."""
     doc = _doc()
     doc["format_version"] = version
     problems = _problems(doc)
