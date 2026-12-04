@@ -346,14 +346,27 @@ def tube_band(frame: Frame, tube: str, *, start: str) -> list[Point]:
     return [r[0] for r in rows] + [r[1] for r in reversed(rows)]
 
 
+SEAM_OVERLAP = 1e-3  # mm: how far the two pieces of a band reach across their seam
+
+
+def _toward(p: Point, q: Point, k: float) -> Point:
+    """The point k beyond p on the line from q through p."""
+    d = math.dist(p, q)
+    return (p[0] + k * (p[0] - q[0]) / d, p[1] + k * (p[1] - q[1]) / d)
+
+
 def band_pieces(band: list[Point]) -> list[list[Point]]:
     """The convex counter-clockwise pieces of a `tube_band`: itself when it has 4 points,
     else (6 points: the taper, then the straight part) a quadrilateral for each, which are
-    convex whether the tube narrows or flares. The pieces share their edge across the
-    tube, so a segment inside the band is hidden by one or the other."""
+    convex whether the tube narrows or flares. Each piece runs SEAM_OVERLAP past the chord
+    where they meet, along its own edges, so that a segment lying on the chord is strictly
+    inside one of them (a segment along a polygon's edge is not inside it)."""
     if len(band) == 4:
         return [band]
-    return [[band[0], band[1], band[4], band[5]], [band[1], band[2], band[3], band[4]]]
+    r0, r1, r2, l2, l1, l0 = band
+    k = SEAM_OVERLAP
+    return [[r0, _toward(r1, r0, k), _toward(l1, l0, k), l0],
+            [_toward(r1, r2, k), r2, l2, _toward(l1, l2, k)]]
 
 
 def hidden_by(segments: list[Segment], covers: list[list[Point]]) -> list[Segment]:

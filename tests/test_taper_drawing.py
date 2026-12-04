@@ -223,6 +223,66 @@ def test_flared_notch_is_not_hidden():
     assert hidden_by([((inner[0] - 0.01, inner[1]), (inner[0] + 0.01, inner[1]))], covers) == []
 
 
+def test_band_pieces_hide_a_segment_on_their_seam():
+    """FR-19: the two convex pieces overlap slightly across their shared chord, so a plate
+    segment lying exactly on the chord, inside the band, is hidden (clipping treats a
+    segment along one polygon's edge as outside it)."""
+    from sabcad.dropouts import band_pieces, hidden_by, tube_band
+    for values in (FLARED, dict(seat_stay_taper_od=12.5, seat_stay_taper_length=100.0)):
+        band = tube_band(solve(dict(defaults(), **values)), "seat_stay_r", start="tang")
+        covers = band_pieces(band)
+        r1, l1 = band[1], band[4]  # the chord across the tube where the taper ends
+        along = [(r1, l1), (r1, tuple((p + q) / 2 for p, q in zip(r1, l1))),
+                 (tuple((3 * p + q) / 4 for p, q in zip(r1, l1)),
+                  tuple((p + 3 * q) / 4 for p, q in zip(r1, l1)))]
+        for seg in along:
+            assert hidden_by([seg], covers) == [], values
+
+
+def test_flared_slot_clearance_uses_the_whole_band(monkeypatch):
+    """FR-5 F2: a slot inside a flared stay's band, along the neck beyond the taper, has
+    clearance 0 from the band. Measured against the concave band as if it were convex, a
+    segment in the neck not touching its edges was a positive distance away."""
+    from sabcad import validate
+    from sabcad.dropouts import tang_circle, tube_band
+    from sabcad.convex import point_segment_distance
+    v = dict(defaults(), **FLARED)
+    frame = solve(v)
+    band = tube_band(frame, "seat_stay_l", start="tang")
+    assert len(band) == 6
+    r1, r2, l2, l1 = band[1], band[2], band[3], band[4]
+    mid = tuple((p + q) / 2 for p, q in zip(r1, r2))  # the middle of the neck's right edge
+    inward = tuple((q - p) for p, q in zip(r1, l1))
+    k = 0.3 / math.hypot(*inward)
+    a = tuple(m + k * d for m, d in zip(mid, inward))  # 0.3 mm inside the edge
+    along = tuple((q - p) / math.dist(r1, r2) for p, q in zip(r1, r2))
+    probe = (a, tuple(x + 0.5 * d for x, d in zip(a, along)))
+    monkeypatch.setattr(validate, "slot_segment", lambda *args, **kw: probe)
+    disc = tang_circle(frame, "seat_stay_l", old=v["rear_old"],
+                       thickness=v["dropout_thickness"])
+    expected = min(point_segment_distance(disc.centre, *probe) - disc.r, 0.0)
+    assert expected < 0.3  # the disc is not what the test measures
+    assert validate.slot_clearance(v, frame, "seat_stay") == pytest.approx(expected, abs=1e-9)
+
+
+def test_straight_and_narrowing_slot_clearance_unchanged(monkeypatch):
+    """A straight stay's band and a narrowing taper's (4 and 6 points, convex) give the same
+    slot clearance as the whole-band call."""
+    from sabcad import validate
+    from sabcad.convex import point_segment_distance, segment_polygon_distance
+    from sabcad.dropouts import tang_circle, tube_band
+    for changes in ({}, dict(seat_stay_taper_od=12.5, seat_stay_taper_length=100.0)):
+        v = dict(defaults(), **changes)
+        frame = solve(v)
+        band = tube_band(frame, "seat_stay_l", start="tang")
+        a, b = validate.slot_segment("rear", v["rear_dropout"], frame)
+        disc = tang_circle(frame, "seat_stay_l", old=v["rear_old"],
+                           thickness=v["dropout_thickness"])
+        old = min(point_segment_distance(disc.centre, a, b) - disc.r,
+                  segment_polygon_distance(a, b, band))
+        assert validate.slot_clearance(v, frame, "seat_stay") == pytest.approx(old, abs=1e-9)
+
+
 # --- the pages ------------------------------------------------------------------------------
 
 TAPERED = dict(seat_stay_taper_od=12.5, seat_stay_taper_length=300.0,

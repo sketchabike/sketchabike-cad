@@ -15,6 +15,7 @@ from sabcad.dropouts import (
     TANG_DISTANCE,
     plate_faces,
     slot_segment,
+    band_pieces,
     tang_circle,
     tube_band,
 )
@@ -337,8 +338,9 @@ def slot_clearance(values: dict, frame: Frame, tube: str) -> float:
     disc = tang_circle(frame, f"{tube}_l", old=values[f"{end}_old"],
                        thickness=values["dropout_thickness"])
     band = tube_band(frame, f"{tube}_l", start="tang")
+    # A flared stay's band is concave: the distance to a convex piece at a time, the least.
     return min(point_segment_distance(disc.centre, a, b) - disc.r,
-               segment_polygon_distance(a, b, band))
+               *(segment_polygon_distance(a, b, piece) for piece in band_pieces(band)))
 
 
 def _slot_runs_into(values: dict, frame: Frame, tube: str) -> Problem | None:
