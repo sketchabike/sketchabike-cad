@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from .convex import (EPS, Point, Segment, clip_interval, clip_outside, edges, hull,
                      point_at)
+from .curves import leg_direction
 from .model import Frame, Vec3
 
 # The dropout style inputs' choices, in form order (PRD 5.2, FR-11). Each end's default is
@@ -122,16 +123,15 @@ def _tang_key(name: str) -> str:
 
 
 def _axis(frame: Frame, name: str) -> tuple[Vec3, Vec3]:
-    """The tube's dropout node, and the unit axis from it toward its other node."""
+    """The tube's dropout node, and the unit axis from it into the tube: toward its other
+    node, or along its end leg when it bends (PRD FR-11)."""
     tube = _tube(frame, name)
-    node, far = frame.nodes[tube.end], frame.nodes[tube.start]
-    length = math.dist(node, far)
-    return node, tuple((f - n) / length for n, f in zip(node, far))
+    return frame.nodes[tube.end], leg_direction(frame.nodes, tube, at_dropout=True)
 
 
 def tube_end(frame: Frame, tube: str) -> Vec3:
     """Where a stay or blade stops: its dropout node + d.u, d the tang distance and u the
-    unit axis toward its other node."""
+    unit axis into the tube (the chord's direction, or the end leg's when it bends)."""
     d = TANG_DISTANCE[_tang_key(tube)]
     node, u = _axis(frame, tube)
     return tuple(n + d * c for n, c in zip(node, u))

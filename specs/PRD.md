@@ -296,7 +296,10 @@ within 1.5 mm on every frame).
   it is the spacing at which each chainstay's joint on the shell lies `cs_inset_bb` inside
   the shell face. The joint is the curve where the chainstay's outer surface leaves the
   shell's outer cylinder, and the inset is measured at its furthest point along the shell
-  axis. Found numerically to 1e-6 mm. These are FR-5 problems, each naming the inputs
+  axis. The spacing is derived on the chord, so a bent chainstay (5.2) moves no node, and
+  its tube is mitred to the shell along its end leg there (3D conventions), not along the
+  chord; the inset the joint gives then differs a little from `cs_inset_bb` **[P]**.
+  Found numerically to 1e-6 mm. These are FR-5 problems, each naming the inputs
   involved **[P]**:
   - an inset that no spacing reaches, including one that would need the chainstays to
     touch each other at the BB;
@@ -449,7 +452,12 @@ IDs are stable; every test names the requirement it covers.
   - The top style is chosen per design: a flat cap or butted (no cap) **[U]**. Fastback and
     wrap-around styles follow as pieces 2 and 3 **[U]**.
   - The cap angle is measured from square to the stay **[U]**. A positive angle tilts the cap
-    toward level, in the stay's side-view plane **[P]**.
+    toward level, in the stay's side-view plane **[P]**. For a bent stay (5.2) "the stay" is
+    its end leg at the top node: the cap plane, and the plane of a butted top, pass through
+    the top node and are square to that leg (turned by the cap angle in the vertical plane
+    holding the leg), not to the chord, which differs from it by about atan(offset / leg
+    length). The length to its tip is that of a straight stay along the end leg, as long as the
+    chord, added to the developed length less the chord **[P]**.
   - Warned, not refused **[U]**:
     - butted stays with less than full overlap (part of the end hangs past the tube, open).
       The overlap counted is the stay's width inside the tube's width, on either side:
@@ -505,6 +513,13 @@ IDs are stable; every test names the requirement it covers.
     default); and `plate`, the plate above, unchanged, at both ends. Each end's style is a
     choice input (5.2). Thru-axle, UDH, the horizontal road dropout and a rear-facing front
     end are a later piece (section 8).
+  - A bent stay or blade (5.2) stops at its dropout node + the tang distance (chainstay 35 mm,
+    seat stay 30 mm, fork blade 30 mm **[A]**) along its end leg at the dropout, the first
+    straight piece of its centre line, not along the chord; the tube ends square to that
+    leg, and the tang radius and its hidden limit use that leg's inclination to the plate. The
+    slot belongs to the plate and the axle, so it does not change. A fork blade bent in the
+    side plane moves no node, so the rake and the fork's axle-to-crown length are unchanged
+    **[P]**.
   - Where a stay or blade tapers (5.2), its OD at the tang is its OD at its dropout end,
     where it stops (`taper_od` when it tapers at the dropout end): the tang radius is
     min(0.35 x that OD, the hidden limit), and the hidden limit uses it too **[P]**. The tube's
@@ -571,19 +586,24 @@ IDs are stable; every test names the requirement it covers.
   the receiving tube's wall is not breached. **[U]** Seat stay tops follow `ss_top_style`
   (FR-5a).
   - Capped (the default): the stay is cut by the cap plane, through its top node, square to
-    the stay at `ss_cap_angle` 0 and tilted toward level for a positive angle. Its bore
+    the stay (its end leg at the top node, for a bent stay) at `ss_cap_angle` 0 and tilted
+    toward level for a positive angle. Its bore
     stops one wall thickness short of that plane, measured normal to it, so the end that is
     not mitred into the receiving tube is a closed flat cap. A solid stay has no bore to
     stop.
-  - Butted: the stay ends square at its top node with the bore open, and the cap angle is
-    ignored.
+  - Butted: the stay ends square at its top node (to its end leg there, for a bent stay) with
+    the bore open, and the cap angle is ignored.
   - The 3D mesh (48 facets round) puts a stay's tip within about 0.35 mm of the exact length
     to tip when its whole end lies inside the tube (measured: 0.07 mm short to 0.32 mm
     past). The PDF's length to tip is exact **[P]**.
   - Stay and blade ends at the dropouts: with a style other than `plate` (FR-11), each rear stay and fork blade runs from
     its other node to its tube end, where it ends square with its bore open, over the tang
     **[U]** / **[P]**. With `plate` it runs to its node, as today. Its other end (mitre, cap,
-    crown) is unchanged, and no centre line or number changes **[U]**.
+    crown) is unchanged, and no centre line or number changes **[U]**. For a bent stay or
+    blade (5.2) the end features follow the end leg at each end: the tube end at the tang, the
+    cap or butt plane, and the half of the tube a mitre cuts (the BB shell, the crown). Until
+    the bent body is swept (a later piece), the body between them is the straight rod from
+    the top node to the tube end **[P]**.
 
   The
   BB shell is solid (no wall input); the crown is a box 20 mm along the steering axis, 30 mm

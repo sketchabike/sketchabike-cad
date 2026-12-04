@@ -96,6 +96,21 @@ def cap_offset(stay_od: float, cap_angle_deg: float) -> float:
     return stay_od / 2 * math.tan(math.radians(cap_angle_deg))
 
 
+def cap_normal(leg: Vec3, cap_angle_deg: float) -> Vec3:
+    """The unit normal of a stay's cap plane, pointing into the stay: `leg`, the unit
+    direction of the stay's end leg at the top node (the chord's when straight, FR-5a),
+    turned by the cap angle in the vertical plane holding the leg, toward level when
+    positive. A butted top is square to the leg: the normal with angle 0. Raises ValueError
+    for a vertical leg and an angle other than 0: the vertical plane is not defined."""
+    if cap_angle_deg == 0:
+        return leg
+    # `down`: perpendicular to the leg, in its vertical plane, pointing down.
+    down = _unit(_sub(_scale(leg, leg[2]), (0.0, 0.0, 1.0)), TipCause.VERTICAL_STAY,
+                 "The seat stay is vertical, so its cap plane's tilt is not defined")
+    a = math.radians(cap_angle_deg)
+    return _add(_scale(down, math.sin(a)), _scale(leg, math.cos(a)))
+
+
 def stay_top_warnings(*, style: str, overlap: float, stay_od: float, receiving_od: float,
                       receiving_tube: str) -> list[DesignWarning]:
     """What is warned, not refused (FR-5a), in this order, for stays joining the tube

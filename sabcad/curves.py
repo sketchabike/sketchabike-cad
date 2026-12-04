@@ -104,6 +104,21 @@ def path_of(nodes: dict, tube: Tube) -> Path:
         raise BendError(str(err).removesuffix(".")) from None
 
 
+def leg_direction(nodes: dict, tube: Tube, *, at_dropout: bool) -> Vec3:
+    """The unit direction of the tube's end leg at one end, pointing into the tube: at its
+    dropout node (`tube.end`) when `at_dropout`, else at its far node (`tube.start`). The
+    tube's chord when it is straight. An end feature of a bent tube (the tang, the cap or
+    butt plane, the joint on the BB shell) follows this direction, not the chord's: they
+    differ by about atan(offset / leg length). BendError if the tube's bends do not fit."""
+    a, b = nodes[tube.end], nodes[tube.start]
+    if not tube.bends:
+        near, far = (a, b) if at_dropout else (b, a)
+        length = math.dist(near, far)
+        return tuple((f - n) / length for n, f in zip(near, far))
+    path = path_of(nodes, tube)
+    return path.start_tangent if at_dropout else tuple(-t for t in path.end_tangent)
+
+
 def _rake(nodes: dict) -> Vec3:
     """The unit direction perpendicular to the steering axis in the side plane, pointing
     forward: the direction a fork's rake is measured in."""
