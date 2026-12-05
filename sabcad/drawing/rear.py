@@ -46,6 +46,7 @@ another dimension's label (FR-18, dims.break_dim_lines).
 """
 
 import math
+from dataclasses import replace
 from typing import NamedTuple
 
 from sabcad.curves import bend_axes, leg_direction, path_of
@@ -70,6 +71,7 @@ from sabcad.drawing.primitives import (
     Polyline,
     Text,
     View,
+    arc_points,
     bbox,
     item_points,
     text_box,
@@ -126,6 +128,13 @@ STAY_ANGLE_RADIUS = 60.0  # the stay angle's arc [P]
 STRIP_GAP = 40.0  # a bent stay's bend-plane views this far below its developed strip [P]
 TICK_PAST = 3.0  # a developed strip's arc ticks reach this far past the strip's edges [P]
 BEND_DIM_GAP = LABEL_ROOM  # the first bend dimension this far from the curve [P]
+# A bend label is placed to clear every other label, the heading and every line of its view, with
+# the label enlarged to 9 px and 2 px of clear room at the smallest scale the whole-drawing view
+# shows a stay's views at (0.49 px per mm today, as LABEL_ROOM; the later tabs show them at 0.60
+# or more), so it clears them at true size too (FR-18, FR-28).
+BEND_FIT_SCALE = 0.49
+BEND_LABEL_SIZE = 9.0 / BEND_FIT_SCALE
+BEND_LABEL_CLEAR = 2.0 / BEND_FIT_SCALE + 0.1
 JOIN_STUB = 50.0  # a wrap's join view shows this much of the stay before it, and of the ring after [P]
 
 
@@ -569,17 +578,77 @@ def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
             block.append(Marked(f"Dim{tag}BendOffset{k}", linear_dim(
                 (0.0, 0.0), (bend.pos, bend.offset), BEND_DIM_GAP + j * STACK_STEP,
                 mm_label(bend.offset), direction=(0, 1), gap=TRUE_LABEL_GAP)))
-        legend, stacked = [], {1: 0, -1: 0}  # the labels stacked so far above and below
+        legend = []
         for k, bend in here:
             row = rows[k]
             turn = "straight on" if row.turn is None else f"turn {row.turn:.1f}°"
-            side = 1 if bend.offset >= 0 else -1  # beside the bend's own point, away from the chord
-            reach = side * (body.r + BEND_DIM_GAP / 2 + stacked[side] * STACK_STEP)
-            stacked[side] += 1
-            legend.append(Text((bend.pos, bend.offset + reach), f"R{row.radius:.1f}mm, {turn}"))
+            at, anchor = _bend_label_place(block, legend, bend, here, f"R{row.radius:.1f}mm, {turn}")
+            legend.append(Text(at, f"R{row.radius:.1f}mm, {turn}", anchor=anchor))
         block.append(Marked(f"Note{tag}Bend{suffix}", legend))
         blocks.append(block)
     return blocks
+
+
+def _pieces(items) -> list[tuple[Point, Point]]:
+    """The straight pieces of the lines, polylines and arcs of `items`."""
+    out = []
+    for it in items:
+        if isinstance(it, Marked):
+            out += _pieces(it.items)
+        elif isinstance(it, Line):
+            out.append((it.a, it.b))
+        elif isinstance(it, Polyline):
+            out += list(zip(it.points, it.points[1:]))
+        elif isinstance(it, Arc):
+            pts = arc_points(it.centre, it.r, it.start_deg, it.end_deg)
+            out += list(zip(pts, pts[1:]))
+        elif isinstance(it, Circle):
+            pts = arc_points(it.centre, it.r, 0, 360)
+            out += list(zip(pts, pts[1:]))
+    return out
+
+
+def _texts(items) -> list[Text]:
+    return [t for it in items for t in (_texts(it.items) if isinstance(it, Marked) else
+                                        [it] if isinstance(it, Text) else [])]
+
+
+def _bend_label_place(block: list, placed: list[Text], bend, bends: list, text: str):
+    """Where the label `text` of `bend` goes in the bend-plane view `block`: the point
+    nearest the bend point, within 40 mm of the bend's position along the chord, starting
+    there or ending there, where the label enlarged to 9 px at 0.49 px per mm (BEND_LABEL_SIZE) keeps
+    BEND_LABEL_CLEAR from every line of the view, and is clear of every label of it (the
+    heading, the dimensions', the labels `placed`), and is nearer this bend's point than that
+    of any other bend of the plane. Returns (at, anchor)."""
+    lines = _pieces(block)
+    boxes = [text_box(replace(t, size=max(t.size, BEND_LABEL_SIZE)))
+             for t in [*_texts(block), *placed]]
+    mine = (bend.pos, bend.offset)
+    others = [(b.pos, b.offset) for _, b in bends if b is not bend]
+    low = min(y for a, b in lines for y in (a[1], b[1]))
+    high = max(y for a, b in lines for y in (a[1], b[1]))
+    best = None
+    for anchor, dx in ((a, d) for a in ("start", "end") for d in range(0, 41, 4)):
+        for y in (low + 2.0 * i for i in range(-60, int((high - low) / 2.0) + 61)):
+            at = (bend.pos + dx if anchor == "start" else bend.pos - dx, y)
+            d = math.dist(at, mine)
+            if (best is not None and d >= best[0]) or any(d >= math.dist(at, o) for o in others):
+                continue
+            box = text_box(Text(at, text, BEND_LABEL_SIZE, anchor))
+            x0, x1 = min(p[0] for p in box), max(p[0] for p in box)
+            y0, y1 = min(p[1] for p in box), max(p[1] for p in box)
+            grown = [(x0 - BEND_LABEL_CLEAR, y0 - BEND_LABEL_CLEAR),
+                     (x1 + BEND_LABEL_CLEAR, y0 - BEND_LABEL_CLEAR),
+                     (x1 + BEND_LABEL_CLEAR, y1 + BEND_LABEL_CLEAR),
+                     (x0 - BEND_LABEL_CLEAR, y1 + BEND_LABEL_CLEAR)]
+            if (all(_apart(grown, other) for other in boxes) and all(
+                    _apart(grown, [a, b]) for a, b in lines
+                    if max(a[0], b[0]) >= x0 - BEND_LABEL_CLEAR
+                    and min(a[0], b[0]) <= x1 + BEND_LABEL_CLEAR)):
+                best = (d, at, anchor)
+    if best is None:
+        raise ValueError("no room found beside a bend for its label")
+    return best[1], best[2]
 
 
 def _wrap_blocks(frame: Frame, t, tag: str) -> list[list]:

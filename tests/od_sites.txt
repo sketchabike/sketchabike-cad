@@ -41,9 +41,9 @@ sabcad/validate.py:887 profile: receiving tube OD at the stay top's joint point
 sabcad/dropouts.py:324 straight od: tube_band of a straight tube, the rectangle's width
 
 # Drawings: they draw the profile (sabcad.tapers.outline_profile); the OD is the line's fallback.
-sabcad/drawing/rear.py:274 straight od: a straight stay's body, drawn at its own od (no profile)
-sabcad/drawing/rear.py:276 straight od: a tapered stay's body, r is replaced by its widest profile radius
-sabcad/drawing/rear.py:554 straight od: a bent stay's bend-plane body, r is replaced by its widest profile radius when it tapers
+sabcad/drawing/rear.py:283 straight od: a straight stay's body, drawn at its own od (no profile)
+sabcad/drawing/rear.py:285 straight od: a tapered stay's body, r is replaced by its widest profile radius
+sabcad/drawing/rear.py:563 straight od: a bent stay's bend-plane body, r is replaced by its widest profile radius when it tapers
 sabcad/drawing/side.py:285 straight od: a bent tube's body, r is replaced by its widest profile radius when it tapers
 sabcad/drawing/side.py:287 straight od: a tube's body, r is replaced by its widest profile radius when it tapers
 sabcad/drawing/sheet.py:105 inputs: BB shell OD, not a tube
@@ -69,8 +69,8 @@ sabcad/wrap.py:80 straight od: the wrap's stay tube, its large end (the taper st
 sabcad/solve.py:204 straight od: the Tube's own od (a wrap-around's radius too)
 
 # A wrap-around seat stay (sabcad.wrap): one tube whose ring is at the large od.
-sabcad/drawing/rear.py:631 straight od: the join view's radius, its profile from radii_along
-sabcad/drawing/rear.py:644 straight od: the ring view, at the large od (a taper ends before it)
+sabcad/drawing/rear.py:700 straight od: the join view's radius, its profile from radii_along
+sabcad/drawing/rear.py:713 straight od: the ring view, at the large od (a taper ends before it)
 sabcad/drawing/side.py:300 straight od: the wrap's radius, its profile from radii_along
 sabcad/tapers.py:124 straight od: od_at_node of a wrap's top node, the ring at the large od
 sabcad/wrap.py:90 straight od: the left stay's own od, copied from the frame's tube

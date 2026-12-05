@@ -36,6 +36,19 @@ BENT = dict(chainstay_bend1_offset=20.0, seat_stay_bend1_offset=12.0, seat_stay_
 WRAPS = {"wrap": dict(ss_top_style="wraparound"),
          "wrap above top tube": dict(ss_top_style="wraparound", seat_tube_extension=80.0,
                                      seat_stay_offset=-30.0)}
+# Bends that crowd their labels (FR-18, FR-28): close bends of different offsets, bends on
+# either side of the chord, and a bend near the dropout, where the plane's heading is.
+CROWDED = {
+    "bends close, different offsets": dict(
+        chainstay_bend1_pos=200.0, chainstay_bend1_offset=30.0, chainstay_bend1_radius=50.0,
+        chainstay_bend2_pos=230.0, chainstay_bend2_offset=8.0, chainstay_bend2_radius=50.0),
+    "negative offset": dict(chainstay_bend1_pos=200.0, chainstay_bend1_offset=-20.0,
+                            chainstay_bend1_radius=300.0),
+    "mixed signs": dict(
+        chainstay_bend1_pos=200.0, chainstay_bend1_offset=20.0, chainstay_bend1_radius=250.0,
+        chainstay_bend2_pos=330.0, chainstay_bend2_offset=-22.0, chainstay_bend2_radius=250.0),
+    "bend near the dropout": dict(seat_stay_bend1_pos=40.0, seat_stay_bend1_offset=25.0,
+                                  seat_stay_bend1_radius=40.0)}
 REAR_DROPOUTS = next(p for p in PARAMS if p.name == "rear_dropout").choices
 
 CASES = {"defaults": defaults(),
@@ -45,7 +58,8 @@ CASES = {"defaults": defaults(),
          "B hellenic": {**defaults(), **B_BENDS, "layout": "hellenic"},
          **{f"dropout {style}": {**defaults(), "rear_dropout": style} for style in REAR_DROPOUTS},
          "BENT": {**defaults(), **BENT},
-         **{name: {**defaults(), **changes} for name, changes in WRAPS.items()}}
+         **{name: {**defaults(), **changes} for name, changes in WRAPS.items()},
+         **{name: {**defaults(), **changes} for name, changes in CROWDED.items()}}
 
 
 def frame_of(values: dict):
