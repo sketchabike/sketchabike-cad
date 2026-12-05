@@ -11,6 +11,7 @@ import itertools
 import json
 import math
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pdf_tools
@@ -494,6 +495,39 @@ def test_the_tab_and_page_2_place_the_along_views_alike_and_the_arcs_move_nothin
                                                       and m.tag == "RefTire")])
     assert tab.bbox() == pytest.approx(bare.bbox(), abs=1e-9)
     assert whole_view_scale(tab) == pytest.approx(whole_view_scale(bare), abs=1e-12)
+
+
+def test_the_break_scale_counts_arcs_that_widen_the_box(monkeypatch):
+    """FR-18a: nothing validates that the arcs stay inside the tab's box, so the tab breaks them
+    at the scale of the tab with the whole arcs in it: a scale that is never larger than the
+    actual tab's, so no label is smaller on screen than the break assumed. Forced here: the
+    outer arc is made 700 mm in radius and 120 degrees wider, which widens the box and
+    shrinks the scale from 0.459 to 0.248 px/mm, and crosses labels; every label of the
+    tab, enlarged to 9 px at the actual tab's scale, is still clear of every arc piece by
+    BREAK_CLEAR of its enlarged size (less the sampling step)."""
+    import sabcad.drawing.side as side_module
+
+    real = side_module.tire_side
+    monkeypatch.setattr(side_module, "tire_side", lambda frame, values: [
+        replace(a, r=700.0, start_deg=a.start_deg - 60.0, end_deg=a.end_deg + 60.0)
+        for a in real(frame, values)][:1])
+    values = {**defaults(), "rear_tire_width": 60.0}
+    frame, _ = check(values)
+    tab = tab_views(frame, values)["side"]
+    bare = View("side", [m for m in tab.items if not (isinstance(m, Marked)
+                                                      and m.tag == "RefTire")])
+    assert tab.bbox() != pytest.approx(bare.bbox(), abs=1.0)  # the arcs do widen the box
+    k = whole_view_scale(tab)
+    assert k < whole_view_scale(bare)
+    pieces = [it for m in tab.items if isinstance(m, Marked) and m.tag == "RefTire"
+              for it in m.items]
+    assert pieces
+    for label in _all_texts(tab.items):
+        big = Text(label.at, label.text, max(label.size, 9.0 / k), label.anchor, label.angle_deg)
+        for p in pieces:
+            pts = arc_points(p.centre, p.r, p.start_deg, p.end_deg)
+            gap = min(clearance(text_box(big), seg) for seg in zip(pts, pts[1:]))
+            assert gap >= BREAK_CLEAR * big.size / 3.5 - 0.1, (label.text, gap)
 
 
 def test_the_tab_breaks_the_arcs_at_its_own_scale_and_the_page_at_print_size():

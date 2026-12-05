@@ -75,11 +75,15 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     side = side_view(frame, bb_shell_od=values["bb_shell_od"])
     rear = {v.name: v for v in _rear(frame, values)}
     seat = seat_stay_along(frame, side, tire=values)
-    # The tire's arcs lie in the rear triangle, so they change neither the tab's box nor its
-    # margin: the tab is laid out without them, its whole-drawing scale found, and the arcs
-    # broken behind every label as the screen enlarges it at that scale (FR-28, FR-18a).
-    bare = View("side", side.items + [Marked("seatstayalong", seat.items)])
-    arcs = tire_arcs(frame, values, _texts(bare.items), LABEL_MIN_PX / whole_view_scale(bare))
+    # The arcs are broken behind every label as the screen enlarges it (FR-28, FR-18a), which
+    # needs the tab's whole-drawing scale, which needs the arcs: breaking only removes pieces of
+    # them, and the margin comes from the labels alone, so the tab with the whole arcs in it has
+    # the box and the margin of the tab with the pieces. That scale is found first, and the
+    # arcs are broken at it. Whatever the arcs do to the box, the scale is the tab's own, and
+    # never larger than it, so no label is smaller on screen than the break assumed.
+    whole = tire_arcs(frame, values, [])
+    laid = View("side", side.items + [whole, Marked("seatstayalong", seat.items)])
+    arcs = tire_arcs(frame, values, _texts(laid.items), LABEL_MIN_PX / whole_view_scale(laid))
     return {
         "side": View("side", side.items + [arcs, Marked("seatstayalong", seat.items)]),
         "chainstays": combine_views([rear["dropout_side"],
