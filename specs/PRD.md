@@ -396,6 +396,10 @@ IDs are stable; every test names the requirement it covers.
     is allowed); and, with no bend, a join that starts within the dropout's tang distance + 1
     mm of the dropout node, as for a bent stay's first arc (FR-11), naming `rear_dropout`
     first; a `plate` dropout has no tang;
+  - a stay that meets the ring head on: the turn from the stay's direction into the ring's
+    tangent within 1e-6 rad of 180°, "The wrap's join does not fit: the stay meets the ring head
+    on (...)". An internal guard, never reached by a frame with its dropouts behind the seat
+    tube, where the turn is well under 180° **[P]**;
   - the join's corner V (FR-5a) closer to the seat tube's axis than R_st + r_ss −
     `ss_overlap`, the half of the tube's OD plus the half of the stay's, less the overlap (a
     guard: with a round ring V's centre is √((s/2)² + t²), never less than s/2, which is that
