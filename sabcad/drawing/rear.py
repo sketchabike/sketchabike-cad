@@ -667,6 +667,11 @@ def _true_items(frame: Frame, tube: str, tag: str, top: _Top | None = None,
     rises = other[1] > rear[1]
     angle = math.degrees(math.atan2(abs(other[1] - rear[1]), horizontal))
     side = 1.0 if rises else -1.0  # length dimensions: left of rear->other if rising
+    if developed:
+        # A strip is flat: its dimensions go above it, so the labels (enlarged on screen,
+        # FR-28, about their baselines) grow away from the strip and its arc ticks, which
+        # reach TICK_PAST past its edges, not into them.
+        side = 1.0
     offset = side * (body.r + TRUE_OFFSET)
     if top is None:
         outline = _outline(body)

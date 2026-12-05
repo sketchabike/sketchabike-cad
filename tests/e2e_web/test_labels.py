@@ -30,6 +30,7 @@ from playwright.sync_api import expect
 from test_form import VIEWBOX, core_rear_svg, core_side_svg
 from test_rear_page import STAY_TOPS
 from test_side_page import dimension_of
+from test_strip_label import clearance
 
 from sabcad.drawing.sheet import make_pdf
 from sabcad.params import PARAMS, defaults
@@ -347,6 +348,56 @@ def test_labels_clear_at_fit(page, site, view, changes):
     for i, a in enumerate(boxes):
         for b in boxes[i + 1:]:
             assert not pdf_tools.overlap(a["box"], b["box"]), (a["text"], b["text"])
+
+
+# Every straight line of the drawing, in the same coordinates as BOXES: [group tag, [[x, y], ...]]
+# for each <line> and <polyline>, the group tag that of the nearest marked group.
+SEGMENTS = """(svg) => {
+  const toDrawing = svg.getScreenCTM().inverse();
+  const at = (e, x, y) => {
+    const q = new DOMPoint(x, y).matrixTransform(e.getScreenCTM()).matrixTransform(toDrawing);
+    return [q.x, -q.y];
+  };
+  const tag = (e) => e.closest('[data-tag]')?.getAttribute('data-tag');
+  return [...svg.querySelectorAll('line')].map((e) => [tag(e), [
+      at(e, e.x1.baseVal.value, e.y1.baseVal.value), at(e, e.x2.baseVal.value, e.y2.baseVal.value)]])
+    .concat([...svg.querySelectorAll('polyline')].map((e) => [tag(e),
+      [...e.points].map((p) => at(e, p.x, p.y))]));
+}"""
+
+STRIPS = {"wrap": dict(ss_top_style="wraparound"),
+          "wrap, seat stay bent below": dict(ss_top_style="wraparound",
+                                             seat_stay_bend1_offset=12.0),
+          "bent stays": BENT,
+          "bent stays, butted": dict(BENT, ss_top_style="butted")}
+CLEAR_PX = 2.0  # on screen, the least gap between a label and the strip's own lines
+TOUCH_PX = 0.5  # and between it and another dimension's line: the stack's own limit
+
+
+@pytest.mark.parametrize("changes", STRIPS.values(), ids=STRIPS.keys())
+def test_strip_length_label_clear_of_lines(page, site, changes):
+    """FR-18, FR-28: at the whole-drawing view, with the labels enlarged to 9 px about their
+    baselines, the developed strip's length label stays at least 2 screen px clear of the
+    strip's own lines (its bend ticks, outline, centre line and axle mark) and of the
+    Rear drawing's other non-dimension lines, and does not touch another dimension's line
+    (at least 0.5 px): the stacked length to tip, STACK_STEP away, is as near as a label
+    that grows with the whole drawing's scale can be kept by a step that does not. The
+    check is the core's (tests/test_strip_label.py, which holds the PDF's size to the full
+    label gap), on the boxes and lines as the page shows them."""
+    boxes, svg, _ = whole_view_boxes(page, site, "rear", changes)
+    lines = svg.evaluate(SEGMENTS)
+    px_per_mm = svg.evaluate(LABELS)[0]["pxPerMm"]
+    strips = [b for b in boxes if (b["tag"] or "").startswith("Dim") and b["tag"].endswith("Developed")]
+    assert strips and any(t.startswith("Dim") and t.endswith("Ticks")
+                          for t, _ in lines), "the design has a strip with bend ticks"
+    for label in strips:
+        for tag, points in lines:
+            if tag == label["tag"]:
+                continue
+            least = TOUCH_PX if tag.startswith("Dim") and not tag.endswith("Ticks") else CLEAR_PX
+            for a, b in zip(points, points[1:]):
+                gap = clearance(label["box"], (a, b)) * px_per_mm
+                assert gap >= least, (label["text"], tag, gap, a, b)
 
 
 def _dimension_lines(core: ET.Element) -> dict:

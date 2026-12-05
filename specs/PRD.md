@@ -505,6 +505,14 @@ IDs are stable; every test names the requirement it covers.
   - The design file format moves to version 2 with the new input. A version-1 file is
     refused with the message naming the version. Nothing converts it, because no saved
     designs need keeping **[P]**.
+- Product rule: the default design shown to a new user has no warnings **[U]**. The parameter
+  defaults on a fresh page, with nothing autosaved, give a design with no refusal and no
+  design warning (FR-5, FR-5a), on the page, in the PDF and in the numbers. The rule is met by
+  the defaults themselves, never by hiding or muting a warning: a default that would warn is
+  changed. The stay note of FR-28 is information shown with every design, not a warning, and
+  is not affected. Two tests hold it: the core's, on the defaults (and the defaults with
+  Wrap-around), and the browser's, on a fresh first load in Chromium and Firefox, which also
+  shows that a design known to warn (Butted) does show its warning through the same elements **[P]**.
 
 - FR-5a. Seat stay tops, piece 1 of 3 **[U]** / **[P]**:
   - Every OD here is read where it applies **[P]**: the stay's at its top end (its
@@ -925,7 +933,10 @@ IDs are stable; every test names the requirement it covers.
   band for hiding the plate's lines made of convex pieces along it, and the stay angle is
   between the end legs; the stay's true-length view is its developed strip (the stay
   straightened, a tick at the start and end of each arc, the developed length, and for the seat
-  stay the length to tip and cap angle) with a bend-plane view below it for each plane its
+  stay the length to tip and cap angle, all dimensioned above the strip, so that a label
+  enlarged on screen (FR-28) grows away from the strip and its ticks, and keeps at least the
+  label gap, at its own size, from every line of the view outside its dimension)
+  with a bend-plane view below it for each plane its
   bends are in (x along the chord from the dropout node, y across it; each bend's position and
   offset dimensioned, its radius and turn stated); a stay that does not bend keeps its view
   exactly. A bend table is added, a row for each bend point of each bent chainstay, seat stay
@@ -1176,7 +1187,8 @@ from a link with nothing to install.
     of its format. Format 4 (every input but the Tapers and Curves groups') gets the tapers
     (each tube straight, its end diameter its stored outside diameter), then the curves.
     Format 5 (every input but the Curves group's) gets the curves: every bend input at its
-    default, offsets 0, so every tube is straight. The key names and defaults come from the
+    default, offsets 0, so every tube is straight. Format 6 (every input but `ss_wrap_radius`)
+    gets `ss_wrap_radius` at its default (30). The key names and defaults come from the
     input groups of `params.json`, not from a list in the page. Each upgrade equals the
     core's migration (`sabcad.design_io`) of the same values **[P]**. Any other set that fails
     the format check is dropped with the note, as above.
@@ -1218,6 +1230,10 @@ from a link with nothing to install.
     the column headers are hidden. No input overflows the panel at 390 px, and every number
     input of an opened Curves section shows its widest value in full at every width down to
     320 px **[P]**.
+  - The Rear triangle group lists `ss_wrap_radius` ("Seat stay wrap join radius") right after
+    the seat stay top style and cap angle, as the inputs' order in `sabcad.params` gives, and
+    shows it for every top style, as it does the cap angle (the input is ignored unless the
+    top is wrap-around, as its tooltip says) **[P]**.
   - A choice input's list is as wide as its longest label. When the row is too narrow for the
     name and the list, the list drops under its name. Every option's full label is visible at
     every width down to 320 px **[P]**.

@@ -19,7 +19,7 @@ from conftest import (BRIDGE, SHOTS, core_text, core_type_problem, expect_downlo
                       open_ready, retype, screenshot, serve_bridge, wait_ready, wait_text)
 from playwright.sync_api import expect
 
-from sabcad.drawing.rear import rear_views
+from sabcad.drawing.rear import rear_views, second_row
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views, view_svg
 from sabcad.pdf.writer import DASHES_MM, WIDTHS_MM, _num
@@ -61,7 +61,7 @@ def core_rear_svg(values: dict) -> str:
         frame, rear_old=values["rear_old"], dropout_thickness=values["dropout_thickness"],
         bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"],
         ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
-        rear_dropout=values["rear_dropout"])),
+        rear_dropout=values["rear_dropout"]), below=second_row(frame)),
         margin=SCREEN_MARGIN)
 
 
