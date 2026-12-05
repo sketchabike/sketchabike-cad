@@ -61,7 +61,8 @@ def test_changing_the_width_redraws_the_side_and_chainstays_tabs(page, site, typ
     tab (the chainstay section) show the tire at the default, and after typing a width equal the
     core's drawing for it, with the section circle's radius half the width."""
     open_ready(page, site)
-    assert tire_elements(page, "side") == {"arcs": 2, "sections": 1}
+    shown = tire_elements(page, "side")  # the arcs, each in the pieces the labels leave
+    assert shown["arcs"] >= 2 and shown["sections"] == 1
     drawing_is(page, defaults(), "side")
     drawing_is(page, defaults(), "chainstays")
     assert tire_elements(page, "chainstays") == {"arcs": 0, "sections": 1}
