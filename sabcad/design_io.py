@@ -21,14 +21,14 @@ from sabcad.params import MIGRATION_FILLS, PARAMS, Param, by_name
 # FR-13: 2 replaced cs_spacing_bb with cs_inset_bb (FR-5); 3 replaced ss_spacing_top with
 # ss_overlap, ss_top_style and ss_cap_angle (FR-5a); 4 added rear_dropout and front_dropout
 # (FR-11); 5 added the taper inputs, 6 the bend inputs, 7 the seat stay wrap join radius and 8
-# the rear tyre width (PRD 5.2). A version-4, 5, 6 or 7 file is migrated, through each version
+# the rear tire width (PRD 5.2). A version-4, 5, 6 or 7 file is migrated, through each version
 # in turn; an older version is refused, never converted.
 FORMAT_VERSION = 8
 MIGRATES_FROM = 4
 _TAPER_KEYS = {p.name for p in PARAMS if p.group == "Tapers"}
 _BEND_KEYS = {p.name for p in PARAMS if p.group == "Curves"}
 _WRAP_KEYS = {"ss_wrap_radius"}
-_TYRE_KEYS = {"rear_tyre_width"}
+_TIRE_KEYS = {"rear_tire_width"}
 MAX_DECIMALS = 2  # FR-15b: step 0.01 is the precision a design carries
 
 
@@ -116,7 +116,7 @@ def _migrate_v6(values):
 
 
 def _migrate_v7(values):
-    """A version-7 file's values as version 8: the rear tyre width at its version-8 value, 25
+    """A version-7 file's values as version 8: the rear tire width at its version-8 value, 25
     (FR-13), whatever the default is today. A key version 8 added is left as it is: from_json
     reports it."""
     if not isinstance(values, dict):
@@ -154,7 +154,7 @@ def from_json(text: str) -> dict:
         migrating = type(version) is int and MIGRATES_FROM <= version < FORMAT_VERSION
         if migrating and isinstance(doc["values"], dict):
             # The keys of each later version are unknown to an older file.
-            later = _TYRE_KEYS | (_WRAP_KEYS if version <= 6 else set()) \
+            later = _TIRE_KEYS | (_WRAP_KEYS if version <= 6 else set()) \
                 | (_BEND_KEYS if version <= 5 else set()) \
                 | (_TAPER_KEYS if version == MIGRATES_FROM else set())
             problems += [f"{k}: unknown key" for k in sorted(set(doc["values"]) & later)]

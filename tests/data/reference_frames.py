@@ -11,7 +11,7 @@ from published manufacturer charts": Merckx AMX-1 54, Time Alpe d'Huez S, Trek X
 18.5", Specialized Hellga M):
 - Inputs: angles, head tube length, BB drop, chainstay, A-C (fork_length), offset
   (fork_rake) from the chart; everything else is the PRD 5.2 default.
-- Wheel radius (both wheels) as the "Cross-checks" section says: BSD/2 + tyre width
+- Wheel radius (both wheels) as the "Cross-checks" section says: BSD/2 + tire width
   (Merckx 311 + 23, Time 311 + 28, Wilde 311 + 33 = 344); published BB height + BB drop
   for the Trek (316 + 53) and Specialized (316 + 60).
 - lower_stack = the implied lower stack in the cross-check table.

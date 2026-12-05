@@ -49,12 +49,12 @@ def _rear(frame: Frame, values: dict) -> list[View]:
 
 
 def page2_view(frame: Frame, values: dict) -> View:
-    """Page 2 (FR-17): the side view with the rear tyre's arcs, with the seat stays' and the
+    """Page 2 (FR-17): the side view with the rear tire's arcs, with the seat stays' and the
     chainstays' along-the-stay views beside it (FR-19a), each a marked group and each with the
-    tyre's section."""
-    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tyre=values)
-    seat = seat_stay_along(frame, side, tyre=values)
-    chain = chainstay_along(frame, side, **_sizes(values), tyre=values)
+    tire's section."""
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tire=values)
+    seat = seat_stay_along(frame, side, tire=values)
+    chain = chainstay_along(frame, side, **_sizes(values), tire=values)
     return View("side", side.items + [Marked("seatstayalong", seat.items),
                                       Marked("chainstayalong", chain.items)])
 
@@ -72,13 +72,13 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     - chainstays: the dropout view, the chainstay view and the chainstays' true-length view,
       left to right;
     - seatstays: the seat stays' true-length view, the wrap's second row below it."""
-    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tyre=values)
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tire=values)
     rear = {v.name: v for v in _rear(frame, values)}
-    seat = seat_stay_along(frame, side, tyre=values)
+    seat = seat_stay_along(frame, side, tire=values)
     return {
         "side": View("side", side.items + [Marked("seatstayalong", seat.items)]),
         "chainstays": combine_views([rear["dropout_side"],
-                                     chainstay_along(frame, side, **_sizes(values), tyre=values),
+                                     chainstay_along(frame, side, **_sizes(values), tire=values),
                                      rear["chainstay_true"]], gap=TAB_GAP),
         "seatstays": combine_views([rear["seat_stay_true"]], below=second_row(frame),
                                    gap=TAB_GAP),

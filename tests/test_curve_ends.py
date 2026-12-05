@@ -243,7 +243,7 @@ def test_tube_end_at_the_tang_is_normal_to_the_end_leg(base):
 
 
 def test_chainstay_is_clear_of_the_bb_shell_with_a_bend_near_it():
-    """Review Focus 3: a plan-plane bend 80 mm from the BB (a tyre-clearance kink), with a
+    """Review Focus 3: a plan-plane bend 80 mm from the BB (a tire-clearance kink), with a
     mitre at the shell: no vertex of the chainstay is inside the shell's cylinder (to the
     faceting tolerance)."""
     chord = solve(vals()).numbers["chord_length:chainstay_l"]
@@ -262,7 +262,7 @@ def test_chainstay_is_clear_of_the_bb_shell_with_a_bend_near_it():
 
 
 def test_inset_still_computes_with_a_bend_near_the_shell():
-    """Review Focus 3: a plan bend 80 mm from the BB (a tyre-clearance kink) solves, and moves
+    """Review Focus 3: a plan bend 80 mm from the BB (a tire-clearance kink) solves, and moves
     no node: the chainstay spacing at the BB, derived from cs_inset_bb on the chord, is the
     straight chainstay's, so every number but the chainstay lengths is unchanged ("frame
     geometry never moves")."""

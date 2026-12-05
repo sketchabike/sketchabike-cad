@@ -39,9 +39,9 @@ HEADLINE = {
 
 
 def _v5(**changes):
-    """The values of a version-5 file: no bend keys, no wrap key, no tyre width."""
+    """The values of a version-5 file: no bend keys, no wrap key, no tire width."""
     values = {k: v for k, v in defaults().items()
-              if k not in CURVE_KEYS + ["ss_wrap_radius", "rear_tyre_width"]}
+              if k not in CURVE_KEYS + ["ss_wrap_radius", "rear_tire_width"]}
     values.update(changes)
     return values
 
@@ -57,7 +57,7 @@ def test_frozen_curve_fills_are_the_format_6_values():
 
 def test_frozen_other_fills():
     assert MIGRATION_FILLS[7] == {"ss_wrap_radius": 30.0}
-    assert MIGRATION_FILLS[8] == {"rear_tyre_width": 25.0}
+    assert MIGRATION_FILLS[8] == {"rear_tire_width": 25.0}
     taper = {}
     for tube, end in (("top_tube", "head"), ("down_tube", "bb"), ("seat_tube", "bb"),
                       ("chainstay", "dropout"), ("seat_stay", "dropout"),
@@ -73,7 +73,7 @@ def test_format_5_design_migrates_straight_and_equals_the_same_design_built_stra
     loaded = _migrated(5, v5)
     assert all(loaded[k] == 0.0 for k in CURVE_KEYS if k.endswith("_offset"))
     assert {k: loaded[k] for k in CURVE_KEYS} == FROZEN_CURVES
-    straight = dict(v5, **FROZEN_CURVES, ss_wrap_radius=30.0, rear_tyre_width=25.0)
+    straight = dict(v5, **FROZEN_CURVES, ss_wrap_radius=30.0, rear_tire_width=25.0)
     assert loaded == straight
     frame, problems = check(loaded)
     assert problems == []
@@ -106,7 +106,7 @@ def test_format_4_design_gains_exactly_the_format_5_taper_keys():
 
 def test_format_6_design_with_explicit_zeros_is_unchanged():
     v6 = dict(_v5(), **FROZEN_CURVES)
-    assert _migrated(6, v6) == dict(v6, ss_wrap_radius=30.0, rear_tyre_width=25.0)
+    assert _migrated(6, v6) == dict(v6, ss_wrap_radius=30.0, rear_tire_width=25.0)
 
 
 def test_format_6_design_with_explicit_bends_keeps_them():
@@ -137,8 +137,8 @@ def test_headline_numbers_are_those_of_the_straight_defaults():
 
 
 def _torus_clearance(frame, name, width, wheel_radius=340.0):
-    """The least gap between a stay's surface and a tyre of `width`, by the torus method: the
-    tyre is a torus about the rear axle (axis along y), tube radius width/2, its centre circle
+    """The least gap between a stay's surface and a tire of `width`, by the torus method: the
+    tire is a torus about the rear axle (axis along y), tube radius width/2, its centre circle
     of radius R - width/2 in the mid-plane. A centre-line point's distance to the surface is
     hypot(rho - (R - w/2), y) - w/2, rho its distance from the axle axis in x-z; the gap is
     that minus the stay's local radius."""
@@ -157,8 +157,8 @@ def _torus_clearance(frame, name, width, wheel_radius=340.0):
     return best
 
 
-def test_default_stays_clear_a_60_mm_tyre():
-    """The design intent: the curved default stays visibly clear a 60 mm tyre."""
+def test_default_stays_clear_a_60_mm_tire():
+    """The design intent: the curved default stays visibly clear a 60 mm tire."""
     frame, _ = check(defaults())
     assert _torus_clearance(frame, "chainstay_l", 60.0) >= 12.6
     assert _torus_clearance(frame, "seat_stay_l", 60.0) >= 8.9

@@ -186,12 +186,12 @@ def test_refusal_bore_closed():
 def test_v4_file_migrates_straight(layout):
     """FR-13: a version-4 file loads, gains every taper key as straight, solves as before,
     and saves as version 8 (which also gives it every bend key, straight, the wrap radius and
-    a 25 mm tyre)."""
+    a 25 mm tire)."""
     # V4_NUMBERS were recorded at a seat stay offset of 25, then the default: pinned.
     values = dict(straight_defaults(), layout=layout, chainstay_od=23.5, head_tube_od=40.0,
                   seat_stay_offset=25.0)
     v4 = {k: v for k, v in values.items()
-          if "_taper_" not in k and "_bend" not in k and k not in ("ss_wrap_radius", "rear_tyre_width")}
+          if "_taper_" not in k and "_bend" not in k and k not in ("ss_wrap_radius", "rear_tire_width")}
     assert len(v4) == len(values) - 24 - 24 - 2
     loaded = design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
     for tube, (_, ends) in EXPECTED.items():
@@ -213,7 +213,7 @@ def test_v4_file_migrates_straight(layout):
 def test_v4_file_with_taper_keys_is_refused():
     """FR-13: a version-4 file cannot carry the keys version 5 added."""
     v4 = {k: v for k, v in straight_defaults().items()
-          if "_taper_" not in k and "_bend" not in k and k not in ("ss_wrap_radius", "rear_tyre_width")}
+          if "_taper_" not in k and "_bend" not in k and k not in ("ss_wrap_radius", "rear_tire_width")}
     v4["seat_stay_taper_length"] = 10.0
     with pytest.raises(design_io.DesignError) as info:
         design_io.from_json(json.dumps({"format_version": 4, "values": v4}))

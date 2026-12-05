@@ -130,7 +130,7 @@ BENDABLE: dict[str, tuple[str, tuple[float, float], float]] = {
     "fork_blade": ("Fork blade", (150.0, 150.0), 90.0),
 }
 # The default offset and radius of bend 1 and 2 of each tube (mm): the stays bow outward to
-# clear a 60 mm rear tyre, the fork blade sweeps forward in its lower part (PRD 5.2).
+# clear a 60 mm rear tire, the fork blade sweeps forward in its lower part (PRD 5.2).
 _BEND_DEFAULTS: dict[str, tuple[tuple[float, float], tuple[float, float]]] = {
     "chainstay": ((20.0, 300.0), (22.0, 300.0)),
     "seat_stay": ((16.0, 300.0), (10.0, 300.0)),
@@ -212,8 +212,8 @@ PARAMS: tuple[Param, ...] = (
     _choice("rear_dropout", "Rear dropout", "vertical_hanger", "Rear triangle", REAR_STYLES,
             ("Vertical, with derailleur hanger", "Vertical, no hanger",
              "Track end, rear-facing", "Plate (simple block)")),
-    # The rear tyre is drawn only (FR-19): never refused, never in the STL.
-    _mm("rear_tyre_width", "Rear tyre width", 60, 20, 130, "Rear triangle"),
+    # The rear tire is drawn only (FR-19): never refused, never in the STL.
+    _mm("rear_tire_width", "Rear tire width", 60, 20, 130, "Rear triangle"),
     *_TUBES,
     _mm("bb_shell_od", "BB shell outside diameter", 38, 20, 60, "Tubes"),
     _mm("bb_shell_width", "BB shell width", 68, 60, 120, "Tubes"),
@@ -250,7 +250,7 @@ MIGRATION_FILLS: dict[int, dict[str, float | str]] = {
         for what, value in (("pos", pos), ("offset", 0.0), ("plane", plane), ("radius", 150.0))
     },
     7: {"ss_wrap_radius": 30.0},
-    8: {"rear_tyre_width": 25.0},
+    8: {"rear_tire_width": 25.0},
 }
 
 

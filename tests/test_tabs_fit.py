@@ -42,7 +42,7 @@ def test_tabs_hold_their_views(name):
     frame, values = solved(name)
     views = tab_views(frame, values)
     assert list(views) == ["side", "chainstays", "seatstays"]
-    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tyre=values)  # with the tyre
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tire=values)  # with the tire
     assert views["side"].items[:len(side.items)] == side.items
     (extra,) = views["side"].items[len(side.items):]
     assert extra.tag == "seatstayalong"
@@ -51,12 +51,12 @@ def test_tabs_hold_their_views(name):
         ss_cap_angle=values["ss_cap_angle"], rear_dropout=values["rear_dropout"])}
     assert [m.tag for m in views["chainstays"].items] == ["dropoutside", "chainstayalong",
                                                           "chainstaytrue"]
-    want = combine_views([rear["dropout_side"], chainstay_along(frame, side, **chainstay_args(values), tyre=values),
+    want = combine_views([rear["dropout_side"], chainstay_along(frame, side, **chainstay_args(values), tire=values),
                           rear["chainstay_true"]], gap=TAB_GAP)
     assert views["chainstays"] == want
     assert views["seatstays"] == combine_views([rear["seat_stay_true"]],
                                                below=second_row(frame), gap=TAB_GAP)
-    assert extra.items == tuple(seat_stay_along(frame, side, tyre=values).items)
+    assert extra.items == tuple(seat_stay_along(frame, side, tire=values).items)
 
 
 @pytest.mark.parametrize("name", CASES_PLUS)

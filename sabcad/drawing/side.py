@@ -55,7 +55,7 @@ from sabcad.drawing.primitives import (
 )
 from sabcad.curves import path_of, polyline
 from sabcad.model import Frame
-from sabcad.tyre import tyre_side
+from sabcad.tire import tire_side
 from sabcad.wrap import half_path
 
 # Dimension placement, mm from the feature (chosen by visual check of the drawn page at
@@ -513,14 +513,14 @@ def _deg_from_back(p_from: Point, p_to: Point) -> float:
 
 
 def side_view(frame: Frame, bb_shell_od: float | None = None,
-              text_size: float = TEXT_SIZE, tyre: dict | None = None) -> View:
+              text_size: float = TEXT_SIZE, tire: dict | None = None) -> View:
     """The side elevation of `frame`: geometry, axle marks and FR-18 dimensions, with the
     labels laid out for `text_size` (mm, in the drawing's own units).
 
     The Frame carries no BB shell; given `bb_shell_od`, the shell is drawn as a circle and
     the seat tube, down tube and chainstay outlines end on it, else they run to the BB.
-    Given the design's values as `tyre`, the rear tyre's two arcs are drawn in the rear triangle
-    (sabcad.tyre.tyre_side).
+    Given the design's values as `tire`, the rear tire's two arcs are drawn in the rear triangle
+    (sabcad.tire.tire_side).
     """
     n = {k: _xz(v) for k, v in frame.nodes.items()}
     tubes = {t.name: t for t in frame.tubes}
@@ -587,13 +587,13 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
               "chainstay": cs.clearance}
     items += _dimensions(items, n, num, foot, rake, fwd, radius, text_size, wrapped)
     drawn = break_dim_lines(items)
-    if not tyre:
+    if not tire:
         return View("side", drawn)
-    # The tyre is a reference: added last, so it moves no dimension and breaks no dimension
+    # The tire is a reference: added last, so it moves no dimension and breaks no dimension
     # line; its arcs are broken behind every label, as a dimension line is (FR-18).
     labels = [t for item in drawn for t in _texts(item)]
-    arcs = [piece for arc in tyre_side(frame, tyre) for piece in break_arc(arc, labels)]
-    return View("side", drawn + [Marked("RefTyre", arcs)])
+    arcs = [piece for arc in tire_side(frame, tire) for piece in break_arc(arc, labels)]
+    return View("side", drawn + [Marked("RefTire", arcs)])
 
 
 def _behind_wrap(lines: list, wrap: _Curved | None) -> list:

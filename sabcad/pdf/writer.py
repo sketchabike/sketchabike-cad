@@ -27,7 +27,7 @@ from sabcad.pdf.page import PRODUCT
 PT_PER_MM = 72 / 25.4
 
 WIDTHS_MM = {"outline": 0.35, "centre": 0.25, "dim": 0.18, "ref": 0.18}  # FR-21
-# dash-dot centre; the reference lines (the rear tyre) are thin and continuous
+# dash-dot centre; the reference lines (the rear tire) are thin and continuous
 DASHES_MM = {"outline": (), "centre": (6, 1.5, 0.5, 1.5), "dim": (), "ref": ()}
 
 

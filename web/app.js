@@ -570,7 +570,7 @@ const autosave = {
 //     and its outside diameter as stored (a number or the text typed) as the end diameter.
 //   Version 5 -> 6 adds the Curves group: every key as it was in version 6 (offsets 0, no bend).
 //   Version 6 -> 7 adds ss_wrap_radius, in the Rear triangle group (30).
-//   Version 7 -> 8 adds rear_tyre_width, in the Rear triangle group (25).
+//   Version 7 -> 8 adds rear_tire_width, in the Rear triangle group (25).
 const UPGRADES = [
   {version: 5, adds: (p) => p.group === 'Tapers', fill: (p, values, fills) => {
     if (p.name.endsWith('_taper_od')) return values[p.name.replace(/_taper_od$/, '_od')];
@@ -578,7 +578,7 @@ const UPGRADES = [
   }},
   {version: 6, adds: (p) => p.group === 'Curves', fill: (p, values, fills) => fills[p.name]},
   {version: 7, adds: (p) => p.name === 'ss_wrap_radius', fill: (p, values, fills) => fills[p.name]},
-  {version: 8, adds: (p) => p.name === 'rear_tyre_width', fill: (p, values, fills) => fills[p.name]},
+  {version: 8, adds: (p) => p.name === 'rear_tire_width', fill: (p, values, fills) => fills[p.name]},
 ];
 
 function upgradeAutosave(params, fills, values) {

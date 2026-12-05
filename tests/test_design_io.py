@@ -307,7 +307,7 @@ TAPER_KEYS = sorted(p.name for p in PARAMS if p.group == "Tapers")
 
 def _v5(**changes):
     """The values of a version-5 file: no bend keys, and no wrap key."""
-    values = {k: v for k, v in defaults().items() if k not in BEND_KEYS + ["ss_wrap_radius", "rear_tyre_width"]}
+    values = {k: v for k, v in defaults().items() if k not in BEND_KEYS + ["ss_wrap_radius", "rear_tire_width"]}
     values.update(changes)
     return values
 
@@ -315,7 +315,7 @@ def _v5(**changes):
 def _v4(**changes):
     """The values of a version-4 file: no taper, bend or wrap keys."""
     values = {k: v for k, v in defaults().items()
-              if k not in BEND_KEYS + TAPER_KEYS + ["ss_wrap_radius", "rear_tyre_width"]}
+              if k not in BEND_KEYS + TAPER_KEYS + ["ss_wrap_radius", "rear_tire_width"]}
     values.update(changes)
     return values
 
@@ -332,7 +332,7 @@ def test_v5_file_migrates_with_straight_bends():
             assert loaded[p.name] == STRAIGHT_CURVES[p.name], p.name
         elif p.name == "ss_wrap_radius":
             assert loaded[p.name] == 30.0
-        elif p.name == "rear_tyre_width":
+        elif p.name == "rear_tire_width":
             assert loaded[p.name] == 25.0
         else:
             assert loaded[p.name] == v5[p.name]
@@ -347,7 +347,7 @@ def test_v4_file_migrates_through_5_to_6():
     via4 = design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
     assert via4["chainstay_taper_od"] == 23.5 and via4["chainstay_taper_length"] == 0.0
     assert {k: via4[k] for k in BEND_KEYS} == STRAIGHT_CURVES
-    v5 = {k: v for k, v in via4.items() if k not in BEND_KEYS + ["ss_wrap_radius", "rear_tyre_width"]}
+    v5 = {k: v for k, v in via4.items() if k not in BEND_KEYS + ["ss_wrap_radius", "rear_tire_width"]}
     assert via4 == design_io.from_json(json.dumps({"format_version": 5, "values": v5}))
 
 

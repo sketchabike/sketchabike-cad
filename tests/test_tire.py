@@ -1,11 +1,11 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""The rear tyre (PRD 5.2, FR-13, FR-19, FR-19a): its input, format 8, and what is drawn of it.
+"""The rear tire (PRD 5.2, FR-13, FR-19, FR-19a): its input, format 8, and what is drawn of it.
 
-The oracles are written here, from the tyre model of the PRD (a torus about the rear axle, axis
+The oracles are written here, from the tire model of the PRD (a torus about the rear axle, axis
 along y, tube radius w/2, centre circle of radius R - w/2 in the mid-plane); nothing is taken
-from sabcad.tyre."""
+from sabcad.tire."""
 
 import json
 import math
@@ -29,13 +29,13 @@ from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import view_svg
 from sabcad.params import MIGRATION_FILLS, by_name, defaults
-from sabcad.tyre import tyre_side
+from sabcad.tire import tire_side
 from sabcad.validate import check
 
 
 def _v7(**changes):
-    """The values of a version-7 file: everything but the tyre width."""
-    values = {k: v for k, v in defaults().items() if k != "rear_tyre_width"}
+    """The values of a version-7 file: everything but the tire width."""
+    values = {k: v for k, v in defaults().items() if k != "rear_tire_width"}
     values.update(changes)
     return values
 
@@ -47,10 +47,10 @@ def _load(version, values):
 # ---- the input and format 8 -----------------------------------------------------------------
 
 def test_the_input():
-    """5.2: rear_tyre_width, "Rear tyre width", mm, 20-130, default 60, step 0.01, Rear triangle."""
-    p = by_name("rear_tyre_width")
+    """5.2: rear_tire_width, "Rear tire width", mm, 20-130, default 60, step 0.01, Rear triangle."""
+    p = by_name("rear_tire_width")
     assert (p.label, p.unit, p.default, p.minimum, p.maximum, p.step, p.group) == (
-        "Rear tyre width", "mm", 60.0, 20, 130, 0.01, "Rear triangle")
+        "Rear tire width", "mm", 60.0, 20, 130, 0.01, "Rear triangle")
 
 
 def test_format_is_8():
@@ -59,11 +59,11 @@ def test_format_is_8():
 
 
 def test_migration_fill_is_25():
-    assert MIGRATION_FILLS[8] == {"rear_tyre_width": 25.0}
+    assert MIGRATION_FILLS[8] == {"rear_tire_width": 25.0}
 
 
 @pytest.mark.parametrize("version", [7, 6, 5, 4])
-def test_older_designs_get_a_25_mm_tyre(version):
+def test_older_designs_get_a_25_mm_tire(version):
     """FR-13: every older design gets 25, not today's default 60, and keeps its other values."""
     values = _v7()
     if version <= 6:
@@ -73,29 +73,29 @@ def test_older_designs_get_a_25_mm_tyre(version):
     if version <= 4:
         values = {k: v for k, v in values.items() if "_taper_" not in k}
     loaded = _load(version, values)
-    assert loaded["rear_tyre_width"] == 25.0
+    assert loaded["rear_tire_width"] == 25.0
     assert loaded["seat_angle"] == values["seat_angle"]
 
 
-def test_a_version_7_file_cannot_carry_the_tyre_key():
+def test_a_version_7_file_cannot_carry_the_tire_key():
     with pytest.raises(design_io.DesignError) as err:
-        _load(7, _v7(rear_tyre_width=40.0))
-    assert err.value.problems == ["rear_tyre_width: unknown key"]
+        _load(7, _v7(rear_tire_width=40.0))
+    assert err.value.problems == ["rear_tire_width: unknown key"]
 
 
-def test_a_version_8_file_must_carry_the_tyre_key():
+def test_a_version_8_file_must_carry_the_tire_key():
     with pytest.raises(design_io.DesignError) as err:
         _load(8, _v7())
-    assert err.value.problems == ["rear_tyre_width: missing"]
+    assert err.value.problems == ["rear_tire_width: missing"]
 
 
-def test_tyre_width_round_trips():
-    values = dict(defaults(), rear_tyre_width=47.25)
+def test_tire_width_round_trips():
+    values = dict(defaults(), rear_tire_width=47.25)
     assert design_io.from_json(design_io.to_json(values)) == values
 
 
 # ---- what is drawn --------------------------------------------------------------------------
-# The tyre is a torus about the rear axle (axis along y), tube radius w/2, its centre circle of
+# The tire is a torus about the rear axle (axis along y), tube radius w/2, its centre circle of
 # radius R - w/2 in the mid-plane (y = 0). Both oracles below are written from that.
 
 DESIGNS = {
@@ -110,31 +110,31 @@ WIDTHS = (20.0, 60.0, 130.0)
 
 
 def _views(values):
-    """(frame, side, seat stay along, chainstay along) of `values`, the tyre drawn."""
+    """(frame, side, seat stay along, chainstay along) of `values`, the tire drawn."""
     frame, problems = check(values)
     assert not problems, problems[0].message
-    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tyre=values)
-    seat = seat_stay_along(frame, side, tyre=values)
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tire=values)
+    seat = seat_stay_along(frame, side, tire=values)
     chain = chainstay_along(frame, side, rear_old=values["rear_old"],
                             dropout_thickness=values["dropout_thickness"],
                             bb_shell_od=values["bb_shell_od"],
-                            bb_shell_width=values["bb_shell_width"], tyre=values)
+                            bb_shell_width=values["bb_shell_width"], tire=values)
     return frame, side, seat, chain
 
 
 def _built(changes, width):
-    values = {**defaults(), **changes, "rear_tyre_width": width}
+    values = {**defaults(), **changes, "rear_tire_width": width}
     return (values, *_views(values))
 
 
 def _sections(view):
-    """The items of the tyre section groups of `view`."""
-    return [it for m in view.items if isinstance(m, Marked) and m.tag == "RefTyreSection"
+    """The items of the tire section groups of `view`."""
+    return [it for m in view.items if isinstance(m, Marked) and m.tag == "RefTireSection"
             for it in m.items]
 
 
 def _side_arcs(view):
-    return [it for m in view.items if isinstance(m, Marked) and m.tag == "RefTyre"
+    return [it for m in view.items if isinstance(m, Marked) and m.tag == "RefTire"
             for it in m.items]
 
 
@@ -195,7 +195,7 @@ def test_side_arcs(name, width):
     direction (axle to its BB end node) to the seat stay's (axle to its top end node), the
     sector holding the seat tube and the BB; every arc point lies in that sector."""
     values, frame, side, *_ = _built(DESIGNS[name], width)
-    arcs = tyre_side(frame, values)
+    arcs = tire_side(frame, values)
     axle = (frame.nodes["rear_axle"][0], frame.nodes["rear_axle"][2])
     assert [type(a) for a in arcs] == [Arc, Arc] and all(a.style == "ref" for a in arcs)
     lo, hi = _angle(frame, "chainstay_l"), _angle(frame, "seat_stay_l")
@@ -217,7 +217,7 @@ def test_side_arcs_by_hand_at_the_defaults():
     -9.5940682 degrees; the seat stay's top node is 270.2787061 ahead and 400.5019399 above,
     at atan(400.5019/270.2787) = 55.9865574 degrees; radii 340 and 340 - 60 = 280."""
     values, frame, side, *_ = _built({}, 60.0)
-    a1, a2 = tyre_side(frame, values)
+    a1, a2 = tire_side(frame, values)
     assert a1.centre == pytest.approx((-414.1255848169731, 70.0), abs=1e-6)
     assert (a1.r, a2.r) == (340.0, 280.0)
     assert a1.start_deg == pytest.approx(math.degrees(math.atan2(-70.0, 414.1255848169731)),
@@ -238,11 +238,11 @@ def _on_circle(piece, whole):
 
 @pytest.mark.parametrize("name", ["defaults", "hellenic", "wraparound"])
 def test_side_arcs_are_the_two_arcs_less_what_labels_hide(name):
-    """FR-18: the tyre's lines are broken behind the labels of the dimensions, as the dimension
+    """FR-18: the tire's lines are broken behind the labels of the dimensions, as the dimension
     lines are: the side view's arcs are pieces of the two whole arcs, in order, and every label
     box is at least BREAK_CLEAR (less the sampling step) from every piece."""
     values, frame, side, *_ = _built(DESIGNS[name], 60.0)
-    whole = tyre_side(frame, values)
+    whole = tire_side(frame, values)
     pieces = _side_arcs(side)
     assert all(isinstance(p, Arc) for p in pieces)
     for arc in whole:
@@ -260,10 +260,10 @@ def test_side_arcs_are_the_two_arcs_less_what_labels_hide(name):
 
 def test_side_arcs_are_broken_behind_a_published_frames_labels():
     """FR-18: the Wilde Mean Jean S (a published frame, tests/data/reference_frames.py) has a
-    dimension label on its tyre's arc: the arcs are broken there, and no label touches them."""
-    values = {**SIDE_CASES["Wilde Mean Jean S"], "rear_tyre_width": 60.0}
+    dimension label on its tire's arc: the arcs are broken there, and no label touches them."""
+    values = {**SIDE_CASES["Wilde Mean Jean S"], "rear_tire_width": 60.0}
     frame, side, *_ = _views(values)
-    whole = tyre_side(frame, values)
+    whole = tire_side(frame, values)
     pieces = _side_arcs(side)
     assert len(pieces) > len(whole)
     for label in _all_texts(side.items):
@@ -305,26 +305,26 @@ def test_break_arc_cuts_the_arc_behind_a_label_and_nothing_else():
     assert break_arc(arc, [huge]) == []
 
 
-def test_side_view_without_the_tyre_has_no_arcs():
+def test_side_view_without_the_tire_has_no_arcs():
     values, frame, side, *_ = _built({}, 60.0)
     bare = side_view(frame, bb_shell_od=values["bb_shell_od"])
     assert _side_arcs(bare) == []
     assert bare.items == [i for i in side.items
-                          if not (isinstance(i, Marked) and i.tag == "RefTyre")]
+                          if not (isinstance(i, Marked) and i.tag == "RefTire")]
 
 
-def test_a_tyre_wider_than_the_wheel_radius_is_drawn_without_a_crash():
-    """Review Focus 2: a 130 mm tyre on a 100 mm wheel radius would have a negative inner
+def test_a_tire_wider_than_the_wheel_radius_is_drawn_without_a_crash():
+    """Review Focus 2: a 130 mm tire on a 100 mm wheel radius would have a negative inner
     radius: no refusal, no crash; the outer arc and both sections are drawn."""
     values, frame, side, seat, chain = _built({"rear_wheel_radius": 100.0}, 130.0)
-    assert [a.r for a in tyre_side(frame, values)] == [100.0]
+    assert [a.r for a in tire_side(frame, values)] == [100.0]
     assert {a.r for a in _side_arcs(side)} == {100.0}
     assert len(_sections(seat)) == len(_sections(chain)) == 1
 
 
 # ---- invariance of everything else -----------------------------------------------------------
 
-BASELINE = json.loads((Path(__file__).parent / "data" / "tyre_baseline.json").read_text())
+BASELINE = json.loads((Path(__file__).parent / "data" / "tire_baseline.json").read_text())
 BASE_DESIGNS = {
     "straight": straight_defaults(),
     "curved defaults": defaults(),
@@ -385,12 +385,12 @@ def _first_point(items):
 
 @pytest.mark.parametrize("name", BASE_DESIGNS)
 def test_existing_drawings_differ_only_by_ref_items_and_a_rigid_shift(name):
-    """The design's drawings at the commit before the tyre, recorded in
-    tests/data/tyre_baseline.json, against the same design now with the default tyre: the side
+    """The design's drawings at the commit before the tire, recorded in
+    tests/data/tire_baseline.json, against the same design now with the default tire: the side
     view's items that are not ref equal the baseline's exactly; each along view's items that
     are not ref equal the baseline's all moved by one vector along that view's normal (the
     change in D, never negative), to 1e-9. Nothing else is filtered."""
-    values = {**BASE_DESIGNS[name], "rear_tyre_width": 60.0}
+    values = {**BASE_DESIGNS[name], "rear_tire_width": 60.0}
     frame, side, seat, chain = _views(values)
     base = BASELINE[name]
     assert _without_ref(dump(side.items)) == base["side"]
@@ -420,45 +420,45 @@ def _tags(items):
     return out
 
 
-def test_tabs_show_the_tyre_on_the_side_and_chainstays_tabs():
+def test_tabs_show_the_tire_on_the_side_and_chainstays_tabs():
     """FR-28: the Side tab has the side view's two arcs and the seat stay view's section; the
-    Chainstays tab has the chainstay view's section; the Seat stays tab has no tyre."""
-    values = {**defaults(), "rear_tyre_width": 60.0}
+    Chainstays tab has the chainstay view's section; the Seat stays tab has no tire."""
+    values = {**defaults(), "rear_tire_width": 60.0}
     frame, _ = check(values)
     views = tab_views(frame, values)
     side = _tags(views["side"].items)
-    assert side.count("RefTyre") == 1 and side.count("RefTyreSection") == 1
-    assert _tags(views["chainstays"].items).count("RefTyreSection") == 1
-    assert "RefTyre" not in _tags(views["chainstays"].items)
-    assert not [t for t in _tags(views["seatstays"].items) if t.startswith("RefTyre")]
+    assert side.count("RefTire") == 1 and side.count("RefTireSection") == 1
+    assert _tags(views["chainstays"].items).count("RefTireSection") == 1
+    assert "RefTire" not in _tags(views["chainstays"].items)
+    assert not [t for t in _tags(views["seatstays"].items) if t.startswith("RefTire")]
 
 
 def test_page_2_has_the_arcs_and_both_sections_and_page_1_is_unchanged():
     """FR-17: page 2 holds the side view with its arcs and both along views with their
-    sections; the overview (page 1) is the side elevation at 1:N without the tyre."""
-    values = {**defaults(), "rear_tyre_width": 60.0}
+    sections; the overview (page 1) is the side elevation at 1:N without the tire."""
+    values = {**defaults(), "rear_tire_width": 60.0}
     frame, _ = check(values)
     tags = _tags(page2_view(frame, values).items)
-    assert tags.count("RefTyre") == 1 and tags.count("RefTyreSection") == 2
+    assert tags.count("RefTire") == 1 and tags.count("RefTireSection") == 2
     streams = pdf_tools.content_streams(make_pdf(frame, values, TODAY))
-    assert streams[1].count("/RefTyre BMC") == 1 and streams[1].count("/RefTyreSection BMC") == 2
-    assert "RefTyre" not in streams[0] and "RefTyre" not in streams[2]
+    assert streams[1].count("/RefTire BMC") == 1 and streams[1].count("/RefTireSection BMC") == 2
+    assert "RefTire" not in streams[0] and "RefTire" not in streams[2]
 
 
 def test_ref_style_in_the_pdf_and_the_svg_is_018_mm_and_continuous():
     """FR-21, FR-28: a ref line is 0.18 mm wide and continuous in the PDF (0.5102 pt, no dash)
     and in the SVG (stroke-width 0.18, no dasharray)."""
-    values = {**defaults(), "rear_tyre_width": 60.0}
+    values = {**defaults(), "rear_tire_width": 60.0}
     frame, _ = check(values)
     stream = pdf_tools.content_streams(make_pdf(frame, values, TODAY))[1]
-    assert re.search(r"/RefTyre BMC\n0\.5102 w \[\] 0 d\n", stream)
-    paths = [p for p in pdf_tools.stroked_paths(stream) if p[0] and p[0][-1].startswith("RefTyre")]
+    assert re.search(r"/RefTire BMC\n0\.5102 w \[\] 0 d\n", stream)
+    paths = [p for p in pdf_tools.stroked_paths(stream) if p[0] and p[0][-1].startswith("RefTire")]
     assert len(paths) == 4  # page 2: the two arcs and the two sections
     assert all(p[1] == pytest.approx(0.18 * 72 / 25.4, abs=1e-4) for p in paths)
     svg = view_svg(tab_views(frame, values)["side"])
-    group = re.search(r'<g data-tag="RefTyre">(.*?)</g>', svg).group(1)
+    group = re.search(r'<g data-tag="RefTire">(.*?)</g>', svg).group(1)
     elements = re.findall(r"<polyline [^>]*/>", group)
     assert len(elements) == 2
     assert all('stroke-width="0.18"' in e and "dasharray" not in e for e in elements)
-    circle = re.search(r'<g data-tag="RefTyreSection"><circle [^>]*/></g>', svg).group(0)
+    circle = re.search(r'<g data-tag="RefTireSection"><circle [^>]*/></g>', svg).group(0)
     assert 'stroke-width="0.18"' in circle and "dasharray" not in circle

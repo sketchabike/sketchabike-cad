@@ -56,7 +56,7 @@ Rear spacing 130 mm. Brakes Allen style, 48 mm reach. Horizontal forged dropouts
 
 ### RF-2: Wilde Mean Jean
 
-Source: the maker's published geometry chart. Geometry presented at tyre size 700x33.
+Source: the maker's published geometry chart. Geometry presented at tire size 700x33.
 Lengths mm, angles degrees. "Seat tube ctc" is centre to centre. "Headtube extension" is
 printed as given; it most likely corresponds to the head tube above the top tube junction
 (`top_tube_head_offset`), but that mapping is unconfirmed: treat 34 as unconfirmed; it only
@@ -84,7 +84,7 @@ feeds the derivation of the actual top tube length.
 
 Four frames whose published manufacturer geometry charts give the builder numbers plus
 head tube length, BB drop, fork length and offset, stack and reach. Values are from the
-maker's chart unless marked "separate source" (fork or tyre data taken from another
+maker's chart unless marked "separate source" (fork or tire data taken from another
 published source).
 
 #### RF-3: Eddy Merckx AMX-1 2010, size 54 (road)
@@ -106,7 +106,7 @@ published source).
 | Wheelbase | 1006.0 | maker chart |
 | Wheel size | 700c | maker chart |
 | Wheel BSD | 622.0 | maker chart |
-| Tyre width | 23.0 | separate source |
+| Tire width | 23.0 | separate source |
 
 Implied lower stack (hand calculation, PRD 5.2 definitions): 2.1 mm
 
@@ -132,7 +132,7 @@ Implied lower stack (hand calculation, PRD 5.2 definitions): 2.1 mm
 | Wheelbase | 976.0 | maker chart |
 | Standover | 763.0 | maker chart |
 | Wheel BSD | 622.0 | separate source |
-| Tyre width | 28.0 | separate source |
+| Tire width | 28.0 | separate source |
 
 Implied lower stack (hand calculation, PRD 5.2 definitions): 2.0 mm
 
@@ -186,13 +186,13 @@ Implied lower stack (hand calculation, PRD 5.2 definitions): 1.2 mm
 | Standover | 702.8 | maker chart |
 | Wheel size | 26in | maker chart |
 | Wheel BSD | 559.0 | maker chart |
-| Tyre width | 116.8 | separate source |
+| Tire width | 116.8 | separate source |
 
 Implied lower stack (hand calculation, PRD 5.2 definitions): 4.3 mm
 
 ### Cross-checks (hand calculation; not code under test)
 
-PRD 5.2 definitions, equal wheel radii. Wheel radius = BSD/2 + tyre width (tyre height
+PRD 5.2 definitions, equal wheel radii. Wheel radius = BSD/2 + tire width (tire height
 taken as its width) where width is known; for the Trek and Specialized rows, radius =
 published BB height + BB drop. Lower stack is the only unknown and is solved from stack.
 
@@ -310,7 +310,7 @@ stay dropout spacings 141), and so does `cs_inset_bb` −2.98 (default 0.5).
   actual C-C 580, top tube slope 3°, HTA 70, STA 73, head tube 100, BB drop 32, BB height
   297.5, chainstay 420 (horizontal 418.8), front centre 642 (horizontal 640), wheelbase 1060,
   fork offset 36.4, A-C 395, trail 81.2, mechanical trail 76.3, wheel flop 26.1, wheel 26"
-  (559 BSD) x 50 mm tyre, tyre outer diameter 659.
+  (559 BSD) x 50 mm tire, tire outer diameter 659.
 - Hand cross-check (PRD 5.2 definitions, wheel radius 329.5):
   - Implied lower stack −8.6 mm: impossible, so stack, head tube length, A-C and offset
     cannot all be right together.
