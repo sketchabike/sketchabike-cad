@@ -10,7 +10,7 @@ from dataclasses import replace
 
 from sabcad.drawing.primitives import Marked, Text, View, text_box
 from sabcad.drawing.rear import rear_views, second_row
-from sabcad.drawing.side import side_view
+from sabcad.drawing.side import side_view, tire_arcs
 from sabcad.drawing.svg import combine_views
 from sabcad.model import Frame
 
@@ -72,11 +72,16 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     - chainstays: the dropout view, the chainstay view and the chainstays' true-length view,
       left to right;
     - seatstays: the seat stays' true-length view, the wrap's second row below it."""
-    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tire=values)
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"])
     rear = {v.name: v for v in _rear(frame, values)}
     seat = seat_stay_along(frame, side, tire=values)
+    # The tire's arcs lie in the rear triangle, so they change neither the tab's box nor its
+    # margin: the tab is laid out without them, its whole-drawing scale found, and the arcs
+    # broken behind every label as the screen enlarges it at that scale (FR-28, FR-18a).
+    bare = View("side", side.items + [Marked("seatstayalong", seat.items)])
+    arcs = tire_arcs(frame, values, _texts(bare.items), LABEL_MIN_PX / whole_view_scale(bare))
     return {
-        "side": View("side", side.items + [Marked("seatstayalong", seat.items)]),
+        "side": View("side", side.items + [arcs, Marked("seatstayalong", seat.items)]),
         "chainstays": combine_views([rear["dropout_side"],
                                      chainstay_along(frame, side, **_sizes(values), tire=values),
                                      rear["chainstay_true"]], gap=TAB_GAP),
@@ -93,6 +98,14 @@ def _texts(items) -> list[Text]:
         elif isinstance(item, Text):
             out.append(item)
     return out
+
+
+def whole_view_scale(view: View, pane: tuple[float, float] = PANE) -> float:
+    """The pixels per mm of `view` at its whole-drawing view in a `pane` px drawing pane: its
+    box and its screen margin (FR-28) fitted into the pane."""
+    x0, y0, x1, y1 = view.bbox()
+    margin = screen_margin(view, pane)
+    return min(pane[0] / (x1 - x0 + 2 * margin), pane[1] / (y1 - y0 + 2 * margin))
 
 
 def screen_margin(view: View, pane: tuple[float, float] = PANE) -> float:

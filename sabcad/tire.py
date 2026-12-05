@@ -19,7 +19,14 @@ def tire_side(frame: Frame, values: dict) -> list[Arc]:
     in the `ref` style, about the rear axle, only where they lie in the rear triangle: the
     sector ahead of the axle between the chainstay's chord direction (axle to its BB end node)
     and the seat stay's (axle to its top end node), the sector that holds the seat tube and the
-    BB. A tire wider than the wheel radius has no inner circle."""
+    BB. A tire wider than the wheel radius has no inner circle.
+
+    The sector is never backwards: the seat stay's top node lies on the seat tube (or the top
+    tube) above the BB, which is ahead of the axle, so from the axle it is counterclockwise of
+    the chainstay's BB end, the chainstay direction is in (-90, 90) degrees and the sweep is
+    between 0 and 180 degrees, exclusive (tests/test_tire.py pins it over a grid of the inputs
+    that move the nodes). A design that broke that would be refused before it is drawn, so no
+    check is made here."""
     nodes = {t.name: t for t in frame.tubes}
     axle = frame.nodes["rear_axle"]
 

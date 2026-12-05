@@ -463,7 +463,12 @@ def test_every_strip_label_clear_of_every_line(page, site, changes):
     assert sorted(set(near)) == []
 
 
-@pytest.mark.parametrize("changes", AT_FIT.values(), ids=AT_FIT.keys())
+# The designs of the tire gate: those above, and a tall front end, whose Side tab is scaled to
+# 0.30 px/mm (its labels are the larger in mm), which is not one of the shared cases.
+TIRE_AT_FIT = {**AT_FIT, "tall front end": dict(fork_length=600.0, head_tube_length=300.0)}
+
+
+@pytest.mark.parametrize("changes", TIRE_AT_FIT.values(), ids=TIRE_AT_FIT.keys())
 def test_every_label_clear_of_the_tire_lines(page, site, changes):
     """FR-18a, FR-28: at the whole-drawing view of the default 1280 x 720 window, with the labels
     enlarged to 9 px, no label of the Side tab, and no label of the Chainstays tab, has its ink

@@ -22,8 +22,16 @@ CASES_PLUS = {**CASES,
                                          "ss_overlap": 13.0}}
 
 
+# A tall front end makes a large drawing, whose Side tab scale (0.30 px/mm) is below that of every
+# case of tests/fit.py: the tire's arcs must clear the labels there too. (Its stations' labels in
+# the along view overlap at that scale, which is not the tire's: the other label gates do not
+# run it.)
+TIRE_CASES = {**CASES_PLUS, "tall front end": {**defaults(), "fork_length": 600.0,
+                                               "head_tube_length": 300.0}}
+
+
 def solved(name):
-    values = CASES_PLUS[name]
+    values = TIRE_CASES[name]
     return frame_of(values), values
 
 
@@ -44,10 +52,10 @@ def test_tabs_hold_their_views(name):
     frame, values = solved(name)
     views = tab_views(frame, values)
     assert list(views) == ["side", "chainstays", "seatstays"]
-    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tire=values)  # with the tire
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"])
     assert views["side"].items[:len(side.items)] == side.items
-    (extra,) = views["side"].items[len(side.items):]
-    assert extra.tag == "seatstayalong"
+    arcs, extra = views["side"].items[len(side.items):]
+    assert arcs.tag == "RefTire" and extra.tag == "seatstayalong"
     rear = {v.name: v for v in rear_views(
         frame, **rear_args(values), ss_top_style=values["ss_top_style"],
         ss_cap_angle=values["ss_cap_angle"], rear_dropout=values["rear_dropout"])}
@@ -102,7 +110,7 @@ def _tire_segments(view):
     return out
 
 
-@pytest.mark.parametrize("name", CASES_PLUS)
+@pytest.mark.parametrize("name", TIRE_CASES)
 def test_side_labels_clear_of_the_tire_lines_at_fit(name):
     """FR-28, FR-18a: at the Side tab's whole view every label, enlarged to 9 px, is at least
     2 screen px from every line of the tire (the arcs, and the section in the seat stay view)."""

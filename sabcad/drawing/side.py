@@ -79,16 +79,6 @@ OUTER_GAP = 30.0  # stack, reach and wheelbase: this far outside everything else
 # Which tube the seat stays end on, per layout (PRD 5.4).
 STAY_TOP_ON = {"diamond": "seat_tube", "hellenic": "top_tube"}
 
-# The tire's arcs are broken behind every label as the screen enlarges it (FR-28, FR-18a): a
-# label shows at least 9 px tall, so at the Side tab's whole-drawing view it is 9 / k mm tall,
-# k the view's px per mm. k depends on the whole tab (the seat stay view beside this one), which
-# is built after this view, so a floor stands in for it, as BEND_FIT_SCALE does in rear.py: the
-# Side tab's k is 0.395 to 0.46 for the designs of tests/fit.py (the lowest, B Hellenic, is
-# 0.395), and 0.35 is below that, so the labels are never smaller than assumed here. The gap
-# on paper is wider than it needs to be, which is fine for a reference line.
-TIRE_FIT_SCALE = 0.35
-TIRE_LABEL_SIZE = 9.0 / TIRE_FIT_SCALE
-
 
 def _xz(node) -> Point:
     return (node[0], node[2])
@@ -524,17 +514,16 @@ def _deg_from_back(p_from: Point, p_to: Point) -> float:
 
 
 def side_view(frame: Frame, bb_shell_od: float | None = None,
-              text_size: float = TEXT_SIZE, tire: dict | None = None,
-              on_screen: bool = True) -> View:
+              text_size: float = TEXT_SIZE, tire: dict | None = None) -> View:
     """The side elevation of `frame`: geometry, axle marks and FR-18 dimensions, with the
     labels laid out for `text_size` (mm, in the drawing's own units).
 
     The Frame carries no BB shell; given `bb_shell_od`, the shell is drawn as a circle and
     the seat tube, down tube and chainstay outlines end on it, else they run to the BB.
     Given the design's values as `tire`, the rear tire's two arcs are drawn in the rear triangle
-    (sabcad.tire.tire_side), broken behind the labels as the screen enlarges them
-    (TIRE_LABEL_SIZE), or, with `on_screen` False (the overview, which is paper only), as they
-    are, at `text_size`.
+    (sabcad.tire.tire_side), broken behind the labels as they are printed (tire_arcs). The
+    screen's tab does not use this: it breaks the arcs as the screen enlarges the labels
+    (sabcad.drawing.compose.tab_views).
     """
     n = {k: _xz(v) for k, v in frame.nodes.items()}
     tubes = {t.name: t for t in frame.tubes}
@@ -603,12 +592,18 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
     drawn = break_dim_lines(items)
     if not tire:
         return View("side", drawn)
-    # The tire is a reference: added last, so it moves no dimension and breaks no dimension
-    # line; its arcs are broken behind every label, as a dimension line is (FR-18).
-    floor = TIRE_LABEL_SIZE if on_screen else 0.0
-    labels = [replace(t, size=max(t.size, floor)) for item in drawn for t in _texts(item)]
-    arcs = [piece for arc in tire_side(frame, tire) for piece in break_arc(arc, labels)]
-    return View("side", drawn + [Marked("RefTire", arcs)])
+    # The tire is a reference: added last, so it moves no dimension and breaks no dimension line.
+    return View("side", drawn + [tire_arcs(frame, tire, [t for i in drawn for t in _texts(i)])])
+
+
+def tire_arcs(frame: Frame, tire: dict, labels: list[Text], floor: float = 0.0) -> Marked:
+    """The tire's arcs (the design's values `tire`) broken behind every one of `labels`, as a
+    dimension line is (FR-18), each label taken at its size or `floor` if that is larger: the
+    size a label is shown at on screen, where it is at least 9 px (FR-28, FR-18a). The group is
+    tagged RefTire."""
+    shown = [replace(t, size=max(t.size, floor)) for t in labels]
+    return Marked("RefTire", [piece for arc in tire_side(frame, tire)
+                              for piece in break_arc(arc, shown)])
 
 
 def _behind_wrap(lines: list, wrap: _Curved | None) -> list:

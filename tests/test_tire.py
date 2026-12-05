@@ -7,6 +7,7 @@ The oracles are written here, from the tire model of the PRD (a torus about the 
 along y, tube radius w/2, centre circle of radius R - w/2 in the mid-plane); nothing is taken
 from sabcad.tire."""
 
+import itertools
 import json
 import math
 import re
@@ -22,9 +23,9 @@ from test_strip_label import clearance
 
 from sabcad import design_io
 from sabcad.drawing.along import chainstay_along, seat_stay_along
-from sabcad.drawing.compose import page2_view, tab_views
+from sabcad.drawing.compose import page2_view, tab_views, whole_view_scale
 from sabcad.drawing.dims import BREAK_CLEAR, break_arc
-from sabcad.drawing.primitives import Arc, Circle, Marked, Text, arc_points, text_box
+from sabcad.drawing.primitives import Arc, Circle, Marked, Text, View, arc_points, text_box
 from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import view_svg
@@ -209,6 +210,31 @@ def test_side_arcs(name, width):
         for x, y in arc_points(arc.centre, arc.r, arc.start_deg, arc.end_deg):
             a = math.degrees(math.atan2(y - axle[1], x - axle[0]))
             assert lo - 1e-9 <= a <= hi + 1e-9
+
+
+def test_the_sector_is_never_backwards():
+    """FR-18a: the seat stay's top node lies on the seat tube (or the top tube) above the BB, so
+    from the axle it is always counterclockwise of the BB end of the chainstay, which is always
+    ahead of the axle: over a grid of the inputs that move them (seat stay offset, seat angle,
+    BB drop, chainstay length, both layouts, capped and wrap-around tops), every valid design
+    has the chainstay direction in (-90, 90) degrees and a sweep of 0 to 180 degrees, exclusive.
+    The designs the grid makes that are refused are skipped: there is no drawing of them."""
+    sweeps = []
+    for layout, style in itertools.product(("diamond", "hellenic"), ("capped", "wraparound")):
+        for offset, angle, drop, length in itertools.product(
+                (-300.0, 0.0, 28.0, 200.0, 400.0, 600.0, 2000.0), (60.0, 73.0, 85.0),
+                (-50.0, 70.0, 150.0), (350.0, 420.0, 700.0)):
+            values = {**defaults(), "layout": layout, "ss_top_style": style,
+                      "seat_stay_offset": offset, "seat_angle": angle, "bb_drop": drop,
+                      "chainstay_length": length}
+            frame, problems = check(values)
+            if problems:
+                continue
+            lo, hi = _angle(frame, "chainstay_l"), _angle(frame, "seat_stay_l")
+            assert -90 < lo < 90, (values, lo)
+            assert 0 < hi - lo < 180, (values, lo, hi)
+            sweeps.append(hi - lo)
+    assert len(sweeps) > 100  # the grid reaches many valid designs, not a few
 
 
 def test_side_arcs_by_hand_at_the_defaults():
@@ -445,6 +471,54 @@ def test_page_2_has_the_arcs_and_both_sections_and_page_1_the_arcs():
     assert streams[1].count("/RefTire BMC") == 1 and streams[1].count("/RefTireSection BMC") == 2
     assert "/RefTire BMC" in streams[0] and "RefTireSection" not in streams[0]
     assert "RefTire" not in streams[2]
+
+
+@pytest.mark.parametrize("name", ["defaults", "hellenic", "wraparound", "tall front end"])
+def test_the_tab_and_page_2_place_the_along_views_alike_and_the_arcs_move_nothing(name):
+    """FR-28, FR-18a: the Side tab is laid out without the arcs (they are inside the rear
+    triangle, so they change neither its box nor its margin) and the arcs added after: its seat
+    stay view is the one page 2 has (placed by the same 30 mm search), and its box is the box of
+    the tab without the arcs. The arcs are in the tab and on page 2."""
+    changes = {"tall front end": {"fork_length": 600.0, "head_tube_length": 300.0}}.get(
+        name, DESIGNS.get(name))
+    values = {**defaults(), **changes}
+    frame, _ = check(values)
+    tab = tab_views(frame, values)["side"]
+    page = page2_view(frame, values)
+    along = lambda view: [m for m in view.items if isinstance(m, Marked)  # noqa: E731
+                          and m.tag == "seatstayalong"]
+    assert along(tab) == along(page) and len(along(tab)) == 1
+    assert [m.tag for m in tab.items].count("RefTire") == 1
+    assert [m.tag for m in page.items].count("RefTire") == 1
+    bare = View("side", [m for m in tab.items if not (isinstance(m, Marked)
+                                                      and m.tag == "RefTire")])
+    assert tab.bbox() == pytest.approx(bare.bbox(), abs=1e-9)
+    assert whole_view_scale(tab) == pytest.approx(whole_view_scale(bare), abs=1e-12)
+
+
+def test_the_tab_breaks_the_arcs_at_its_own_scale_and_the_page_at_print_size():
+    """FR-18a: on the Side tab every label, enlarged to 9 px at the tab's whole-drawing scale
+    (0.30 px/mm for a tall front end: labels 30 mm tall), is clear of every arc piece by
+    BREAK_CLEAR of its enlarged size less the sampling step; on page 2 the labels are taken as
+    printed, so its pieces are longer than the tab's."""
+    values = {**defaults(), "fork_length": 600.0, "head_tube_length": 300.0}
+    frame, _ = check(values)
+    tab = tab_views(frame, values)["side"]
+    k = whole_view_scale(tab)
+    assert k < 0.35  # below the floor that an earlier version assumed
+    pieces = [it for m in tab.items if isinstance(m, Marked) and m.tag == "RefTire"
+              for it in m.items]
+    for label in _all_texts(tab.items):
+        big = Text(label.at, label.text, max(label.size, 9.0 / k), label.anchor, label.angle_deg)
+        box = text_box(big)
+        for p in pieces:
+            pts = arc_points(p.centre, p.r, p.start_deg, p.end_deg)
+            gap = min(clearance(box, seg) for seg in zip(pts, pts[1:]))
+            assert gap >= BREAK_CLEAR * big.size / 3.5 - 0.1, (label.text, gap)
+    page = [it for m in page2_view(frame, values).items
+            if isinstance(m, Marked) and m.tag == "RefTire" for it in m.items]
+    sweep = lambda arcs: sum(a.end_deg - a.start_deg for a in arcs)  # noqa: E731
+    assert sweep(page) > sweep(pieces)
 
 
 def test_ref_style_in_the_pdf_and_the_svg_is_018_mm_and_continuous():
