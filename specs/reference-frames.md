@@ -6,9 +6,9 @@ are copied exactly as the source states them; conversions are marked.
 
 ## Published geometry charts
 
-### RF-1: Rivendell Bicycle Works catalogue page 14 (All-Rounder, Road Standard, LongLow)
+### RF-1: Rivendell Bicycle Works catalog page 14 (All-Rounder, Road Standard, LongLow)
 
-- Source: a scanned page of Rivendell's printed catalogue. Undated. Transcribed from the
+- Source: a scanned page of Rivendell's printed catalog. Undated. Transcribed from the
   image; numbers below are exactly as printed.
 - Units as printed: angles in degrees; RAKE, TT and CS in **centimeters** (4.25 = 42.5 mm).
   Size row is the model size; what it measures (seat tube, center to top or center to
