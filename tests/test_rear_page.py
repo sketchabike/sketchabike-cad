@@ -1089,11 +1089,11 @@ def test_short_stay_stub_stops_at_its_node(style):
 
 
 def test_page3_grows_by_the_view():
-    """FR-19, FR-21: page 3's height is that of the plan and true-length views (521 mm
-    diamond, 559 mm Hellenic: the stacked stay lengths are STACK_STEP apart) plus the stay
-    note's row (FR-20, 6 mm: 527 and 565 mm), and its width is
+    """FR-19, FR-21: page 3's height is that of the plan and true-length views (551 mm
+    diamond, 590 mm Hellenic: the stacked stay lengths are LABEL_ROOM apart, FR-18) plus the
+    stay note's row (FR-20, 6 mm: 557 and 596 mm), and its width is
     their width plus the dropout view's and its 15 mm gap, rounded up (within 1 mm)."""
-    for layout, h in (("diamond", 527), ("hellenic", 565)):
+    for layout, h in (("diamond", 557), ("hellenic", 596)):
         v = dict(defaults(), layout=layout, design_name=layout)
         frame, path, _ = _render(v, f"rear-grows-{layout}")
         widths = [b[2] - b[0] for b in (view.bbox() for view in views_of(frame, v))]

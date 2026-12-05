@@ -889,6 +889,18 @@ IDs are stable; every test names the requirement it covers.
   do not overlap at the whole-drawing view (Reset view) in a 1280 × 720 window, now that the Rear drawing carries the dropout view: 22 mm is the
   smallest that clears every tested case, plus 2 mm of margin **[U]**.
   This applies to every page and to the on-screen drawings (FR-28).
+  In a stay's true-length views (a straight stay's, a bent or wrapped stay's developed strip
+  and their bend-plane and wrap views) every label's box keeps clear of every line and arc of
+  its view, its own dimension's lines and extension lines included, by at least 2 screen px at
+  the whole-drawing view (Reset view) of a 1280 × 720 window, and by at least 0.5 mm on paper
+  **[P]**. For that: the label's gap from its dimension line is 6 mm (not 3 mm); a dimension
+  whose label would grow toward the stay (below a falling stay) is 30 mm from its outline;
+  the seat stay's two lengths are 30 mm apart (not 24 mm); a strip's dimensions and its cap
+  angle are above it, the cap angle's label on its left, just above the strip; a tilted stay's
+  cap angle label 30 mm under its lines; the angle to horizontal's
+  label below a rising stay is 30 mm from its ray. The 30 mm is the 9 px label's height at the
+  smallest scale of those views (0.49 px per mm: 18.4 mm), its baseline's rise above the line
+  (6.9 mm) and 2 px (4.1 mm).
   Label text **[U]**: a length is its value to 0.1 followed by "mm" with no space (e.g.
   "550.0mm"), with no name wherever the dimension's position says what it is: tube lengths
   (seat, top, head tube, chainstay, fork), the rear plan's spacings, the true-length stays,
@@ -933,9 +945,8 @@ IDs are stable; every test names the requirement it covers.
   band for hiding the plate's lines made of convex pieces along it, and the stay angle is
   between the end legs; the stay's true-length view is its developed strip (the stay
   straightened, a tick at the start and end of each arc, the developed length, and for the seat
-  stay the length to tip and cap angle, all dimensioned above the strip, so that a label
-  enlarged on screen (FR-28) grows away from the strip and its ticks, and keeps at least the
-  label gap, at its own size, from every line of the view outside its dimension)
+  stay the length to tip and cap angle, all above the strip, so that a label enlarged on
+  screen (FR-28) grows away from the strip and its ticks; FR-18 gives the clearances)
   with a bend-plane view below it for each plane its
   bends are in (x along the chord from the dropout node, y across it; each bend's position and
   offset dimensioned, its radius and turn stated); a stay that does not bend keeps its view

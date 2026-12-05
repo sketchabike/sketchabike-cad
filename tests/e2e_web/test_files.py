@@ -255,7 +255,7 @@ def test_pdf_page_too_large_is_a_problem(page, site, tmp_path):
     wait_text(page, "#numbers", core_text(HUGE))
     page.get_by_role("button", name="PDF", exact=True).click()
     wait_text(page, FILE_PROBLEMS, refused_text("Could not make the PDF:", [
-        "PDF not built (PageTooLarge: page would be 5795 x 1934 mm; the limit is "
+        "PDF not built (PageTooLarge: page would be 5797 x 1965 mm; the limit is "
         "5000 mm per side)"]))
     expect(page.locator(FILE_PROBLEMS)).to_be_visible()
     expect(page.locator("#internal-error")).to_be_hidden()

@@ -350,54 +350,93 @@ def test_labels_clear_at_fit(page, site, view, changes):
             assert not pdf_tools.overlap(a["box"], b["box"]), (a["text"], b["text"])
 
 
-# Every straight line of the drawing, in the same coordinates as BOXES: [group tag, [[x, y], ...]]
-# for each <line> and <polyline>, the group tag that of the nearest marked group.
+# Every line of the drawing as straight pieces, in the same coordinates as BOXES (the view's
+# mm, y up): [the data-tags of its groups, outermost first, [[x, y], ...]] for each <line>,
+# <polyline> and <polygon>, and each <path>, <circle> and <ellipse> (an arc) sampled about
+# every 3 screen px along its length.
 SEGMENTS = """(svg) => {
   const toDrawing = svg.getScreenCTM().inverse();
+  const pxPerMm = Math.hypot(svg.getScreenCTM().a, svg.getScreenCTM().b);
   const at = (e, x, y) => {
     const q = new DOMPoint(x, y).matrixTransform(e.getScreenCTM()).matrixTransform(toDrawing);
     return [q.x, -q.y];
   };
-  const tag = (e) => e.closest('[data-tag]')?.getAttribute('data-tag');
-  return [...svg.querySelectorAll('line')].map((e) => [tag(e), [
-      at(e, e.x1.baseVal.value, e.y1.baseVal.value), at(e, e.x2.baseVal.value, e.y2.baseVal.value)]])
-    .concat([...svg.querySelectorAll('polyline')].map((e) => [tag(e),
-      [...e.points].map((p) => at(e, p.x, p.y))]));
+  const tags = (e) => { const out = [];
+    for (let g = e.parentNode; g && g !== svg; g = g.parentNode) {
+      if (g.getAttribute && g.getAttribute('data-tag')) out.unshift(g.getAttribute('data-tag'));
+    } return out; };
+  const out = [];
+  for (const e of svg.querySelectorAll('line, polyline, polygon, path, circle, ellipse')) {
+    let points;
+    if (e.localName === 'line') {
+      points = [[e.x1.baseVal.value, e.y1.baseVal.value], [e.x2.baseVal.value, e.y2.baseVal.value]];
+    } else if (e.localName === 'polyline' || e.localName === 'polygon') {
+      points = [...e.points].map((p) => [p.x, p.y]);
+      if (e.localName === 'polygon') points.push(points[0]);
+    } else {
+      const length = e.getTotalLength();
+      const n = Math.max(8, Math.ceil(length * pxPerMm / 3));
+      points = Array.from({length: n + 1}, (_, i) => {
+        const p = e.getPointAtLength(length * i / n); return [p.x, p.y]; });
+    }
+    out.push([tags(e), points.map(([x, y]) => at(e, x, y))]);
+  }
+  return out;
 }"""
 
-STRIPS = {"wrap": dict(ss_top_style="wraparound"),
-          "wrap, seat stay bent below": dict(ss_top_style="wraparound",
-                                             seat_stay_bend1_offset=12.0),
-          "bent stays": BENT,
-          "bent stays, butted": dict(BENT, ss_top_style="butted")}
-CLEAR_PX = 2.0  # on screen, the least gap between a label and the strip's own lines
-TOUCH_PX = 0.5  # and between it and another dimension's line: the stack's own limit
+# Every label's data-tags, as SEGMENTS gives a line's, in the order of BOXES.
+LABEL_TAGS = """(svg) => [...svg.querySelectorAll('text')].map((t) => { const out = [];
+  for (let g = t.parentNode; g && g !== svg; g = g.parentNode) {
+    if (g.getAttribute && g.getAttribute('data-tag')) out.unshift(g.getAttribute('data-tag'));
+  } return out; })"""
+
+# The true-length views of the stays (a straight stay's, a bent or wrapped stay's developed strip).
+STRIP_VIEWS = re.compile(r"^(seatstay|chainstay)true$")
+STRIPS = {
+    "defaults": {},
+    "capped straight, cap 20": dict(ss_cap_angle=20.0),
+    "capped bent, cap 0": BENT,
+    "capped bent, cap 20": dict(BENT, ss_cap_angle=20.0),
+    "butted straight": dict(ss_top_style="butted"),
+    "butted bent": dict(BENT, ss_top_style="butted"),
+    "wrap": dict(ss_top_style="wraparound"),
+    "wrap, seat stay bent below": dict(ss_top_style="wraparound", seat_stay_bend1_offset=12.0),
+}
+CLEAR_PX = 2.0  # on screen, at device scale 1: every label's box from every line, no exemption
 
 
 @pytest.mark.parametrize("changes", STRIPS.values(), ids=STRIPS.keys())
-def test_strip_length_label_clear_of_lines(page, site, changes):
-    """FR-18, FR-28: at the whole-drawing view, with the labels enlarged to 9 px about their
-    baselines, the developed strip's length label stays at least 2 screen px clear of the
-    strip's own lines (its bend ticks, outline, centre line and axle mark) and of the
-    Rear drawing's other non-dimension lines, and does not touch another dimension's line
-    (at least 0.5 px): the stacked length to tip, STACK_STEP away, is as near as a label
-    that grows with the whole drawing's scale can be kept by a step that does not. The
-    check is the core's (tests/test_strip_label.py, which holds the PDF's size to the full
-    label gap), on the boxes and lines as the page shows them."""
+def test_every_strip_label_clear_of_every_line(page, site, changes):
+    """FR-18, FR-28: at the whole-drawing view of the default 1280 x 720 window, with the labels
+    enlarged to 9 px about their baselines, every label of the stays' true-length views
+    (capped, butted and wrap-around; straight, bent; cap angle 0 and 20; the defaults) has its
+    ink box (the baseline up to the full size) at least 2 screen px from every line and arc of the same view, those of its own
+    dimension and its extension lines included: no exemption. The same check on the PDF's
+    geometry is tests/test_strip_label.py."""
     boxes, svg, _ = whole_view_boxes(page, site, "rear", changes)
     lines = svg.evaluate(SEGMENTS)
+    label_tags = svg.evaluate(LABEL_TAGS)
     px_per_mm = svg.evaluate(LABELS)[0]["pxPerMm"]
-    strips = [b for b in boxes if (b["tag"] or "").startswith("Dim") and b["tag"].endswith("Developed")]
-    assert strips and any(t.startswith("Dim") and t.endswith("Ticks")
-                          for t, _ in lines), "the design has a strip with bend ticks"
-    for label in strips:
-        for tag, points in lines:
-            if tag == label["tag"]:
+    checked, near = 0, []
+    for label, tags in zip(boxes, label_tags):
+        if not any(STRIP_VIEWS.match(t) for t in tags):
+            continue
+        if not set(label["text"]) & set("gjpqy,;()[]{}|_@"):
+            # No descenders: the ink is from the baseline up, the box without the 0.25 x size
+            # below the baseline that the core's text box allows for descenders.
+            label = dict(label, box=[*label["base"], *label["box"][2:]])
+        view = next(t for t in tags if STRIP_VIEWS.match(t))
+        for line_tags, points in lines:
+            if view not in line_tags:
                 continue
-            least = TOUCH_PX if tag.startswith("Dim") and not tag.endswith("Ticks") else CLEAR_PX
             for a, b in zip(points, points[1:]):
                 gap = clearance(label["box"], (a, b)) * px_per_mm
-                assert gap >= least, (label["text"], tag, gap, a, b)
+                if gap < CLEAR_PX:
+                    near.append((label["text"], tags[-1], line_tags[-1], round(gap, 2)))
+        checked += 1
+    assert checked >= 4
+    # Every label near a line, not the first: (label, its group, the line's group, gap in px).
+    assert sorted(set(near)) == []
 
 
 def _dimension_lines(core: ET.Element) -> dict:

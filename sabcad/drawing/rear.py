@@ -71,6 +71,7 @@ from sabcad.drawing.primitives import (
     Text,
     View,
     bbox,
+    item_points,
     text_box,
     translate,
 )
@@ -103,6 +104,17 @@ DIM_GAP = 15.0  # first dimension line this far from the feature it measures
 # Stacked parallel dimension lines this far apart (FR-18): their labels, enlarged on
 # screen at the whole-drawing view (FR-28), still clear each other.
 STACK_STEP = 24.0
+# Room for a label enlarged on screen (FR-28): a label of a stay's true-length view that grows
+# toward a line or the stay keeps this far from it, so that at the whole-drawing view it clears
+# it by 2 px. The label is 9 px tall and the views are shown at 0.49 px per mm or more (the
+# default 1280 x 720 window, the widest drawing: bent stays), so it is up to 9 / 0.49 = 18.4 mm
+# tall; with the baseline's rise above the line (TRUE_LABEL_GAP + 0.875 = 6.9 mm) and 2 px
+# (4.1 mm), 29.4 mm, rounded up to 30.
+LABEL_ROOM = 30.0
+# The gap from a dimension line to its label's box in a stay's true-length view. On screen the
+# label's ink is 2 px (4.1 mm at 0.49 px per mm) clear of the line and of the extension
+# lines' ends, which pass the line by EXT_OVERSHOOT (2 mm): 0.875 + gap - 2 >= 4.1.
+TRUE_LABEL_GAP = 6.0
 CLEAR = 3.0  # a dimension kept this far from the BB shell zone
 TRUE_OFFSET = 12.0  # length dimension this far beyond the stay's outline
 ANGLE_RADIUS = 120.0
@@ -113,7 +125,7 @@ STAY_REACH = 80.0  # the dropout view's stays are drawn this far from the axle [
 STAY_ANGLE_RADIUS = 60.0  # the stay angle's arc [P]
 STRIP_GAP = 40.0  # a bent stay's bend-plane views this far below its developed strip [P]
 TICK_PAST = 3.0  # a developed strip's arc ticks reach this far past the strip's edges [P]
-BEND_DIM_GAP = 15.0  # the first bend dimension this far from the curve [P]
+BEND_DIM_GAP = LABEL_ROOM  # the first bend dimension this far from the curve [P]
 JOIN_STUB = 50.0  # a wrap's join view shows this much of the stay before it, and of the ring after [P]
 
 
@@ -553,10 +565,11 @@ def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
             line = ymin - BEND_DIM_GAP - j * STACK_STEP
             lowest = line
             block.append(Marked(f"Dim{tag}BendPos{k}", linear_dim(
-                (0.0, 0.0), (bend.pos, 0.0), line, mm_label(bend.pos), direction=(1, 0))))
+                (0.0, 0.0), (bend.pos, 0.0), line, mm_label(bend.pos), direction=(1, 0),
+                gap=TRUE_LABEL_GAP)))
             block.append(Marked(f"Dim{tag}BendOffset{k}", linear_dim(
                 (0.0, 0.0), (bend.pos, bend.offset), BEND_DIM_GAP + j * STACK_STEP,
-                mm_label(bend.offset), direction=(0, 1))))
+                mm_label(bend.offset), direction=(0, 1), gap=TRUE_LABEL_GAP)))
         legend = []
         for j, (k, _) in enumerate(here):
             row = rows[k]
@@ -631,7 +644,8 @@ def _ring_block(frame: Frame, t, tag: str, wrap, row) -> list:
                       origin=project(wrap.centre)).reversed()
     span = 2 * wrap.radius
     dim = Marked(f"Dim{tag}RingSpan", linear_dim(
-        (0.0, -span / 2), (0.0, span / 2), BEND_DIM_GAP, mm_label(span), direction=(0, 1)))
+        (0.0, -span / 2), (0.0, span / 2), BEND_DIM_GAP, mm_label(span), direction=(0, 1),
+        gap=TRUE_LABEL_GAP))
     return _view_block(tag, "Ring", body, "Ring plane (seen down the seat tube)",
                        f"Ring: R{row.radius:.1f}mm, turn {row.turn:.1f}°", [dim])
 
@@ -672,10 +686,15 @@ def _true_items(frame: Frame, tube: str, tag: str, top: _Top | None = None,
         # FR-28, about their baselines) grow away from the strip and its arc ticks, which
         # reach TICK_PAST past its edges, not into them.
         side = 1.0
-    offset = side * (body.r + TRUE_OFFSET)
+    # A dimension below a falling stay has its label growing toward the stay: room for it.
+    reach = TRUE_OFFSET if side > 0 else LABEL_ROOM
+    if top is not None and top.cap is not None and side > 0 and developed:
+        reach = max(reach, _cap_height(body, top.cap) + 6.0)  # past the cap angle's rays
+    offset = side * (body.r + reach)
     if top is None:
         outline = _outline(body)
-        lengths = [Marked(f"Dim{tag}{kind}", linear_dim(rear, other, offset, mm_label(length)))]
+        lengths = [Marked(f"Dim{tag}{kind}", linear_dim(rear, other, offset, mm_label(length),
+                                                   gap=TRUE_LABEL_GAP))]
     else:
         outline = _top_end(body, top.cap or 0.0)
         lengths = _stay_lengths(body, top, offset, tag, kind)
@@ -685,7 +704,7 @@ def _true_items(frame: Frame, tube: str, tag: str, top: _Top | None = None,
                    *lengths]
     if developed:
         if top is not None and top.cap is not None:
-            items.append(Marked(f"Dim{tag}CapAngle", _cap_angle(body, -side, top.cap)))
+            items.append(Marked(f"Dim{tag}CapAngle", _cap_angle(body, side, top.cap)))
         return items
 
     angle_items: list = []
@@ -693,11 +712,11 @@ def _true_items(frame: Frame, tube: str, tag: str, top: _Top | None = None,
         start, end = (0.0, angle) if rises else (-angle, 0.0)
         angle_items += [Line(rear, (rear[0] + ANGLE_RADIUS + RAY_PAST, rear[1]), "dim"),
                         Arc(rear, ANGLE_RADIUS, start, end, "dim")]
-    if rises:
-        at, away = (ANGLE_RADIUS, rear[1]), (0, -1)
+    if rises:  # below the ray, its label growing up toward it when enlarged: room for that
+        angle_items.append(label_at((ANGLE_RADIUS, rear[1]), (0, -1), deg_label(angle),
+                                    gap=LABEL_ROOM))
     else:  # clear of the stay's upper edge, which is on the ray when the stay is flat
-        at, away = (ANGLE_RADIUS, rear[1] + body.r), (0, 1)
-    angle_items.append(label_at(at, away, deg_label(angle)))
+        angle_items.append(label_at((ANGLE_RADIUS, rear[1] + body.r), (0, 1), deg_label(angle)))
     items.append(Marked(f"Dim{tag}Angle", angle_items))
     if top is not None and top.cap is not None:
         items.append(Marked(f"Dim{tag}CapAngle", _cap_angle(body, -side, top.cap)))
@@ -726,7 +745,7 @@ def _top_end(body: _Body, cap: float) -> list:
 def _stay_lengths(body: _Body, top: _Top, offset: float, tag: str, kind: str = "True") -> list:
     """The stay's centre-to-centre length and its length to tip (FR-5a), both measured
     along the stay from its dropout end: the first `offset` from the stay, the second
-    STACK_STEP further out, or the other way round when the tip is the shorter, so that
+    LABEL_ROOM further out, or the other way round when the tip is the shorter, so that
     neither's extension line crosses the other's dimension line. Equal (within float noise,
     1e-9 mm), the centre-to-centre length is innermost. The centre-to-centre length reads
     "<L>mm", the length to tip "TIP <T>mm": stacked, a bare number would be ambiguous
@@ -745,19 +764,26 @@ def _stay_lengths(body: _Body, top: _Top, offset: float, tag: str, kind: str = "
                ("TIP " + mm_label(top.tip), tip_point, f"Dim{tag}Tip")]
     if top.tip < body.length - 1e-9:
         lengths.reverse()
-    step = math.copysign(STACK_STEP, offset)
-    return [Marked(name, linear_dim(rear, end, offset + i * step, label, direction=body.u))
+    step = math.copysign(LABEL_ROOM, offset)  # the inner label grows toward the outer line
+    return [Marked(name, linear_dim(rear, end, offset + i * step, label, direction=body.u,
+                                  gap=TRUE_LABEL_GAP))
             for i, (label, end, name) in enumerate(lengths)]
+
+
+def _cap_height(body: _Body, cap: float) -> float:
+    """How far from the stay's centre line the cap angle's rays reach: along the cap, RAY_PAST
+    beyond the arc, CAP_REACH beyond where the cap meets the stay's edge."""
+    return body.r_at(body.length) / math.cos(math.radians(cap)) + CAP_REACH + RAY_PAST
 
 
 def _cap_angle(body: _Body, away: float, cap: float) -> list:
     """The cap angle `cap`, measured from square (FR-5a, FR-18), on the stay's `away` side
     (+1: +n): a line square to the stay and the cap line, each from just beyond the outline
     (EXT_GAP) to RAY_PAST beyond the arc; the arc on the top node between them, CAP_REACH
-    beyond where the cap meets the stay's edge; and the label beside the square line, on
-    its side away from the cap line, as the angle to horizontal's is. At 0° the two lines
-    are one and there is no arc; the label goes where a negative angle's would (ahead of
-    a rising stay)."""
+    beyond where the cap meets the stay's edge; and the label to the right of all of it,
+    start-anchored on a baseline through the node, so that a label enlarged on screen
+    (FR-28) grows away from the lines, not into them. At 0° the two lines are one and there
+    is no arc."""
     node, r = body.b, body.r_at(body.length)  # the top end's radius
     square = math.degrees(math.atan2(away * body.n[1], away * body.n[0]))
     to_edge = r / math.cos(math.radians(cap))  # the node to the cap's end, along the cap
@@ -774,8 +800,20 @@ def _cap_angle(body: _Body, away: float, cap: float) -> list:
     if abs(cap) > ZERO_ANGLE:
         items += [ray(square + cap, to_edge),
                   Arc(node, radius, min(square, square + cap), max(square, square + cap), "dim")]
-    beside = square - 90 if cap > ZERO_ANGLE else square + 90  # away from the cap line
-    items.append(label_at(_at(node, _direction(square), radius), _direction(beside),
-                          deg_label(cap)))
+    points = [p for item in items for p in item_points(item)]
+    k = abs(r * math.tan(math.radians(cap)))  # the cap's corners reach this far along the stay
+    if abs(body.u[1]) < 1e-9:
+        # A flat stay (a developed strip): the label sits just above its edge (clear of the
+        # arc ticks), end-anchored to the left of the rays and of the tip's extension line,
+        # so that enlarged on screen it grows left and up into free space (and stays inside
+        # the view).
+        left = min(min(p[0] for p in points), node[0] - k, node[0] - r)
+        at = (left - TRUE_LABEL_GAP, node[1] + away * (r + TICK_PAST + 5.0))
+    else:
+        # A tilted stay: the label hangs below the lines (the cap angle is on the stay's lower
+        # side), LABEL_ROOM under the lowest, end-anchored under their right end, so that
+        # enlarged it grows left and up, away from them and inside the view.
+        at = (max(max(p[0] for p in points), node[0] + r), min(p[1] for p in points) - LABEL_ROOM)
+    items.append(Text(at, deg_label(cap), anchor="end"))
     return items
 

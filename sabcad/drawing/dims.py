@@ -96,10 +96,10 @@ def upright(deg: float) -> float:
 
 
 def along_label(A: Point, B: Point, u: Point, outer: Point, text: str,
-                size: float = TEXT_SIZE) -> Text:
+                size: float = TEXT_SIZE, gap: float | None = None) -> Text:
     """The label of the dimension line A-B (unit direction `u`, A == B allowed): along the
     line, turned upright, centred on it, its box the label gap (LABEL_GAP, scaled with
-    `size`) clear of it on the side its top faces; or on the `outer` side (unit normal away
+    `size`; or `gap` mm) clear of it on the side its top faces; or on the `outer` side (unit normal away
     from the features) if the label is longer than A-B and its top faces the features.
 
     The box (primitives.text_box) is 1.25 x size high, from 0.25 x size below the baseline.
@@ -110,7 +110,7 @@ def along_label(A: Point, B: Point, u: Point, outer: Point, text: str,
     moves = (text_width(text, size) > math.dist(A, B)
              and up[0] * outer[0] + up[1] * outer[1] < 0)
     # Baseline gap + descender above the line, or gap + ascender below it.
-    gap = LABEL_GAP * annotation_scale(size)
+    gap = LABEL_GAP * annotation_scale(size) if gap is None else gap
     rise = -(gap + size) if moves else gap + 0.25 * size
     mid = ((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)
     return Text(_add(mid, up, rise), text, size=size, anchor="middle", angle_deg=angle)
@@ -135,14 +135,16 @@ def label_at(point: Point, direction: Point, text: str, gap: float | None = None
 
 
 def linear_dim(a: Point, b: Point, offset: float, label: str,
-               direction: Point | None = None, size: float = TEXT_SIZE) -> list:
+               direction: Point | None = None, size: float = TEXT_SIZE,
+               gap: float | None = None) -> list:
     """Dimension from a to b: extension lines, dimension line, tick ends, label.
 
     Without `direction` the dimension is aligned with a->b. With it (e.g. (1, 0) for a
     horizontal dimension) it measures along that direction. The dimension line lies
     `offset` from a along the left normal of the direction (negative: right side);
     the label, of text `size`, runs along it (along_label); the offset's side is the
-    outer side. Extension gaps, overshoot and ticks scale with `size`.
+    outer side. Extension gaps, overshoot and ticks scale with `size`. `gap` is the label's
+    gap from the line where it is not the label gap.
     """
     k = annotation_scale(size)
     u = _unit(*direction) if direction is not None else _unit(b[0] - a[0], b[1] - a[1])
@@ -165,7 +167,7 @@ def linear_dim(a: Point, b: Point, offset: float, label: str,
     t = ((u[0] + n[0]) / math.sqrt(2), (u[1] + n[1]) / math.sqrt(2))
     for end in ends:
         items.append(Line(_add(end, t, -TICK * k / 2), _add(end, t, TICK * k / 2), "dim"))
-    items.append(along_label(A, B, u, (side * n[0], side * n[1]), label, size))
+    items.append(along_label(A, B, u, (side * n[0], side * n[1]), label, size, gap))
     return items
 
 

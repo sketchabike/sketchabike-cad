@@ -26,6 +26,7 @@ from sabcad.drawing.dims import (
     upright,
 )
 from sabcad.drawing.primitives import Arc, Circle, Line, Marked, Text, View, text_width
+from sabcad.drawing.rear import TRUE_LABEL_GAP
 from sabcad.drawing.sheet import make_pdf, title_numbers
 from sabcad.outputs import check_pdf
 from sabcad.params import defaults
@@ -391,6 +392,11 @@ def dimension_of(paths, tick: float = TICK):
     return A, B, u, (sign * n[0], sign * n[1])
 
 
+# The dimensions of a stay's true-length views (their strips and bend-plane views), whose labels
+# keep TRUE_LABEL_GAP from the line, not LABEL_GAP (PRD FR-18, FR-28).
+TRUE_VIEW_DIM = re.compile(r"^Dim(SeatStay|Chainstay)(True|Developed|Tip|BendPos\d|BendOffset\d|RingSpan)$")
+
+
 def check_dimension_text(stream) -> int:
     """FR-18: every linear dimension's label (in its Dim group) runs at its line's angle
     turned upright (0.01 degree), vertical dimensions at 90; its box centre is on the line's
@@ -413,6 +419,8 @@ def check_dimension_text(stream) -> int:
             continue  # title block and ruler
         k = size / 3.5  # FR-17: ticks and gaps grow with the text
         tick, gap = TICK * k, LABEL_GAP * k
+        if TRUE_VIEW_DIM.match(tag):  # a stay's true-length view: room for the enlarged label
+            gap = TRUE_LABEL_GAP * k
         dim = dimension_of(groups.get(tag, []), tick)  # a flat stay's angle: a label only
         if dim is None:
             assert tag.endswith("Angle"), tag

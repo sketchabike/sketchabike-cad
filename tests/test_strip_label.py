@@ -1,21 +1,21 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""The developed strip's length label stands clear of every bend tick and line (PRD FR-18,
-FR-19, FR-28), in the drawing the core writes and in the PDF.
+"""Every label of a stay's true-length views stands clear of every line (PRD FR-18, FR-19,
+FR-28, FR-30), in the drawing the core writes and in the PDF.
 
-The label's box (the core's own text box: 0.25 x size below the baseline to 1 x size above)
-keeps at least the label gap (3 mm at 3.5 mm text, `annotation_scale` for other sizes) from
-every line and arc of the strip view outside its own dimension: the strip's outline and
-centre line, the arc ticks, the cap angle and the rest. (Its own dimension line is the gap
-away by construction.) On screen the label is enlarged about its baseline, so a label on the
-strip's side of its dimension line grows into the ticks; the web test
-(tests/e2e_web/test_labels.py, test_strip_length_label_clear_of_lines) holds the same rule at
-the screen's size.
+The views are the seat stay's and the chainstay's: a straight stay's, a bent stay's developed
+strip with its bend-plane views, a wrap's strip with its join and ring views. Each label's box
+(the core's text box: 0.25 x size below the baseline to 1 x size above) is at least 0.5 mm from
+every line and arc of its view, its own dimension's lines and extension lines included: no
+exemption. On screen the label is enlarged about its baseline (FR-28), which the core's
+geometry cannot show, so the same rule at the screen's size, 2 px, is held in the browsers
+(tests/e2e_web/test_labels.py, test_every_strip_label_clear_of_every_line); the placement
+that makes it hold is in sabcad.drawing.rear (LABEL_ROOM, TRUE_LABEL_GAP).
 
 This extends the label-against-line check of test_curve_drawing.py
-(test_labels_clear_on_every_view, which holds a 0.2 mm margin) to the strip's length label with
-the label gap as the margin, and to the PDF.
+(test_labels_clear_on_every_view, 0.2 mm, the label boxes shrunk) to every true-length view,
+with a margin, no exemptions, and the PDF.
 """
 
 import math
@@ -24,14 +24,24 @@ import pdf_tools
 import pytest
 from test_curve_drawing import ALL, MIXED, SS, _all_segments, make, texts, views_of
 
-from sabcad.drawing.dims import LABEL_GAP, annotation_scale
-from sabcad.drawing.primitives import Marked, text_box, text_width
+from sabcad.drawing.primitives import text_box, text_width
 from sabcad.drawing.sheet import make_pdf
 
 WRAP = dict(ss_top_style="wraparound")
-DESIGNS = {"wrap": WRAP, "wrap bent below": dict(WRAP, **SS), "bent seat stay": SS,
-           "bent seat stay, butted": dict(SS, ss_top_style="butted"), "all bent": ALL,
-           "mixed": MIXED}
+BENT_SS = dict(SS, seat_stay_bend1_offset=12.0)
+DESIGNS = {
+    "defaults": {},
+    "capped straight, cap 20": dict(ss_cap_angle=20.0),
+    "capped bent, cap 0": SS,
+    "capped bent, cap 20": dict(SS, ss_cap_angle=20.0),
+    "butted straight": dict(ss_top_style="butted"),
+    "butted bent": dict(SS, ss_top_style="butted"),
+    "wrap": WRAP,
+    "wrap, seat stay bent below": dict(WRAP, **SS),
+    "all bent": ALL,
+    "mixed": MIXED,
+}
+MARGIN = 0.5  # mm at print scale: every label's box from every line, its own dimension's included
 
 
 def clearance(box, segment) -> float:
@@ -50,50 +60,46 @@ def clearance(box, segment) -> float:
                + [to_segment(p, a, b) for p in segment for a, b in edges])
 
 
-def strip_groups(view):
-    """The view's developed-strip length dimensions: (the group, its label)."""
-    return [(top, texts(type("Group", (), {"items": top.items}))[0]) for top in view.items
-            if isinstance(top, Marked) and top.tag.startswith("Dim")
-            and top.tag.endswith("Developed")]
-
-
 @pytest.mark.parametrize("name", list(DESIGNS))
-def test_strip_length_label_clear_of_lines(name):
-    """FR-18, FR-19: in each true-length view with a developed strip, the strip's length
-    label is at least the label gap from every line and arc outside its own dimension."""
+def test_every_label_clear_of_every_line(name):
+    """FR-18, FR-19: in each seat stay and chainstay true-length view (a straight stay's, a
+    bent stay's developed strip, a wrap's), every label's box is at least 0.5 mm from every
+    line and arc of the view, those of its own dimension and its extension lines included:
+    no exemption."""
     frame, values = make(**DESIGNS[name])
     checked = 0
     for view_name, view in views_of(frame, values).items():
-        for group, label in strip_groups(view):
+        if not view_name.endswith("_true"):
+            continue
+        segs = _all_segments(view.items)
+        for label in texts(view):
             box = text_box(label)
-            gap = LABEL_GAP * annotation_scale(label.size)
-            for top in view.items:
-                if top is group:
-                    continue
-                for seg in _all_segments([top]):
-                    assert clearance(box, seg) >= gap - 1e-9, (name, view_name, label.text, seg)
+            for seg in segs:
+                assert clearance(box, seg) >= MARGIN, (name, view_name, label.text, seg)
             checked += 1
-    assert checked, "the design has a developed strip"
+    assert checked >= 4
 
 
 @pytest.mark.parametrize("name", list(DESIGNS))
-def test_strip_length_label_clear_of_lines_in_the_pdf(name, tmp_path):
-    """FR-30: the same in the PDF's page 3: the strip's length label (its run, boxed as the
-    text is set) is at least the label gap from every stroked line outside its own
-    dimension."""
+def test_every_label_clear_of_every_line_in_the_pdf(name, tmp_path):
+    """FR-30: the same in the PDF's page 3: every text run's box is at least 0.5 mm from every
+    stroked line of the true-length views (the paths and runs tagged with a stay's true-length
+    groups), those of its own dimension included."""
     frame, values = make(**DESIGNS[name])
     pdf = tmp_path / "sheet.pdf"
     pdf.write_bytes(make_pdf(frame, values, "2026-12-04"))
     stream = pdf_tools.content_streams(pdf.read_bytes())[2]
     paths = pdf_tools.stroked_paths(stream)
+    ours = ("SeatStay", "Chainstay")
     runs = [r for r in pdf_tools.text_runs(stream)
-            if any(t.endswith("Developed") and t.startswith("Dim") for t in r[0])]
-    assert runs, "page 3 has a developed strip's length label"
+            if any(t.startswith(("Dim", "Centre", "Outline")) and t.endswith(("True", "Developed",
+                   "Tip", "CapAngle", "Ticks")) and any(o in t for o in ours) for t in r[0])]
+    assert runs
     for tags, text, size, origin, angle in runs:
         box = pdf_tools.run_quad(origin, angle, text_width(text, size), size)
-        gap = LABEL_GAP * annotation_scale(size)
         for path_tags, _, _, points in paths:
-            if tags[-1] in path_tags:
+            if not any(any(o in t for o in ours) and t.endswith(
+                    ("True", "Developed", "Tip", "CapAngle", "Ticks")) for t in path_tags):
                 continue
             for seg in zip(points, points[1:]):
-                assert clearance(box, seg) >= gap - 1e-9, (name, text, path_tags, seg)
+                assert clearance(box, seg) >= MARGIN, (name, text, path_tags, seg)
