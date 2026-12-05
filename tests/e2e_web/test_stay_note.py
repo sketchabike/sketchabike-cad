@@ -1,10 +1,10 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""The stay note under the Side and Rear drawings (PRD FR-28, FR-30).
+"""The stay note under the Side, Chainstays and Seat stays drawings (PRD FR-28, FR-30).
 
 The page says, in one plain line under the drawing, that the stays are drawn centre to centre
-to the axle. It shows on the Side and Rear tabs, not on the 3D tab, with every dropout style.
+to the axle. It shows on the Side, Chainstays and Seat stays tabs, not on the 3D tab, with every dropout style.
 Every test clicks and types in the built page, as a person would.
 """
 
@@ -20,6 +20,7 @@ from sabcad.params import defaults
 
 pytestmark = pytest.mark.web
 
+DRAWING_TABS = ("#tab-side", "#tab-chainstays", "#tab-seatstays")
 NOTE = ("Stays are drawn centre to centre to the axle; cut them to fit the dropout "
         "(see the dropout view).")
 INSET = "Chainstay inset at BB shell face (mm)"
@@ -29,11 +30,11 @@ COLOUR = "(e) => getComputedStyle(e).color"
 
 
 def test_stay_note_text(page, site):
-    """FR-28: the note reads exactly the web text on the Side and the Rear tab, and is not
+    """FR-28: the note reads exactly the web text on the Side, Chainstays and Seat stays tabs, and is not
     shown on the 3D tab; going back shows it again."""
     open_ready(page, site)
     note = page.locator("#stay-note")
-    for tab in ("#tab-side", "#tab-rear"):
+    for tab in DRAWING_TABS:
         page.click(tab)
         expect(note).to_be_visible()
         assert note.text_content() == NOTE
@@ -56,7 +57,7 @@ def test_stay_note_under_drawing(page, site):
     expect(warnings).to_be_visible()
     assert page.evaluate(
         "() => document.getElementById('views').nextElementSibling.id") == "stay-note"
-    for tab in ("#tab-side", "#tab-rear"):
+    for tab in DRAWING_TABS:
         page.click(tab)
         for guide_open in (False, True):
             if guide_open:
@@ -97,7 +98,7 @@ def test_labels_clear_with_note(page, site):
 
 def test_stay_note_after_load_and_while_invalid(page, site, tmp_path):
     """FR-28: the note is page text, not part of the drawing. After a design file loads it
-    shows on Side and Rear with the same text; while the input is invalid (the drawing is
+    shows on Side, Chainstays and Seat stays with the same text; while the input is invalid (the drawing is
     greyed, its problems showing) it stays visible and unchanged."""
     values = {**defaults(), "head_angle": 71.0}
     design = tmp_path / "loaded.sabcad.json"
@@ -106,14 +107,14 @@ def test_stay_note_after_load_and_while_invalid(page, site, tmp_path):
     load(page, design)
     wait_text(page, "#numbers", core_text(values))
     note = page.locator("#stay-note")
-    for tab in ("#tab-side", "#tab-rear"):
+    for tab in DRAWING_TABS:
         page.click(tab)
         expect(note).to_be_visible()
         assert note.text_content() == NOTE
     retype(field(page, "Head tube angle (deg)"), "95")
     wait_text(page, "#problems", core_text({**values, "head_angle": 95.0}))
     expect(page.locator("#drawing")).to_have_class(re.compile(r"\bstale\b"))
-    for tab in ("#tab-side", "#tab-rear"):
+    for tab in DRAWING_TABS:
         page.click(tab)
         expect(note).to_be_visible()
         assert note.text_content() == NOTE

@@ -12,7 +12,7 @@ import pytest
 from conftest import core_text, field, open_ready, screenshot, wait_ready, wait_text
 from playwright.sync_api import expect
 from test_3d import drawn, open_3d, wait_model
-from test_form import core_rear_svg, dom_items, svg_items
+from test_form import core_seatstays_svg, dom_items, svg_items
 
 from sabcad.params import PARAMS, defaults
 
@@ -71,28 +71,28 @@ def test_wrap_choice_fits_its_list(page, site):
 
 
 def test_choosing_wraparound_changes_the_drawing(page, site):
-    """FR-28, FR-5a: choosing Wrap-around shows the core's Rear drawing and numbers for it,
+    """FR-28, FR-5a: choosing Wrap-around shows the core's Seat stays drawing and numbers for it,
     with no problem and no warning, and choosing Capped again shows the first drawing."""
     page.set_viewport_size({"width": 1280, "height": 800})
     open_ready(page, site)
-    page.get_by_role("tab", name="Rear").click()
-    rear = page.locator("#view-rear svg")
-    capped = dom_items(rear)
+    page.get_by_role("tab", name="Seat stays").click()
+    drawn = page.locator("#view-seatstays svg")
+    capped = dom_items(drawn)
     before = page.locator("#drawing").get_attribute("data-update-id")
     field(page, STYLE).select_option("wraparound")
     wait_text(page, "#numbers", core_text(WRAP))
     page.wait_for_function(
         "(id) => document.getElementById('drawing').dataset.updateId !== id", arg=before)
-    assert dom_items(rear) == svg_items(core_rear_svg(WRAP))
+    assert dom_items(drawn) == svg_items(core_seatstays_svg(WRAP))
     expect(page.locator("#problems")).to_be_hidden()
     expect(page.locator("#warnings")).to_be_hidden()
-    screenshot(page, "wrap-rear")
+    screenshot(page, "wrap-seatstays")
     before = page.locator("#drawing").get_attribute("data-update-id")
     field(page, STYLE).select_option("capped")
     wait_text(page, "#numbers", core_text(defaults()))
     page.wait_for_function(
         "(id) => document.getElementById('drawing').dataset.updateId !== id", arg=before)
-    assert dom_items(rear) == capped
+    assert dom_items(drawn) == capped
 
 
 @pytest.mark.webgl

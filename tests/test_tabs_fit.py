@@ -5,7 +5,8 @@
 view (PRD FR-28; the estimate of tests/fit.py, the browser tests being the gate)."""
 
 import pytest
-from fit import B_BENDS, CASES, frame_of, label_overlaps, near_lines, px_per_mm
+from fit import (B_BENDS, CASES, enlarged, frame_of, label_overlaps, margin_of, near_lines,
+                 px_per_mm, texts)
 
 from sabcad.drawing.along import chainstay_along, seat_stay_along
 from sabcad.drawing.compose import TAB_GAP, tab_views
@@ -25,8 +26,12 @@ def solved(name):
 
 
 def rear_args(values):
-    return dict(rear_old=values["rear_old"], dropout_thickness=values["dropout_thickness"],
-                bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"])
+    return dict(rear_old=values["rear_old"], dropout_thickness=values["dropout_thickness"])
+
+
+def chainstay_args(values):
+    return dict(rear_args(values), bb_shell_od=values["bb_shell_od"],
+                bb_shell_width=values["bb_shell_width"])
 
 
 @pytest.mark.parametrize("name", ["defaults", "B wraparound"])
@@ -46,7 +51,7 @@ def test_tabs_hold_their_views(name):
         ss_cap_angle=values["ss_cap_angle"], rear_dropout=values["rear_dropout"])}
     assert [m.tag for m in views["chainstays"].items] == ["dropoutside", "chainstayalong",
                                                           "chainstaytrue"]
-    want = combine_views([rear["dropout_side"], chainstay_along(frame, side, **rear_args(values)),
+    want = combine_views([rear["dropout_side"], chainstay_along(frame, side, **chainstay_args(values)),
                           rear["chainstay_true"]], gap=TAB_GAP)
     assert views["chainstays"] == want
     assert views["seatstays"] == combine_views([rear["seat_stay_true"]],
@@ -64,3 +69,18 @@ def test_tab_labels_clear_at_fit(name, tab):
     k = px_per_mm(view)
     assert label_overlaps(view, k) == []
     assert near_lines(view, k, r"^(seatstay|chainstay)(true|along)$") == []
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+@pytest.mark.parametrize("tab", ["side", "chainstays", "seatstays"])
+def test_tab_labels_inside_the_view_at_fit(name, tab):
+    """FR-28 (estimate; the browser test is the gate): at each tab's whole view every label,
+    enlarged to 9 px about its anchor, lies inside the view's box: the drawing's bbox and its
+    margin."""
+    view = tab_views(*solved(name))[tab]
+    k, m = px_per_mm(view), margin_of(view)
+    x0, y0, x1, y1 = view.bbox()
+    for t in texts(view):
+        for x, y in enlarged(t, k):
+            assert x0 - m - 1e-6 <= x <= x1 + m + 1e-6, (tab, t.text)
+            assert y0 - m - 1e-6 <= y <= y1 + m + 1e-6, (tab, t.text)

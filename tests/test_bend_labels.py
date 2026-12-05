@@ -82,20 +82,6 @@ def placed(name):
     return out
 
 
-def test_estimator_agrees_with_the_browser_today():
-    """FR-28: the estimate reproduces the at-fit results the browser tests give on today's Rear tab."""
-    from sabcad.drawing.rear import second_row
-    from sabcad.drawing.svg import combine_views
-    from sabcad.params import defaults
-
-    def rear_tab(values):
-        return combine_views(rear_of(values), below=second_row(frame_of(values)))
-
-    assert label_overlaps(rear_tab(CASES["defaults"])) == []
-    assert label_overlaps(rear_tab({**defaults(), **BENT})) == []
-    assert ("O.L.D. 135.0mm", "141.0mm") in label_overlaps(rear_tab(CASES["B"]))
-
-
 @pytest.mark.parametrize("name", BENDING)
 def test_one_label_per_bend(name):
     """FR-19: each bend's radius and turn is one label beside its own bend point: nearest it,

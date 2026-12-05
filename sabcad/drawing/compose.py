@@ -1,11 +1,14 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Which views each screen tab shows (PRD FR-28): Side, Chainstays, Seat stays. Each is built
-from the same View items as the PDF's pages, so the screen shows whole views and no page."""
+"""Which views each PDF page and each screen tab shows (PRD FR-17, FR-19, FR-28). Page 2, page 3
+and the tabs (Side, Chainstays, Seat stays) are built from the same View items, so the screen shows
+whole views and no page."""
 
 from sabcad.drawing.along import chainstay_along, seat_stay_along
-from sabcad.drawing.primitives import Marked, View
+from dataclasses import replace
+
+from sabcad.drawing.primitives import Marked, Text, View, text_box
 from sabcad.drawing.rear import rear_views, second_row
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views
@@ -16,6 +19,50 @@ from sabcad.model import Frame
 # the gap, and the browser's glyphs are not the core's estimate.
 TAB_GAP = 60.0
 
+# The screen's margin around a tab's drawing is at least this, in mm (FR-28).
+SCREEN_MARGIN = 25.0
+# The drawing pane of a 1280 x 720 window, in px, and the smallest height of a label on screen:
+# the whole-drawing view the margin is made for (FR-28). The browsers give 854 x 411.6 (Chromium)
+# and 854 x 410.4 (Firefox); the margin is made for 410, so it holds in both.
+PANE = (854.0, 410.0)
+LABEL_MIN_PX = 9.0
+# The browser's glyphs are wider than the core's estimate (a long label such as "Chord 486.4mm"
+# measured up to 12 percent wider): the margin is made for labels this much larger.
+LABEL_SLACK = 1.0
+# The browser's glyph widths and rounding differ from the core's estimate by up to 0.1 mm here;
+# a label is kept this far (mm) inside the margin.
+HEADROOM = 0.5
+_ITERATIONS = 60
+
+
+def _sizes(values: dict) -> dict:
+    """The design's sizes the Frame does not carry, as the chainstay view takes them."""
+    return dict(rear_old=values["rear_old"], dropout_thickness=values["dropout_thickness"],
+                bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"])
+
+
+def _rear(frame: Frame, values: dict) -> list[View]:
+    return rear_views(frame, rear_old=values["rear_old"],
+                      dropout_thickness=values["dropout_thickness"],
+                      ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
+                      rear_dropout=values["rear_dropout"])
+
+
+def page2_view(frame: Frame, values: dict) -> View:
+    """Page 2 (FR-17): the side view, unchanged item for item, with the seat stays' and the
+    chainstays' along-the-stay views beside it (FR-19a), each a marked group."""
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"])
+    seat = seat_stay_along(frame, side)
+    chain = chainstay_along(frame, side, **_sizes(values))
+    return View("side", side.items + [Marked("seatstayalong", seat.items),
+                                      Marked("chainstayalong", chain.items)])
+
+
+def page3_views(frame: Frame, values: dict) -> list[View]:
+    """Page 3's drawn views (FR-19): [dropout_side, chainstay_true, seat_stay_true]; make_pdf adds
+    the bend table, and puts `second_row(frame)` under the others."""
+    return _rear(frame, values)
+
 
 def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     """The drawing tabs' views of `frame` (`values`: the design's, for the sizes the Frame does
@@ -25,16 +72,45 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
       left to right;
     - seatstays: the seat stays' true-length view, the wrap's second row below it."""
     side = side_view(frame, bb_shell_od=values["bb_shell_od"])
-    sizes = dict(rear_old=values["rear_old"], dropout_thickness=values["dropout_thickness"],
-                 bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"])
-    rear = {v.name: v for v in rear_views(
-        frame, **sizes, ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
-        rear_dropout=values["rear_dropout"])}
+    rear = {v.name: v for v in _rear(frame, values)}
     seat = seat_stay_along(frame, side)
     return {
         "side": View("side", side.items + [Marked("seatstayalong", seat.items)]),
-        "chainstays": combine_views([rear["dropout_side"], chainstay_along(frame, side, **sizes),
+        "chainstays": combine_views([rear["dropout_side"],
+                                     chainstay_along(frame, side, **_sizes(values)),
                                      rear["chainstay_true"]], gap=TAB_GAP),
         "seatstays": combine_views([rear["seat_stay_true"]], below=second_row(frame),
                                    gap=TAB_GAP),
     }
+
+
+def _texts(items) -> list[Text]:
+    out = []
+    for item in items:
+        if isinstance(item, Marked):
+            out += _texts(item.items)
+        elif isinstance(item, Text):
+            out.append(item)
+    return out
+
+
+def screen_margin(view: View, pane: tuple[float, float] = PANE) -> float:
+    """The margin, in mm, around `view`'s bounding box on screen (FR-28): the smallest, never
+    under SCREEN_MARGIN, that holds every label enlarged to LABEL_MIN_PX about its own anchor
+    (as the page enlarges it) at the whole-drawing view of a `pane` px drawing pane. The view's
+    scale depends on the margin, and a smaller scale enlarges the labels in mm, so the margin is
+    found by iteration; a larger pane gives a larger scale and smaller labels, which still fit."""
+    x0, y0, x1, y1 = view.bbox()
+    texts = _texts(view.items)
+    margin = SCREEN_MARGIN
+    for _ in range(_ITERATIONS):
+        k = min(pane[0] / (x1 - x0 + 2 * margin), pane[1] / (y1 - y0 + 2 * margin))
+        need = SCREEN_MARGIN
+        for t in texts:
+            for x, y in text_box(replace(t, size=max(t.size, LABEL_SLACK * LABEL_MIN_PX / k))):
+                need = max(need, x0 - x + HEADROOM, x - x1 + HEADROOM, y0 - y + HEADROOM,
+                           y - y1 + HEADROOM)
+        if need <= margin + 1e-9:
+            break
+        margin = need
+    return margin

@@ -13,7 +13,8 @@ import re
 import pdf_tools
 import pytest
 from fit import CASES as FIT_CASES
-from fit import frame_of
+from fit import frame_of, texts
+from data.reference_frames import HW1
 from test_side_page import CASES as SIDE_CASES
 from test_strip_label import clearance
 
@@ -498,3 +499,78 @@ def test_labels_clear_in_print(name, pair):
 def test_row_step_is_at_least_the_stack_step():
     """FR-19a: the stacked rows are no closer than the stacked dimensions of FR-18."""
     assert ALONG_STEP >= STACK_STEP
+
+
+# The labels the along views carry for HW-1 (tests/data/reference_frames.py): O.L.D. 123, the
+# stays' spacings at the dropouts 129, the chainstays' at the BB 48.0 and the seat stays' at the top
+# 28.6, and each stay's length (the stays are straight).
+ALONG_LABELS_HW1 = {
+    "chainstay": ["O.L.D. 123.0mm", "129.0mm", "48.0mm", f"{HW1['chainstay_length_3d']:.1f}mm"],
+    "seat_stay": ["129.0mm", "28.6mm", f"{HW1['seat_stay_length_3d']:.1f}mm"],
+}
+
+
+def test_hw1_labels():
+    """FR-19, FR-19a, FR-18 label text: the along views carry O.L.D. and the four stay centre
+    spacings of the old plan, as "O.L.D. <value>mm" and "<value>mm", with HW-1's hand-worked
+    values (rear_old 123), and each stay's length."""
+    values = dict(HW1["values"], design_name="HW-1")
+    frame = solve(values)
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"])
+    chain = chainstay_along(frame, side, rear_old=values["rear_old"],
+                            dropout_thickness=values["dropout_thickness"],
+                            bb_shell_od=values["bb_shell_od"],
+                            bb_shell_width=values["bb_shell_width"])
+    for pair, view in (("chainstay", chain), ("seat_stay", seat_stay_along(frame, side))):
+        assert sorted(t.text for t in texts(view)) == sorted(ALONG_LABELS_HW1[pair]), pair
+
+
+def test_plates_follow_old_not_stays():
+    """FR-11, FR-19: the chainstay view's plates are placed by rear_old and dropout_thickness
+    alone. With rear_old 130, thickness 10 and the stay ends at different points within the plate
+    (CS 132, SS 146), the plates' inner faces are 130 apart and their outer faces 150 apart (by
+    hand), measured across the plane, and the O.L.D. dimension reads 130.0."""
+    values = dict(defaults(), rear_old=130.0, dropout_thickness=10.0, cs_spacing_dropout=132.0,
+                  ss_spacing_dropout=146.0)
+    frame = solve(values)
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"])
+    chain = chainstay_along(frame, side, rear_old=130.0, dropout_thickness=10.0,
+                            bb_shell_od=values["bb_shell_od"],
+                            bb_shell_width=values["bb_shell_width"])
+    plane = Plane(frame, "chainstay")
+    across = []
+    for tag in ("L", "R"):
+        (plate,) = marks(chain.items, f"OutlineChainstayAlongDropout{tag}")[
+            f"OutlineChainstayAlongDropout{tag}"].items
+        across.append(sorted(p[0] * plane.n[0] + p[1] * plane.n[1] for p in plate.points))
+    low, high = sorted(across, key=lambda a: a[0])
+    assert high[0] - low[-1] == pytest.approx(130.0, abs=1e-6)  # the inner faces
+    assert high[-1] - low[0] == pytest.approx(150.0, abs=1e-6)  # the outer faces
+    assert label_of(one_dim(chain, "chainstay", "Old")) == "O.L.D. 130.0mm"
+
+
+@pytest.mark.parametrize("name,pair", [("fit B", "seat_stay"), ("fit B", "chainstay"),
+                                       ("fit BENT", "seat_stay"), ("fit BENT", "chainstay")])
+def test_outline_follows_the_taper_along_the_curve(name, pair):
+    """FR-18, FR-21: the half-width of a bent stay's outline in its along view, at any point of
+    it, is the profile's at the developed distance there (sabcad.tapers.od_along): the distance
+    from the drawn centre line, sampled densely from the model's own path, is r at each outline
+    point (a cylinder's silhouette is r from its projected axis); the stays taper at the dropout
+    by default."""
+    from sabcad.tapers import od_along
+    _, frame, side, view, plane = pick(name, pair)
+    dl, _, _, _ = ends(view, pair, plane)
+    path = path_of(frame.nodes, plane.left)
+    n = math.ceil(path.length / 0.25)
+    centre = [(path.length * i / n, plane.drawn(path.point_at(path.length * i / n), dl, plane.a))
+              for i in range(n + 1)]
+    stem = "SeatStay" if pair == "seat_stay" else "Chainstay"
+    widths = set()
+    for p in centre_points(marks(view.items, "Outline")[f"Outline{stem}AlongL"]):
+        s, c = min(centre, key=lambda sc: math.dist(sc[1], p))
+        r = od_along(plane.left, s, path.length) / 2
+        widths.add(round(r, 1))
+        # the cap and trim lines end on the outline: a point is on an edge or within a cap
+        assert (math.dist(c, p) == pytest.approx(r, abs=0.03) or s in (0.0, path.length)
+                or math.dist(c, p) < r + 0.03), (p, s)
+    assert len(widths) > 3  # the profile varies along the stay: not vacuous

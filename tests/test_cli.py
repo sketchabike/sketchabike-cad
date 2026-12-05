@@ -366,10 +366,11 @@ def test_stl_failure_is_a_write_failure(tmp_path, capsys, monkeypatch, error):
     assert files(tmp_path) == ["p.json"]
 
 
-# A valid design too large for FR-21's 5000 mm page limit: its 1:1 side elevation (page 2)
-# fits, but its 1:1 rear triangle (page 3) would be 5797 x 1965 mm.
+# A valid design too large for FR-21's 5000 mm page limit: its 1:1 rear triangle (page 3)
+# fits, but its 1:1 side elevation with the along views (page 2) would be 5239 x 2694 mm.
 HUGE = dict(HW1["values"], seat_tube_length=2000.0, top_tube_length=2000.0,
-            chainstay_length=2000.0, fork_length=2000.0, head_tube_length=600.0)
+            chainstay_length=2000.0, fork_length=2000.0, head_tube_length=600.0,
+            head_angle=55.0)
 
 
 @pytest.mark.parametrize("stl", [True, False], ids=["with-stl", "no-stl"])
@@ -383,7 +384,7 @@ def test_page_too_large_exits_1_writes_nothing(tmp_path, stl):
     result = run(design, *(() if stl else ("--no-stl",)))
     assert result.returncode == 1, result.stderr
     assert result.stderr.splitlines() == [
-        "- PDF not built (PageTooLarge: page would be 5797 x 1965 mm; the limit is "
+        "- PDF not built (PageTooLarge: page would be 5239 x 2694 mm; the limit is "
         "5000 mm per side)"]
     assert result.stdout == ""
     assert (tmp_path / "huge.pdf").read_bytes() == b"old pdf"

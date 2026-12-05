@@ -46,8 +46,10 @@
         <div class="tabs" role="tablist" aria-label="Views">
           <button type="button" role="tab" id="tab-side" data-view="side"
                   aria-controls="view-side" aria-selected="true">Side</button>
-          <button type="button" role="tab" id="tab-rear" data-view="rear"
-                  aria-controls="view-rear" aria-selected="false" tabindex="-1">Rear</button>
+          <button type="button" role="tab" id="tab-chainstays" data-view="chainstays"
+                  aria-controls="view-chainstays" aria-selected="false" tabindex="-1">Chainstays</button>
+          <button type="button" role="tab" id="tab-seatstays" data-view="seatstays"
+                  aria-controls="view-seatstays" aria-selected="false" tabindex="-1">Seat stays</button>
           <button type="button" role="tab" id="tab-3d" data-view="3d"
                   aria-controls="view-3d" aria-selected="false" tabindex="-1">3D</button>
         </div>
@@ -56,8 +58,10 @@
       </div>
       <div id="views" class="views">
         <div id="view-side" class="view svg-view" role="tabpanel" aria-labelledby="tab-side"></div>
-        <div id="view-rear" class="view svg-view" role="tabpanel" aria-labelledby="tab-rear"
-             hidden></div>
+        <div id="view-chainstays" class="view svg-view" role="tabpanel"
+             aria-labelledby="tab-chainstays" hidden></div>
+        <div id="view-seatstays" class="view svg-view" role="tabpanel"
+             aria-labelledby="tab-seatstays" hidden></div>
         <!-- The 3D view: app.js adds three.js's canvas once a model is drawn. -->
         <div id="view-3d" class="view model-view" role="tabpanel" aria-labelledby="tab-3d"
              aria-busy="false" hidden>
@@ -81,7 +85,7 @@
           </div>
         </div>
       </div>
-      <!-- FR-28: the stays are drawn centre to centre; app.js shows this on Side and Rear only. -->
+      <!-- FR-28: the stays are drawn centre to centre; app.js shows this on the drawing tabs only. -->
       <p id="stay-note" class="stay-note">Stays are drawn centre to centre to the axle; cut them to fit the dropout (see the dropout view).</p>
       <div id="internal-error" class="internal-error" role="alert" hidden>
         <p>Internal error</p>

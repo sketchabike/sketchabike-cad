@@ -25,7 +25,7 @@ from sabcad.drawing.primitives import (
     text_start,
     text_width,
 )
-from sabcad.drawing.rear import rear_views
+from sabcad.drawing.compose import tab_views
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views, view_svg
 from sabcad.params import defaults
@@ -259,36 +259,31 @@ def test_empty_view_raises():
 
 
 def test_label_strings_on_screen():
-    """FR-18 label text, FR-28: the Side and Rear SVGs carry exactly the PDF's labels, as
-    FR-18 words them, with HW-1's values (the lists in test_side_page and test_rear_page),
-    the dropout view's stay angle (FR-19) among them."""
+    """FR-18 label text, FR-28: each tab's SVG carries exactly its views' PDF labels, as FR-18
+    words them, with HW-1's values (the lists in test_side_page and test_along, and the true
+    views' by hand), the dropout view's stay angle (FR-19) among them."""
     from data.reference_frames import HW1
-    from sabcad.drawing.rear import rear_views
+    from sabcad.drawing.compose import tab_views
     from sabcad.solve import solve
-    from test_rear_page import PLAN_LABELS_HW1, _hand_angle, _hand_stays, _theta
+    from test_along import ALONG_LABELS_HW1
+    from test_rear_page import _hand_angle, _hand_stays, _theta
     from test_side_page import SIDE_LABELS_HW1
 
     v = dict(HW1["values"], design_name="HW-1")
     frame = solve(v)
-    side = [t.text for t in find(root(side_view(frame, bb_shell_od=v["bb_shell_od"])), "text")]
-    assert sorted(side) == sorted(SIDE_LABELS_HW1.values())
-    rear = combine_views(rear_views(frame, rear_old=v["rear_old"],
-                                    dropout_thickness=v["dropout_thickness"],
-                                    bb_shell_od=v["bb_shell_od"],
-                                    bb_shell_width=v["bb_shell_width"],
-                                    ss_top_style=v["ss_top_style"],
-                                    ss_cap_angle=v["ss_cap_angle"],
-                                    rear_dropout=v["rear_dropout"]))
+    tabs = {tab: sorted(t.text for t in find(root(view), "text"))
+            for tab, view in tab_views(frame, v).items()}
     cs, ss = _hand_stays(HW1)
+    assert tabs["side"] == sorted([*SIDE_LABELS_HW1.values(), *ALONG_LABELS_HW1["seat_stay"]])
     # FR-5a: HW-1's seat stays are capped square (the defaults), their ends clear of the seat
     # tube, so the length to tip, "TIP <value>mm", is the stay's length; the cap angle reads
     # 0.0°.
-    true_views = [f"{HW1['chainstay_length_3d']:.1f}mm", f"{_hand_angle(cs):.1f}°",
-                  f"{HW1['seat_stay_length_3d']:.1f}mm", f"{_hand_angle(ss):.1f}°",
-                  f"TIP {HW1['seat_stay_length_3d']:.1f}mm", "0.0°",
-                  f"{_theta(v):.1f}°"]  # FR-19: the dropout view's stay angle
-    assert sorted(t.text for t in find(root(rear), "text")) == sorted(
-        list(PLAN_LABELS_HW1.values()) + true_views)
+    assert tabs["seatstays"] == sorted([
+        f"{HW1['seat_stay_length_3d']:.1f}mm", f"{_hand_angle(ss):.1f}°",
+        f"TIP {HW1['seat_stay_length_3d']:.1f}mm", "0.0°"])
+    assert tabs["chainstays"] == sorted([
+        *ALONG_LABELS_HW1["chainstay"], f"{HW1['chainstay_length_3d']:.1f}mm",
+        f"{_hand_angle(cs):.1f}°", f"{_theta(v):.1f}°"])  # FR-19: the dropout view's stay angle
 
 
 def _svg_dim_lines_and_labels(svg: ET.Element):
@@ -327,24 +322,18 @@ def _svg_dim_lines_and_labels(svg: ET.Element):
 
 @pytest.mark.parametrize("name", list(SIDE_CASES | STAY_TOP_CASES | DROPOUT_CASES))
 def test_dim_lines_break_behind_labels_on_screen(name):
-    """FR-18, FR-28: in the Side and Rear SVGs, as on the PDF pages, no dimension or
+    """FR-18, FR-28: in each tab's SVG, as on the PDF pages, no dimension or
     extension line passes behind another dimension's label: each is broken there, leaving
     at least 1 mm clear around the label's box (at the label's true size). Also for page 3's
     seat stay top cases (FR-5a), on both layouts, and for each rear dropout style's view
     (FR-19) and the narrow stay angle."""
     v = (SIDE_CASES | STAY_TOP_CASES | DROPOUT_CASES)[name]
     frame = solve(v)
-    views = {"side": side_view(frame, bb_shell_od=v["bb_shell_od"]),
-             "rear": combine_views(rear_views(frame, rear_old=v["rear_old"],
-                                              dropout_thickness=v["dropout_thickness"],
-                                              bb_shell_od=v["bb_shell_od"],
-                                              bb_shell_width=v["bb_shell_width"],
-                                              ss_top_style=v["ss_top_style"],
-                                              ss_cap_angle=v["ss_cap_angle"],
-                                              rear_dropout=v["rear_dropout"]))}
+    views = tab_views(frame, v)
     for which, view in views.items():
         lines, labels = _svg_dim_lines_and_labels(root(view))
-        assert len(lines) > 20 and len(labels) > 5, which
+        assert len(lines) > (10 if which == "seatstays" else 20), which
+        assert len(labels) > (2 if which == "seatstays" else 5), which
         for group, segs in lines:
             for label_group, text, quad in labels:
                 if label_group != group:

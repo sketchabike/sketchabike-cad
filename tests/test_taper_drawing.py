@@ -34,7 +34,6 @@ STRAIGHT = {"diamond": dict(_OFFSET), "hellenic": dict(_OFFSET, layout="hellenic
 
 def _rear(frame, v):
     return rear_views(frame, rear_old=v["rear_old"], dropout_thickness=v["dropout_thickness"],
-                      bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"],
                       ss_top_style=v["ss_top_style"], ss_cap_angle=v["ss_cap_angle"],
                       rear_dropout=v["rear_dropout"])
 
@@ -109,7 +108,7 @@ def _physical(values, name):
 
 def test_degenerate_taper():
     """Review Focus 1: a taper as long as the tube, or a taper_od equal to od with a length,
-    draws with no zero-length line in any outline, in the side view, the plan or the true
+    draws with no zero-length line in any outline, in the side view or the true
     views."""
     base = defaults()
     cases = [

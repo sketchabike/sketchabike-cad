@@ -19,7 +19,8 @@ from sabcad import __version__
 from sabcad.cutlist import cut_list, cut_list_csv
 from sabcad.drawing.primitives import text_width
 from sabcad.drawing.bends import bend_table_view
-from sabcad.drawing.rear import rear_views
+from sabcad.drawing.compose import page2_view, page3_views
+from sabcad.drawing.rear import second_row
 from sabcad.drawing.sheet import STAY_NOTE, make_pdf, title_numbers
 from sabcad.drawing.side import side_view
 from sabcad.outputs import check_pdf
@@ -108,12 +109,9 @@ def test_pages_one_to_three_unchanged(sheet):
     alone = render_pdf([
         overview_page(lambda size: side_view(frame, bb_shell_od=v["bb_shell_od"],
                                              text_size=size), title),
-        layout_page([side_view(frame, bb_shell_od=v["bb_shell_od"])], noted),
-        layout_page([*rear_views(
-            frame, rear_old=v["rear_old"], dropout_thickness=v["dropout_thickness"],
-            bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"],
-            ss_top_style=v["ss_top_style"], ss_cap_angle=v["ss_cap_angle"],
-            rear_dropout=v["rear_dropout"]), *([table] if table else [])], noted)])
+        layout_page([page2_view(frame, v)], noted),
+        layout_page([*page3_views(frame, v), *([table] if table else [])], noted,
+                    second_row(frame))])
     assert streams[:3] == pdf_tools.content_streams(alone)
     boxes = re.findall(rb"/MediaBox \[[^\]]*\]", path.read_bytes())
     assert boxes[:3] == re.findall(rb"/MediaBox \[[^\]]*\]", alone)

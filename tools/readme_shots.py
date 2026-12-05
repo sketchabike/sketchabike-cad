@@ -10,8 +10,9 @@ The page is the one at --url, else at $SABCAD_WEB_URL, else a local build served
 of the three the script stops and says so; no address is written into this file. Chromium, a
 fixed 1280 x 800 viewport. Any console error or page error stops the script.
 
-The four images (`SHOTS`): the side view, the rear view with the butted seat stay warning, the
-3D view, and page 1 of the PDF the page's PDF button downloads, rendered by Poppler.
+The five images (`SHOTS`): the side view, the Chainstays tab, the Seat stays tab with the
+butted seat stay warning, the 3D view, and page 1 of the PDF the page's PDF button downloads,
+rendered by Poppler.
 """
 
 import argparse
@@ -27,7 +28,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-SHOTS = ("web-side.png", "web-rear-warning.png", "web-3d.png", "web-pdf-page-1.png")
+SHOTS = ("web-side.png", "web-chainstays.png", "web-seatstays-warning.png", "web-3d.png",
+         "web-pdf-page-1.png")
 VIEWPORT = {"width": 1280, "height": 800}
 LOAD_MS = 120_000
 PDF_WIDTH_PX = 1600
@@ -70,7 +72,11 @@ def _take(page, out: Path, tmp: Path) -> list[Path]:
     page.wait_for_timeout(2000)
     page.screenshot(path=out / "web-3d.png")
 
-    page.get_by_role("tab", name="Rear").click()
+    page.get_by_role("tab", name="Chainstays").click()
+    _settle(page)
+    page.screenshot(path=out / "web-chainstays.png")
+
+    page.get_by_role("tab", name="Seat stays").click()
     page.get_by_label("Seat stay top", exact=True).select_option(label="Butted")
     overlap = page.get_by_label("Seat stay overlap (mm)", exact=True)
     overlap.click()
@@ -79,12 +85,12 @@ def _take(page, out: Path, tmp: Path) -> list[Path]:
     page.wait_for_function(
         "document.getElementById('warnings').textContent.includes('by only 12')")
     _settle(page)
-    page.screenshot(path=out / "web-rear-warning.png")
+    page.screenshot(path=out / "web-seatstays-warning.png")
     return [out / name for name in SHOTS]
 
 
 def main(url: str, out: Path) -> list[Path]:
-    """Photograph the page at `url` into `out`; return the four files, in `SHOTS` order."""
+    """Photograph the page at `url` into `out`; return the five files, in `SHOTS` order."""
     from playwright.sync_api import sync_playwright
 
     out.mkdir(parents=True, exist_ok=True)

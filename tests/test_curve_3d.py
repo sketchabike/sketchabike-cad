@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 from dropout_frames import STRAIGHT_STAYS
-from test_curve_drawing import ALL, CS, CS2, SS, _group, make, side_of, views_of
+from test_curve_drawing import ALL, CS, CS2, SS, _group, make, side_of
 from test_solids import _box, _volume
 
 from sabcad.params import defaults
@@ -159,34 +159,31 @@ def _outline_points(items):
     return pts
 
 
-# Per tube: the side view's outline, the plan's, and the extents to compare, (axis, 0 for the
-# low end or 1 for the high). A joint end differs by design: the drawing runs a stay through
+# Per tube: the side view's outline and the extents to compare, (axis, 0 for the low end or 1 for
+# the high); x and z, which the side view shows (y, across the frame, was compared with the plan,
+# which the along views replaced: they draw in the stays' own planes). A joint end differs by design: the drawing runs a stay through
 # to its node, where the solid is mitred into the seat tube, capped, or cut by the crown, so
 # the extents at that end are left out. Plate dropouts end the tubes at their nodes.
 EXTENTS = {
-    "chainstay_l": ("OutlineChainstay", "OutlineChainstayL",
-                    [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1)]),
-    "seat_stay_l": ("OutlineSeatStay", "OutlineSeatStayL",
-                    [(0, 0), (1, 1), (2, 0)]),
-    "fork_blade_l": ("OutlineForkBlade", None, [(0, 1), (2, 0)]),
+    "chainstay_l": ("OutlineChainstay", [(0, 0), (0, 1), (2, 0), (2, 1)]),
+    "seat_stay_l": ("OutlineSeatStay", [(0, 0), (2, 0)]),
+    "fork_blade_l": ("OutlineForkBlade", [(0, 1), (2, 0)]),
 }
 
 
 @pytest.mark.parametrize("name", list(EXTENTS))
 def test_stl_extents_equal_the_drawings(name):
     """FR-18, FR-19: a bent tube's solid fills its drawn outline: its x and z extents are the
-    side view's, its y extents the plan's (a bend in either plane shows). The drawing is built
+    side view's (a bend in the side plane shows). The drawing is built
     from the centre line with 1 degree steps; the 3-degree rings and the 48 facets are inside
     0.15 mm of it. The straight chord would miss the bend's apex by its offset (35 mm and
     more here)."""
-    tag, plan_tag, wanted = EXTENTS[name]
+    tag, wanted = EXTENTS[name]
     frame, values = make(**ALL, **PLATES)
     low, size = _box(part_solids(frame, values)[name])
     side = _outline_points(_group(side_of(frame, values), tag))
-    plan = _outline_points(_group(views_of(frame, values)["plan"], plan_tag)) if plan_tag else []
     for axis, high in wanted:
-        points, column = (plan, 1) if axis == 1 else (side, 0 if axis == 0 else 1)
-        drawn = _extent(points, column)[high]
+        drawn = _extent(side, 0 if axis == 0 else 1)[high]
         assert low[axis] + size[axis] * high == pytest.approx(drawn, abs=0.15), (axis, high)
 
 

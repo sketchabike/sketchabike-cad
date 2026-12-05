@@ -13,7 +13,7 @@ import re
 import pytest
 from conftest import core_text, expect_downloads, field, open_ready, retype, screenshot, wait_text
 from playwright.sync_api import expect
-from test_form import core_rear_svg, core_side_svg, dom_items, svg_items
+from test_form import core_seatstays_svg, core_side_svg, dom_items, svg_items
 
 from sabcad.params import defaults
 from sabcad.validate import check
@@ -27,7 +27,7 @@ STALE = re.compile(r"\bstale\b")
 
 def test_a_negative_offset_is_accepted_and_drawn(page, site):
     """With a 60 mm seat tube extension, typing -10 in the offset (10 mm up the extension)
-    is accepted: no problem, the downloads stay enabled, and the Side and Rear tabs show the
+    is accepted: no problem, the downloads stay enabled, and the Side and Seat stays tabs show the
     core's views for these values. The input's own range is not violated (the field accepts
     the minus sign)."""
     page.set_viewport_size({"width": 1280, "height": 800})
@@ -45,9 +45,9 @@ def test_a_negative_offset_is_accepted_and_drawn(page, site):
     expect(page.locator("#drawing")).not_to_have_class(STALE)
     expect_downloads(page, enabled=True)
     assert dom_items(page.locator("#view-side svg")) == svg_items(core_side_svg(values))
-    page.get_by_role("tab", name="Rear").click()
-    assert dom_items(page.locator("#view-rear svg")) == svg_items(core_rear_svg(values))
-    screenshot(page, "seat-stay-offset-negative-rear")
+    page.get_by_role("tab", name="Seat stays").click()
+    assert dom_items(page.locator("#view-seatstays svg")) == svg_items(core_seatstays_svg(values))
+    screenshot(page, "seat-stay-offset-negative-seatstays")
     page.get_by_role("tab", name="Side").click()
     screenshot(page, "seat-stay-offset-negative-side")
 

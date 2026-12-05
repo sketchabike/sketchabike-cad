@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pdf_tools
 import pytest
+from fit import B_BENDS
 
 from data.reference_frames import HW1, HW2, PUBLISHED_FRAMES, actual_top_tube
 from sabcad import __version__
@@ -53,6 +54,13 @@ CASES.update({ref["name"]: _published_values(ref) for ref in PUBLISHED_FRAMES})
 for _key, _value in (("fork_rake", 0.0), ("steerer_length_above", 0.0),
                      ("lower_stack", 0.0), ("bb_drop", 0.0), ("steerer_length_above", 300.0)):
     CASES[f"HW-1 {_key}={_value:g}"] = dict(CASES["HW-1"], **{_key: _value})
+# Page 2 also draws the stays along themselves (FR-19a): the designs with bends, B's (the coming
+# default), on each layout and each seat stay top, which the along views dimension most.
+PAGE_2_ONLY = ("B", "B Hellenic", "B wrap", "B butted")
+for _name, _changes in (("B", {}), ("B Hellenic", {"layout": "hellenic"}),
+                        ("B wrap", {"ss_top_style": "wraparound"}),
+                        ("B butted", {"ss_top_style": "butted"})):
+    CASES[_name] = dict(defaults(), design_name=_name, **B_BENDS, **_changes)
 
 
 def _render(values, name):
@@ -288,12 +296,14 @@ def test_angle_dim_and_axle_mark():
 
 
 def dim_labels(stream) -> dict:
-    """{Dim group tag: its label's text}, read from the page's content stream."""
+    """{Dim group tag: its label's text}, read from the page's content stream. The along views'
+    dimensions (Dim*Along*, on page 2 beside the side view) are left out: tests/test_along.py
+    checks their labels."""
     out = {}
     for tags, text, _, _, _ in pdf_tools.text_runs(stream):
         tag = next((t for t in reversed(tags) if t.startswith("Dim")), None)
-        if tag is None:
-            continue  # title block and ruler
+        if tag is None or "Along" in tag:
+            continue  # title block and ruler, the along views' dimensions
         assert tag not in out, tag
         out[tag] = text
     return out
@@ -406,7 +416,9 @@ def check_dimension_text(stream) -> int:
     number of linear dimensions checked.
 
     Ticks and the label gap are TICK and LABEL_GAP for 3.5 mm text and grow with the text
-    (FR-17), so on any page they are read from the label's own size."""
+    (FR-17), so on any page they are read from the label's own size. The along views'
+    dimensions (Dim*Along*) are not checked here: their labels are placed by their own rule,
+    which tests/test_along.py checks."""
     groups: dict = {}
     for tags, _, _, pts in pdf_tools.stroked_paths(stream):
         tag = next((t for t in reversed(tags) if t.startswith("Dim")), None)
@@ -415,8 +427,8 @@ def check_dimension_text(stream) -> int:
     checked = 0
     for tags, text, size, origin, angle in pdf_tools.text_runs(stream):
         tag = next((t for t in reversed(tags) if t.startswith("Dim")), None)
-        if tag is None:
-            continue  # title block and ruler
+        if tag is None or "Along" in tag:
+            continue  # title block and ruler, the along views' dimensions
         k = size / 3.5  # FR-17: ticks and gaps grow with the text
         tick, gap = TICK * k, LABEL_GAP * k
         if TRUE_VIEW_DIM.match(tag):  # a stay's true-length view: room for the enlarged label
@@ -584,6 +596,10 @@ def test_every_centre_line_scale(name):
                       ("CentreSeatStay", "ss_top", "ss_dropout"),
                       ("CentreForkBlade", "fork_crown", "fork_dropout")):
         expected[tag] = [math.dist(_side(n[f"{a}_{s}"]), _side(n[f"{b}_{s}"])) for s in "lr"]
+    if CASES[name].get("ss_top_style") == "wraparound":
+        # One tube round the seat tube, from dropout to dropout (FR-5a): not a straight run from
+        # the top node, so its length is checked in tests/test_wrap_render.py.
+        del expected["CentreSeatStay"]
     for tag, lengths in expected.items():
         [(_, width, _, pts)] = _tagged(stream, tag)
         assert width == pytest.approx(WIDTH_PT["centre"], abs=1e-3), tag
@@ -655,8 +671,8 @@ def test_outlines_at_od(name, tapered):
         for _, width, _, pts in _tagged(stream, "Outline" + tube):
             assert width == pytest.approx(WIDTH_PT["outline"], abs=1e-3), tube
             (ax, ay), (bx, by) = pts[0], pts[-1]
-            seg = math.dist(pts[0], pts[-1])
-            if len(pts) != 2 or abs((bx - ax) * uy - (by - ay) * ux) > 1e-6 * seg:
+            # parallel to the centre line within the stream's rounding (1e-4 pt, 4e-5 mm a coordinate)
+            if len(pts) != 2 or abs((bx - ax) * uy - (by - ay) * ux) > 2e-4:
                 continue  # not parallel: an end cap
             da = (ax - x0) * -uy + (ay - y0) * ux
             db = (bx - x0) * -uy + (by - y0) * ux

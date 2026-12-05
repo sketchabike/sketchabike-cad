@@ -12,7 +12,7 @@ traceback (FR-32).
 
 Requests: {"op", "id", ...}
   update  {"values"}           -> {"numbers_text", "problems", "warnings", "side_svg",
-                                   "rear_svg"}
+                                   "chainstays_svg", "seatstays_svg"}
   pdf     {"values", "today"}  -> {"file"}  (PDF written to out_dir)
   stl     {"values"}           -> {"file"}  (STL written to out_dir)
   save    {"values"}           -> {"file"}  (design JSON written to out_dir)
@@ -31,18 +31,18 @@ from pathlib import Path
 from sabcad.cli import design_from_text
 from sabcad.design_io import FORMAT_VERSION, to_json
 from sabcad.cutlist import cut_list, cut_list_csv
-from sabcad.drawing.rear import rear_views, second_row
+from sabcad.drawing.compose import screen_margin, tab_views
 from sabcad.drawing.sheet import make_pdf
-from sabcad.drawing.side import side_view
-from sabcad.drawing.svg import combine_views, view_svg
+from sabcad.drawing.svg import view_svg
 from sabcad.numbers import numbers_text
 from sabcad.outputs import not_built
 from sabcad.pdf.page import PageTooLarge
 from sabcad.validate import Problem, safe_name
 
-# Around each drawing on the page (FR-28): room for labels enlarged to 9 px at Fit, in a
-# 1280 x 720 window or larger. Screen only: the PDF's page margins are its own.
-SCREEN_MARGIN = 25.0  # mm
+# The margin around each drawing on the page is sabcad.drawing.compose.screen_margin (FR-28): at
+# least SCREEN_MARGIN, and enough for every label enlarged to 9 px at the whole-drawing view of
+# a 1280 x 720 window. Screen only: the PDF's page margins are its own.
+TABS = ("side", "chainstays", "seatstays")  # the drawing tabs, as sabcad.drawing.compose names them
 
 
 def _checked(values):
@@ -50,26 +50,20 @@ def _checked(values):
     return design_from_text(json.dumps({"format_version": FORMAT_VERSION, "values": values}))
 
 
-def _svgs(frame, values) -> tuple[str, str]:
-    side = side_view(frame, bb_shell_od=values["bb_shell_od"])
-    rear = rear_views(frame, rear_old=values["rear_old"],
-                      dropout_thickness=values["dropout_thickness"],
-                      bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"],
-                      ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
-                      rear_dropout=values["rear_dropout"])
-    return (view_svg(side, margin=SCREEN_MARGIN),
-            view_svg(combine_views(rear, below=second_row(frame)), margin=SCREEN_MARGIN))
+def _svgs(frame, values) -> dict[str, str]:
+    """The drawing tabs' SVGs, keyed as the reply names them (FR-28)."""
+    return {f"{tab}_svg": view_svg(view, margin=screen_margin(view))
+            for tab, view in tab_views(frame, values).items()}
 
 
 def _update(req, out):
     frame, values, problems = _checked(req["values"])
     text = numbers_text(frame, [Problem((), m) for m in problems])
-    side_svg = rear_svg = None
+    svgs = {f"{tab}_svg": None for tab in TABS}
     if not problems:
-        side_svg, rear_svg = _svgs(frame, values)
+        svgs = _svgs(frame, values)
     warnings = [w.message for w in frame.warnings] if frame is not None else []
-    return {"ok": True, "numbers_text": text, "problems": problems, "warnings": warnings,
-            "side_svg": side_svg, "rear_svg": rear_svg}
+    return {"ok": True, "numbers_text": text, "problems": problems, "warnings": warnings, **svgs}
 
 
 def _pdf(req, out):

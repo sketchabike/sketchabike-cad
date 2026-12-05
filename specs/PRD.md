@@ -105,7 +105,7 @@ sabcad/                 pure Python, never imports pythonscad
   model      tube graph: named nodes (3D points) and tubes (node pair, OD, wall)
   solve      builder dimensions -> solved tube graph, derived numbers, validation
   layouts    diamond, hellenic: which nodes and tubes exist and how they are placed
-  drawing    side view, rear-triangle plan, true-length stay views -> 2D primitives
+  drawing    side view, along-the-stay views, dropout and true-length stay views -> 2D primitives
   pdf        dependency-free PDF writer for those primitives
   design_io  read/write a design as JSON
   cli        python -m sabcad design.json  -> PDF (+ STL if the pythonscad module is present)
@@ -606,8 +606,8 @@ IDs are stable; every test names the requirement it covers.
   plates equals O.L.D.; each plate extends outward by `dropout_thickness`. Stays end on the
   plate mid-plane: the rear chainstay and seat stay dropout ends use their own spacing
   inputs and must land within the plate (FR-5); the fork blade dropout ends are at
-  y = ±(front_old/2 + dropout_thickness/2). Page 3 (rear triangle) dimensions O.L.D. between the inner
-  faces. Page 3 and the 3D model use the same plate constants from one module.
+  y = ±(front_old/2 + dropout_thickness/2). The chainstay view of page 2 (FR-19a) dimensions O.L.D.
+  between the inner faces. Page 3 and the 3D model use the same plate constants from one module.
 
   Dropout styles **[U]** / **[P]**:
   - Styles **[U]**: at the rear `vertical_hanger` (the default), `vertical`, or `track`, a
@@ -667,8 +667,8 @@ IDs are stable; every test names the requirement it covers.
       plate shows through the stay, unwarned (FR-5).
   - The hanger lobe and its eye are on the right plate only (−y, the drive side) **[P]**.
   - One module (`sabcad.dropouts`) defines the shape, as convex pieces, for page 3 and the
-    3D model; the same pieces build both, with no `hull()` **[P]**. Page 3's plan view keeps
-    its 40 mm plate as a symbol for every style (FR-19) **[U]**.
+    3D model; the same pieces build both, with no `hull()` **[P]**. The chainstay view of page 2
+    keeps its 40 mm plate as a symbol for every style (FR-19a) **[U]**.
 - 3D conventions **[P]**: tubes are cylinders on their centre lines; a tapered tube (5.2) is
   a cone from its `taper_od` at its tapered end over its `taper_length`, then a cylinder of
   its `od`, joined, and its bore is the same shape at 2 wall less (a bore running 1 mm past
@@ -848,8 +848,10 @@ IDs are stable; every test names the requirement it covers.
     3.5 mm text all of these equal the 1:1 values **[P]**. The page is always
     297 × 210 mm: a design name too long for its title block slot is shortened with "…" on
     this page only; the 1:1 pages show it in full **[P]**.
-  - Pages 2 and 3: the side elevation (FR-18) and rear triangle (FR-19), each sized to fit its
-    content at exactly 1:1. No tiling. **[U]**
+  - Page 2: the side elevation (FR-18), unchanged, with the stays drawn along themselves
+    beside it (FR-19a). Page 3: the rear triangle's details (FR-19): the dropout view, the
+    stays' true-length views and the bend table. Each sized to fit its content at exactly 1:1.
+    No tiling. **[U]**
   - Page 4: the cut list (FR-35), landscape A4. **[P]**
 - FR-18. Page 2, side elevation (1:1): tube centre lines, tube outlines at outside diameter
   (a tapered tube's edges follow its profile, a polyline with a bend where the taper ends,
@@ -888,13 +890,13 @@ IDs are stable; every test names the requirement it covers.
   read), as on the sample drawings; a label longer than its dimension's span moves to the
   outer side (away from the part it measures), still centred; one already on the outer
   side stays. The chainstay dimension sits at least 40 mm below the stay, further when its
-  label would otherwise cross the BB-drop extension line. Stacked parallel dimensions (the rear plan's spacings, and the
-  seat stay's centre-to-centre length and its TIP length) are 24 mm apart, so their enlarged on-screen labels (FR-28)
-  do not overlap at the whole-drawing view (Reset view) in a 1280 × 720 window, now that the Rear drawing carries the dropout view: 22 mm is the
-  smallest that clears every tested case, plus 2 mm of margin **[U]**.
+  label would otherwise cross the BB-drop extension line. Stacked parallel dimensions (the seat stay's centre-to-centre length and its TIP length) are
+  24 mm apart, so their enlarged on-screen labels (FR-28) do not overlap at the whole-drawing
+  view (Reset view) in a 1280 × 720 window: 22 mm is the smallest that clears every tested
+  case, plus 2 mm of margin **[U]**.
   This applies to every page and to the on-screen drawings (FR-28).
-  In a stay's true-length views (a straight stay's, a bent or wrapped stay's developed strip
-  and their bend-plane and wrap views) every label's box keeps clear of every line and arc of
+  In a stay's along view (FR-19a) and true-length views (a straight stay's, a bent or wrapped
+  stay's developed strip and their bend-plane and wrap views) every label's box keeps clear of every line and arc of
   its view, its own dimension's lines and extension lines included, by at least 4 screen px at
   the whole-drawing view (Reset view) of a 1280 × 720 window (the browser's glyphs may differ
   from the core's estimate), and by at least 0.5 mm on paper
@@ -910,26 +912,28 @@ IDs are stable; every test names the requirement it covers.
   (6.9 mm) and 2 px (4.1 mm).
   Label text **[U]**: a length is its value to 0.1 followed by "mm" with no space (e.g.
   "550.0mm"), with no name wherever the dimension's position says what it is: tube lengths
-  (seat, top, head tube, chainstay, fork), the rear plan's spacings, the true-length stays,
+  (seat, top, head tube, chainstay, fork), the along views' spacings, the true-length stays,
   rake and BB drop. A short prefix only where a bare number would be ambiguous **[U]**:
   "Stack 549.9mm", "Reach 390.8mm", "WB 1008.1mm" and "O.L.D. 135.0mm", and on page 3 the
   seat stay's length to its tip, "TIP 488.3mm", stacked beside its centre-to-centre length.
   A prefix has no descenders, so a label enlarged on screen about its anchor (FR-28) grows away
-  from its line **[P]**. Angles are the value
+  from its line, or, for a label set in line with its dimension line beyond one end (FR-19a), along
+  the line away from that end **[P]**. Angles are the value
   with "°" (e.g. "73.0°"). The title
   block lists the derived numbers; 3D stay and blade lengths are labelled "Chainstay tube,
   true 3D", "Seat stay tube, true 3D", "Fork blade tube, true 3D" so they cannot be
   confused with the mid-plane CS and Fork dimensions on the drawing.
-- FR-19. Page 3, rear triangle (1:1): a top-down plan (stays, BB shell, dropouts, O.L.D., centre
-  spacings) plus a true-length view of one chainstay and one seat stay, each in its own
-  plane, with true length and angles dimensioned. **[U]**
-  Tube outlines in the plan, the true-length views and the dropout side view's stubs follow
+- FR-19. Page 3, rear triangle details (1:1): the dropout side view, a true-length view of one
+  chainstay and one seat stay, each in its own plane, with true length and angles dimensioned,
+  and the bend table. The stays' spacings, the O.L.D. and the BB shell are in the along views
+  of page 2 (FR-19a); there is no top-down plan. **[U]**
+  Tube outlines in the true-length views and the dropout side view's stubs follow
   the tapered profile (FR-21); in the true-length seat stay the cap is drawn at the top end's
   diameter. In the dropout side view a stay hides the plate's outline under its profile
   band, which is concave for a flared stay, so it hides in two convex parts **[P]**.
   The dropout side view **[U]** / **[P]**:
-  - A fourth view, first on page 3, left of the plan: the drive-side rear dropout at 1:1, in
-    true shape. Model (x, z) maps to drawing (x, y) as on page 2: front to the right, seen
+  - The first view on page 3, left of the true-length views: the drive-side rear dropout at 1:1,
+    in true shape. Model (x, z) maps to drawing (x, y) as on page 2: front to the right, seen
     from the drive side **[U]**.
   - It draws the right plate's outline (material, slot and the hanger eye's hole), the axle
     mark, each stay's projected centre line from the axle to 80 mm out **[P]**, and each
@@ -940,15 +944,15 @@ IDs are stable; every test names the requirement it covers.
     in the side plane, its arc at about 60 mm **[P]**, its label horizontal with no prefix
     ("65.9°" at the defaults, "58.3°" Hellenic). It is the angle a builder matches when
     choosing a real dropout. No constant of FR-11 is dimensioned **[U]**.
-  - The plan and the true-length views are unchanged, item for item: their stays are drawn
-    to the dropout end, centre to centre, and the plan's 40 mm plate is a symbol **[U]**.
+  - The true-length views are unchanged, item for item: their stays are drawn to the dropout
+    end, centre to centre **[U]**.
   - The page grows by the view and its gap. The title block is unchanged on every page,
     with no style line, so pages 1 and 2 do not change with the style; the wider block may
     wrap a warning onto fewer rows on page 3 **[U]**.
   - The front dropout is not drawn: 3D only, until a page details the fork **[U]**.
-  - The Rear tab (FR-28) shows the view first, with the PDF's items **[P]**.
-  A bent stay (curves, 5.2) changes page 3 so **[P]**: the plan draws each stay's projected centre
-  line and edges as above; the dropout view's stub follows the end leg and then the bend, its
+  - The Chainstays tab (FR-28) shows the view first, with the PDF's items **[P]**.
+  A bent stay (curves, 5.2) changes pages 2 and 3 so **[P]**: the along views (FR-19a) draw each
+  stay's projected centre line and edges; on page 3 the dropout view's stub follows the end leg and then the bend, its
   band for hiding the plate's lines made of convex pieces along it, and the stay angle is
   between the end legs; the stay's true-length view is its developed strip (the stay
   straightened, a tick at the start and end of each arc, the developed length, and for the seat
@@ -965,9 +969,10 @@ IDs are stable; every test names the requirement it covers.
   the tube from the dropout node), offset, plane, radius, turn, and the tube's developed and
   chord lengths. The chord lengths are shown there and not in the title block (FR-21), whose
   tube lengths are the developed lengths. A design with no bends has no table.
-  A wrap-around seat stay (FR-5a) changes page 3 so **[P]**:
-  - the plan draws the whole wrap tube as one centre line and outline, from one dropout end
-    to the other, ring included, and the dropout view's stub follows its first half;
+  A wrap-around seat stay (FR-5a) changes pages 2 and 3 so **[P]**:
+  - the seat stay view of page 2 (FR-19a) draws the whole wrap tube as one centre line and
+    outline, from one dropout end to the other, ring included, and the dropout view's stub
+    follows its first half;
   - the stay's true-length view is the developed strip of the whole tube (its developed
     length, "Seat stay tube, true 3D", dimensioned once; a tick at the start and end of each
     arc: the join, the ring and the other join, and any seat stay bend; the profile of a
@@ -984,7 +989,7 @@ IDs are stable; every test names the requirement it covers.
     dropout node), radius (ρ, s/2, ρ) and turn (θ, 180, θ), and the tube's developed length;
     position, offset, plane and chord are "-", as the chord of every row of that tube;
   - the strip (and the table, on the page) go in a second row under the other views, since
-    the whole wrap is a metre or more long; the Rear tab does the same. No other design's
+    the whole wrap is a metre or more long; the Seat stays tab does the same. No other design's
     layout changes.
 - FR-19a. The stays along themselves: each stay pair drawn square onto its own plane, beside the
   side view, so that the stays' lengths and spacings are true. **[P]**
@@ -1003,15 +1008,14 @@ IDs are stable; every test names the requirement it covers.
   - **Orientation.** The seat stay view is above and behind the side view's seat stay line
     (n up and back, away from the rear wheel); the chainstay view is below the chainstay line
     (n down). The rider's left stay (+y) is drawn nearer the side view (first-angle
-    projection, as the plan of FR-19 does).
+    projection).
   - **Content.** Both stays' centre lines and edges at the outside diameter, following the taper
     profile (FR-21). A bent stay is its projection: its centre line and edges as the curve
-    seen in the plane. A wrap-around seat stay is drawn whole, ring included, as the plan of
-    FR-19 draws it. The stays' ends are as the plan draws them, with no seat tube, top tube or
-    cap detail. The chainstay view also draws the BB shell (a rectangle, `bb_shell_width` along
-    y by `bb_shell_od` across the stays) and the two dropout plates (FR-19's 40 mm symbol, its
-    thickness `dropout_thickness`, centred at the plate's mid-plane), and no seat stay; the
-    seat stay view draws the seat stays only.
+    seen in the plane. A wrap-around seat stay is drawn whole, ring included. The stays' ends
+    are drawn square, with no seat tube, top tube or cap detail. The chainstay view also draws
+    the BB shell (a rectangle, `bb_shell_width` along y by `bb_shell_od` across the stays) and
+    the two dropout plates (a 40 mm symbol, its thickness `dropout_thickness`, centred at the
+    plate's mid-plane), and no seat stay; the seat stay view draws the seat stays only.
   - **Dimensions.** On the far side of the stays from the side view, so that they never reach
     toward it **[P]**:
     - the length, from the dropout node to the far node (V for a wrap-around), along the far
@@ -1019,7 +1023,7 @@ IDs are stable; every test names the requirement it covers.
       beyond everything the view draws;
     - the spacing at the dropouts and the spacing at the far end, each square to the view's axis
       and between the two stays' nodes, behind the dropouts and beyond the far end; the chainstay
-      view stacks today's "O.L.D." dimension with the dropout spacing, the smaller span nearer;
+      view stacks the "O.L.D." dimension with the dropout spacing, the smaller span nearer;
     - a station for each bend point with offset other than 0: from the dropout node along the
       chord to the chord's point at the bend's `pos`, with `pos` as its value, stacked
       `ALONG_STEP` apart beyond the far stay, the shorter nearer, the length outermost.
@@ -1031,6 +1035,9 @@ IDs are stable; every test names the requirement it covers.
     far end, so that a label enlarged on screen (FR-28) grows away from the line and no extension
     line crosses it; the other labels are beside their lines, 8 mm clear; the screen tabs hold 60 mm between their
     views.
+  - **Where.** Both views are on page 2, drawn with the side view (FR-17). On screen (FR-28) the
+    Side tab holds the seat stay view with the side view, and the Chainstays tab holds the
+    chainstay view with the dropout view and the chainstays' true-length view.
   - **Offset.** D is the smallest offset that keeps every item of the view, its dimensions and
     their labels included, at least 30 mm from every item of the side view (segment to segment;
     texts as their boxes), found exactly: each pair of segments forbids one interval of D, and
@@ -1117,7 +1124,7 @@ IDs are stable; every test names the requirement it covers.
 
   Every command it documents has been run.
 - FR-25. The README shows what the tool produces:
-  - web page screenshots in `docs/img/`: the editor with the side view, the rear tab with a
+  - web page screenshots in `docs/img/`: the editor with the side view, the Chainstays tab, the Seat stays tab with a
     warning, the 3D tab, and page 1 of a downloaded PDF. They are taken from the deployed page
     at a fixed viewport by `tools/readme_shots.py`;
   - the example layout sheet: page images (1 to 4, page 4 the cut list) of the default diamond, with the default tapered
@@ -1155,9 +1162,18 @@ from a link with nothing to install.
   does not stutter. Range and two-decimal faults are reported by the core's validation, with
   the core's messages; the page does not re-implement them.
 - FR-28. Live drawing and numbers **[P]**:
-  - Side and Rear tabs show the drawing, rendered to SVG (in mm) by `sabcad/drawing/svg.py`
-    from the same `View` items the PDF writer renders, so the screen shows the same geometry,
-    dimensions and labels as the PDF. Title blocks and the bend table of FR-19 are left out. The views zoom and pan; the
+  - Four tabs, in order: Side, Chainstays, Seat stays, 3D. Each drawing tab shows whole views,
+    rendered to SVG (in mm) by `sabcad/drawing/svg.py` from the same `View` items as pages 2 and
+    3 of the PDF (`sabcad.drawing.compose`); the tabs no longer copy a page each. Title blocks
+    and the bend table of FR-19 are left out. **[U]**
+
+    | Tab | Shows |
+    |---|---|
+    | Side | The side view and the seat stay view (FR-19a), laid out as on page 2 |
+    | Chainstays | The dropout view, the chainstay view (FR-19a) and the chainstays' true-length view, left to right, 60 mm apart |
+    | Seat stays | The seat stays' true-length view: strip, bend-plane views and wrap views; the wrap's second row below it |
+
+    Each opens by a click or the arrow keys; "Reset view" restores the open tab's whole view. The views zoom and pan; the
     tab bar's hint reads "Wheel or pinch to zoom, drag to pan". One "Reset view" button
     beside it, titled "Show the whole drawing", restores the open tab's whole-drawing
     view, or on the 3D tab the model framed as it first appeared. Its label stays on one
@@ -1166,7 +1182,7 @@ from a link with nothing to install.
     On screen, lines keep the PDF's relative weights at a fixed screen width (4 px per mm of
     the PDF line width, dashes scaled alike), so they stay visible at any zoom; the SVG
     itself keeps the PDF's mm widths. **[P]**
-  - A plain note line under the Side and Rear drawings (not amber, hidden on the 3D tab, after
+  - A plain note line under the Side, Chainstays and Seat stays drawings (not amber, hidden on the 3D tab, after
     the views and before any warnings) reads "Stays are drawn centre to centre to the axle; cut
     them to fit the dropout (see the dropout view)." It shows with every dropout style. The
     PDF's note on pages 2 and 3 says the same, with "page 3" added (FR-20, FR-30). **[U]**
@@ -1174,9 +1190,18 @@ from a link with nothing to install.
     the whole-drawing view; once zoomed in far enough that the label's true size (3.5 mm,
     FR-21) is larger, it is shown at that size. Each label is scaled about its own anchor
     point. The PDF and the SVG text sizes are unchanged. **[U]**
-    The on-screen views use a 25 mm margin around the drawing, so labels enlarged at the whole-drawing view are
-    not clipped; this holds for a drawing pane of a 1280 × 720 window or larger. In smaller
-    windows labels may touch until zoomed in. The PDF margins are unchanged. **[P]**
+    The on-screen margin around each tab's drawing is computed from its labels
+    (`sabcad.drawing.compose.screen_margin`): at least 25 mm, and the smallest that holds every
+    label enlarged to 9 px about its own anchor at the whole-drawing view of a drawing pane of
+    854 × 410 px (a 1280 × 720 window gives 411.6 in Chromium, 410.4 in Firefox). The scale depends on the margin, so it
+    is found by iteration. A larger window gives a larger scale and so smaller labels in mm,
+    which still fit; in smaller windows labels may be clipped until zoomed in. The PDF margins
+    are unchanged. The drawing pane's size does not depend on what shows below it (the note,
+    warnings, problems, the internal-error box or the numbers): its height follows the window
+    alone, and the drawing column scrolls to show them, the warnings right under the drawing
+    (after the note) and the numbers after them. **[P]** On each drawing tab, at that size, no two labels overlap, every label is
+    inside the view's box, and every label of a stay's views is at least 2 px from every line of its
+    view. **[P]**
   - The newest values always win: every request carries an increasing id, and a reply older
     than the last one applied for its kind, or one the worker marks superseded, is dropped,
     so a stale drawing, number list or file never replaces a newer one. **[P]**
@@ -1202,7 +1227,7 @@ from a link with nothing to install.
     the same date string give the same bytes. The page passes the browser's local date as
     `YYYY-MM-DD`.
     Its pages 2 and 3 carry the stay note of FR-20; the web page shows the same line, without
-    "page 3", under the Side and Rear drawings (FR-28).
+    "page 3", under the Side, Chainstays and Seat stays drawings (FR-28).
   - Cut list is the CSV of FR-35, byte-identical to the command line's for the same values
     (UTF-8). Its "Cut list" button sits after STL in the top bar, which stays on one line at
     1280 px and wraps its buttons onto two rows at 390 px (the existing wrap, FR-33), never overflowing.

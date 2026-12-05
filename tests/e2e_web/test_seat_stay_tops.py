@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 import pytest
 from conftest import core_text, expect_downloads, field, open_ready, retype, screenshot, wait_text
 from playwright.sync_api import expect
-from test_form import core_rear_svg, dom_items, svg_items
+from test_form import core_seatstays_svg, dom_items, svg_items
 
 from sabcad.numbers import warnings_text
 from sabcad.params import defaults
@@ -41,11 +41,11 @@ CROSS_1_40 = "Warning: The seat stays cross by 1.40 mm at the top (ss_overlap, s
 
 def expect_live(page, values: dict) -> None:
     """A warned frame is still drawn and downloadable (FR-30): not greyed, no problems, the
-    downloads enabled, and the Rear tab shows the core's rear views for these values."""
+    downloads enabled, and the Seat stays tab shows the core's seat stay views for these values."""
     expect(page.locator("#drawing")).not_to_have_class(STALE)
     expect(page.locator("#problems")).to_be_hidden()
     expect_downloads(page, enabled=True)
-    assert dom_items(page.locator("#view-rear svg")) == svg_items(core_rear_svg(values))
+    assert dom_items(page.locator("#view-seatstays svg")) == svg_items(core_seatstays_svg(values))
 
 
 def test_butted_warnings_show_and_clear(page, site):
@@ -57,7 +57,7 @@ def test_butted_warnings_show_and_clear(page, site):
     open_ready(page, site)
     note = page.locator("#warnings")
     expect(note).to_be_hidden()
-    page.get_by_role("tab", name="Rear").click()
+    page.get_by_role("tab", name="Seat stays").click()
 
     eight = {**defaults(), "ss_top_style": "butted"}
     field(page, STYLE).select_option(label="Butted")
@@ -104,12 +104,12 @@ FAR_SIDE_50 = ("Seat stay overlap must be at most 43.6 mm, so each seat stay ove
 def test_floating_stays_refused(page, site):
     """FR-5, FR-28, FR-30: typing 50 in the overlap puts the stays past the seat tube's far
     side (28.6 + 16 - 50 < 1 mm), so the page shows the core's problem text, which holds the
-    far-side refusal word for word, in red; the Rear drawing is not updated (the last valid
+    far-side refusal word for word, in red; the Seat stays drawing is not updated (the last valid
     one stays, greyed) and the downloads are disabled. Typing 8 again clears it."""
     open_ready(page, site)
-    page.get_by_role("tab", name="Rear").click()
-    rear = page.locator("#view-rear svg")
-    before = dom_items(rear)
+    page.get_by_role("tab", name="Seat stays").click()
+    drawn = page.locator("#view-seatstays svg")
+    before = dom_items(drawn)
     fifty = {**defaults(), "ss_overlap": 50.0}
     assert FAR_SIDE_50 in core_text(fifty)
 
@@ -118,7 +118,7 @@ def test_floating_stays_refused(page, site):
     expect(page.locator("#problems")).to_be_visible()
     expect(page.locator("#drawing")).to_have_class(STALE)
     expect_downloads(page, enabled=False)
-    assert dom_items(rear) == before, "the last valid drawing stays"
+    assert dom_items(drawn) == before, "the last valid drawing stays"
     assert page.locator("#numbers").text_content() == core_text(defaults())
     screenshot(page, "seat-stay-far-side-refused")
 
@@ -127,44 +127,44 @@ def test_floating_stays_refused(page, site):
     expect_live(page, defaults())
 
 
-REAR_TEXTS = "() => [...document.querySelectorAll('#view-rear svg text')].map((t) => t.textContent)"
-REAR_HAS = """(label) => [...document.querySelectorAll('#view-rear svg text')]
+SEAT_TEXTS = "() => [...document.querySelectorAll('#view-seatstays svg text')].map((t) => t.textContent)"
+SEAT_HAS = """(label) => [...document.querySelectorAll('#view-seatstays svg text')]
   .some((t) => t.textContent === label)"""
 
 
-def rear_degrees(page) -> list[str]:
-    """The Rear tab's angle labels ("<value>°"), sorted."""
-    return sorted(t for t in page.evaluate(REAR_TEXTS) if t.endswith("°"))
+def seat_degrees(page) -> list[str]:
+    """The Seat stays tab's angle labels ("<value>°"), sorted."""
+    return sorted(t for t in page.evaluate(SEAT_TEXTS) if t.endswith("°"))
 
 
 def core_degrees(values: dict) -> list[str]:
-    """The angle labels of the core's rear views for these values, sorted."""
-    return sorted(e.text for e in ET.fromstring(core_rear_svg(values)).iter()
+    """The angle labels of the core's seat stay views for these values, sorted."""
+    return sorted(e.text for e in ET.fromstring(core_seatstays_svg(values)).iter()
                   if e.tag.endswith("text") and (e.text or "").endswith("°"))
 
 
 def test_cap_angle_drawn_only_when_capped(page, site):
     """FR-5a, FR-28: with capped stays, typing 30 in the cap angle draws its label, "30.0°",
-    in the Rear tab: the core's rear views for those values. Choosing Butted removes that
+    in the Seat stays tab: the core's views for those values. Choosing Butted removes that
     label, because a butted top ignores the cap angle, while the other angle labels (the
-    seat stay's and the chainstay's) stay as they were."""
+    seat stay's) stay as they were."""
     open_ready(page, site)
-    page.get_by_role("tab", name="Rear").click()
+    page.get_by_role("tab", name="Seat stays").click()
     capped = {**defaults(), "ss_cap_angle": 30.0}
     butted_30 = {**capped, "ss_top_style": "butted"}
     assert "30.0°" in core_degrees(capped) and "30.0°" not in core_degrees(butted_30)
 
     retype(field(page, CAP_ANGLE), "30")
-    page.wait_for_function(REAR_HAS, arg="30.0°")
-    assert dom_items(page.locator("#view-rear svg")) == svg_items(core_rear_svg(capped))
-    shown = rear_degrees(page)
+    page.wait_for_function(SEAT_HAS, arg="30.0°")
+    assert dom_items(page.locator("#view-seatstays svg")) == svg_items(core_seatstays_svg(capped))
+    shown = seat_degrees(page)
     assert shown == core_degrees(capped)
 
     field(page, STYLE).select_option(label="Butted")
     wait_text(page, "#warnings", butted(8))
-    page.wait_for_function(f"(label) => !({REAR_HAS})(label)", arg="30.0°")
-    assert dom_items(page.locator("#view-rear svg")) == svg_items(core_rear_svg(butted_30))
-    remaining = rear_degrees(page)
+    page.wait_for_function(f"(label) => !({SEAT_HAS})(label)", arg="30.0°")
+    assert dom_items(page.locator("#view-seatstays svg")) == svg_items(core_seatstays_svg(butted_30))
+    remaining = seat_degrees(page)
     assert remaining == core_degrees(butted_30)
     assert remaining and remaining == [d for d in shown if d != "30.0°"]
 

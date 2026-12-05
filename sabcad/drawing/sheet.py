@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 """The layout sheet PDF (FR-17, FR-20): page 1 the overview (the side elevation fitted to
-A4 at 1:N), page 2 the side elevation at 1:1, page 3 the rear triangle at 1:1, page 4 the
-cut list (FR-35)."""
+A4 at 1:N), page 2 the side elevation at 1:1 with the stays drawn along themselves, page 3 the
+rear triangle's details at 1:1, page 4 the cut list (FR-35)."""
 
 from dataclasses import replace
 
@@ -11,7 +11,8 @@ from sabcad import __version__
 from sabcad.cutlist import HEADER, cells, cut_list
 from sabcad.drawing.primitives import TEXT_SIZE, View
 from sabcad.drawing.bends import bend_table_view
-from sabcad.drawing.rear import rear_views, second_row
+from sabcad.drawing.compose import page2_view, page3_views
+from sabcad.drawing.rear import second_row
 from sabcad.drawing.side import side_view
 from sabcad.model import Frame
 from sabcad.pdf.page import TitleBlock, cutlist_page, layout_page, overview_page
@@ -87,10 +88,11 @@ def title_numbers(numbers: dict[str, float]) -> dict[str, float]:
 
 def make_pdf(frame: Frame, values: dict, today: str) -> bytes:
     """The layout sheet for a solved frame: page 1 the overview, the side elevation drawn
-    at 1:N to fit A4 (FR-17); page 2 the side elevation at 1:1; page 3 the rear triangle
-    at 1:1 (plan and true-length stays); page 4 the cut list (FR-35); each with the title block, which carries the
-    frame's design warnings (FR-5); pages 2 and 3 add the stay note (FR-20). Sizes the Frame does not carry (BB shell, O.L.D.,
-    dropout thickness) come from the design's values. The 1:1 pages are laid out first,
+    at 1:N to fit A4 (FR-17); page 2 the side elevation at 1:1 with the stays drawn along
+    themselves (FR-19a); page 3 the rear triangle's details at 1:1 (dropout view, true-length
+    stays, bend table); page 4 the cut list (FR-35); each with the title block, which carries the
+    frame's design warnings (FR-5); pages 2 and 3 add the stay note (FR-20). Sizes the Frame
+    does not carry (BB shell, O.L.D., dropout thickness) come from the design's values. The 1:1 pages are laid out first,
     so a page too large for FR-21 is reported as such."""
     title = TitleBlock(
         design_name=values["design_name"],
@@ -104,15 +106,11 @@ def make_pdf(frame: Frame, values: dict, today: str) -> bytes:
     def side_at(text_size: float) -> View:
         return side_view(frame, bb_shell_od=values["bb_shell_od"], text_size=text_size)
 
-    rear = rear_views(frame, rear_old=values["rear_old"],
-                      dropout_thickness=values["dropout_thickness"],
-                      bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"],
-                      ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
-                      rear_dropout=values["rear_dropout"])
     page_title = replace(title, notes=(STAY_NOTE,))  # a copy: page 1 keeps `title`
-    side_page = layout_page([side_at(TEXT_SIZE)], page_title)
+    side_page = layout_page([page2_view(frame, values)], page_title)
     table = bend_table_view(frame)  # sheet furniture: the PDF has it, the web page does not
-    rear_page = layout_page([*rear, *([table] if table else [])], page_title, second_row(frame))
+    rear_page = layout_page([*page3_views(frame, values), *([table] if table else [])],
+                            page_title, second_row(frame))
     rows = [[c.replace("→", CUTLIST_ARROW) for c in cells(row)] for row in cut_list(frame, values)]
     cutlist = cutlist_page(list(HEADER), rows, CUTLIST_NUMBERS, CUTLIST_NOTE, title)
     return render_pdf([overview_page(side_at, title), side_page, rear_page, cutlist])

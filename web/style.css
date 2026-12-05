@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 
 /* Sketch-A-Bike CAD in the browser (PRD FR-33 layout "workbench"): a top bar; the inputs on the left
-   in collapsible groups; on the right the drawing with Side | Rear | 3D tabs, the problems
+   in collapsible groups; on the right the drawing with Side | Chainstays | Seat stays | 3D tabs, the problems
    and the frame numbers under it; the "?" guide, when open, at the far right; a footer.
    Up to 1000 px wide, the guide lies over the right of the drawing pane instead. Up to
    700 px (a phone): one column, the drawing pane first, then the numbers, then the form;
@@ -298,7 +298,7 @@ button[aria-busy="true"] { cursor: progress; }
   gap: 0.75rem;
 }
 
-.tabs { display: flex; gap: 0.25rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 
 .tabs [role="tab"] {
   border-radius: 4px 4px 0 0;
@@ -325,10 +325,14 @@ button[aria-busy="true"] { cursor: progress; }
   font-size: 0.8rem;
 }
 
+/* The drawing keeps its size (FR-28): its height follows the window only, never what shows below
+   it (the note, warnings, problems or the numbers); the column scrolls to reach them. 19.15rem is
+   what the bars, note and default numbers take of a 720 px window, which leaves the 412 px pane
+   the label rule is made for. */
 .views {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 16rem;
+  flex: none;
+  height: max(16rem, calc(100vh - 19.15rem));
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--paper);

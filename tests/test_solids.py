@@ -689,7 +689,6 @@ def test_one_check_for_style_and_cap():
     v = defaults()
     assert refusal(lambda: rear_views(
         solve(v), rear_old=v["rear_old"], dropout_thickness=v["dropout_thickness"],
-        bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"],
         ss_top_style="fastback", ss_cap_angle=0.0,
         rear_dropout=v["rear_dropout"])) == style
     assert refusal(solids.cap_reach, 16.0, 90.0) == refusal(cap_offset, 16.0, 90.0)
@@ -1161,7 +1160,6 @@ def test_drawn_outline_matches_3d(style):
     frame, values, parts = _model("diamond", rear_dropout=style)
     view = rear_views(frame, rear_old=values["rear_old"],
                       dropout_thickness=values["dropout_thickness"],
-                      bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"],
                       ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
                       rear_dropout=style)[0]
     [outline] = [i.items for i in view.items if i.tag == "OutlineDropoutSide"]

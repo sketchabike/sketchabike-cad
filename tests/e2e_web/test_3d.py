@@ -293,10 +293,11 @@ def test_reset_view_button(page, site):
 @pytest.mark.webgl
 def test_no_stl_when_tab_closed(page, site):
     """FR-29: no STL is made while the 3D tab is closed and no STL download waits. Typing on
-    the Side and Rear tabs sends no stl request (`window.__stlRequests`), even well after the
+    the Side, Chainstays and Seat stays tabs sends no stl request (`window.__stlRequests`), even well after the
     400 ms delay. Opening the 3D tab sends one; after closing it, typing sends none again."""
     open_ready(page, site)
-    for tab, typed, value in (("Side", "74.50", 74.5), ("Rear", "74.00", 74.0)):
+    for tab, typed, value in (("Side", "74.50", 74.5), ("Chainstays", "74.00", 74.0),
+                              ("Seat stays", "74.25", 74.25)):
         page.get_by_role("tab", name=tab).click()
         retype(field(page, SEAT_ANGLE), typed)
         wait_text(page, "#numbers", core_text({**defaults(), "seat_angle": value}))

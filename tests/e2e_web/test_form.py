@@ -11,21 +11,24 @@ replies, or aborts the engine, for chosen inputs.
 """
 
 import re
+import sys
 import time
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/: fit
+
 from conftest import (BRIDGE, SHOTS, core_text, core_type_problem, expect_downloads, field,
                       open_ready, retype, screenshot, serve_bridge, wait_ready, wait_text)
 from playwright.sync_api import expect
 
-from sabcad.drawing.rear import rear_views, second_row
-from sabcad.drawing.side import side_view
-from sabcad.drawing.svg import combine_views, view_svg
+from sabcad.drawing.compose import screen_margin, tab_views
+from sabcad.drawing.svg import view_svg
 from sabcad.pdf.writer import DASHES_MM, WIDTHS_MM, _num
 from sabcad.params import GROUPS, PARAMS, defaults
 from sabcad.validate import check
-from sabcad_web.bridge import SCREEN_MARGIN
 
 pytestmark = pytest.mark.web
 
@@ -48,21 +51,27 @@ CRASHED = "The engine stopped unexpectedly"
 
 # --- what the core shows (at the page's margin, from the bridge) ---------------------------
 
+TABS = {"Side": "side", "Chainstays": "chainstays", "Seat stays": "seatstays"}  # FR-28: tab -> key
+
+
+def core_tab_svg(values: dict, tab: str = "side") -> str:
+    """The SVG the core makes for the drawing tab `tab` ("side", "chainstays" or "seatstays")."""
+    frame, problems = check(values)
+    assert problems == []
+    view = tab_views(frame, values)[tab]
+    return view_svg(view, margin=screen_margin(view))
+
+
 def core_side_svg(values: dict) -> str:
-    frame, problems = check(values)
-    assert problems == []
-    return view_svg(side_view(frame, bb_shell_od=values["bb_shell_od"]), margin=SCREEN_MARGIN)
+    return core_tab_svg(values, "side")
 
 
-def core_rear_svg(values: dict) -> str:
-    frame, problems = check(values)
-    assert problems == []
-    return view_svg(combine_views(rear_views(
-        frame, rear_old=values["rear_old"], dropout_thickness=values["dropout_thickness"],
-        bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"],
-        ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
-        rear_dropout=values["rear_dropout"]), below=second_row(frame)),
-        margin=SCREEN_MARGIN)
+def core_chainstays_svg(values: dict) -> str:
+    return core_tab_svg(values, "chainstays")
+
+
+def core_seatstays_svg(values: dict) -> str:
+    return core_tab_svg(values, "seatstays")
 
 
 # --- comparing drawings by what they draw (browsers re-serialise SVG markup) ------------------
@@ -337,21 +346,71 @@ def test_both_layouts(page, site):
     wait_text(page, "#numbers", core_text(defaults()))
 
 
-def test_rear_tab(page, site):
-    """FR-28: the Rear tab shows the core's rear views SVG: its data-tag groups (one per rear
-    view) and every element, compared as in the Side test."""
+@pytest.mark.parametrize("tab, key", [("Chainstays", "chainstays"), ("Seat stays", "seatstays")])
+def test_stay_tabs(page, site, tab, key):
+    """FR-28: the Chainstays and Seat stays tabs show the core's SVG for them: its data-tag
+    groups (one per view) and every element, compared as in the Side test."""
     open_ready(page, site)
-    page.get_by_role("tab", name="Rear").click()
-    expect(page.get_by_role("tab", name="Rear")).to_have_attribute("aria-selected", "true")
-    rear = page.locator("#view-rear svg")
-    expect(rear).to_be_visible()
+    page.get_by_role("tab", name=tab).click()
+    expect(page.get_by_role("tab", name=tab)).to_have_attribute("aria-selected", "true")
+    svg = page.locator(f"#view-{key} svg")
+    expect(svg).to_be_visible()
     expect(page.locator("#view-side")).to_be_hidden()
-    expected = core_rear_svg(defaults())
+    expected = core_tab_svg(defaults(), key)
     tags = [e.get("data-tag") for e in ET.fromstring(expected).iter() if e.get("data-tag")]
-    assert tags and rear.evaluate(
+    assert tags and svg.evaluate(
         "(s) => [...s.querySelectorAll('[data-tag]')].map((g) => g.dataset.tag)") == tags
-    assert dom_items(rear) == svg_items(expected)
-    screenshot(page, "rear-tab")
+    assert dom_items(svg) == svg_items(expected)
+    screenshot(page, f"{key}-tab")
+
+
+TAB_ORDER = [("Side", "side"), ("Chainstays", "chainstays"), ("Seat stays", "seatstays"),
+             ("3D", "3d")]  # FR-28: the tabs in order, with their panels' ids
+PANES = [f"#view-{key}" for _, key in TAB_ORDER]
+
+
+def test_four_tabs_in_order(page, site):
+    """FR-28: the drawing has four tabs, in order Side, Chainstays, Seat stays, 3D; each opens by
+    a click and shows only its own panel."""
+    open_ready(page, site)
+    assert page.get_by_role("tab").all_text_contents() == [name for name, _ in TAB_ORDER]
+    for name, key in reversed(TAB_ORDER):
+        page.get_by_role("tab", name=name).click()
+        expect(page.get_by_role("tab", name=name)).to_have_attribute("aria-selected", "true")
+        for pane in PANES:
+            if pane == f"#view-{key}":
+                expect(page.locator(pane)).to_be_visible()
+            else:
+                expect(page.locator(pane)).to_be_hidden()
+
+
+def test_tabs_open_by_the_arrow_keys(page, site):
+    """FR-28: with a tab focused, the right arrow opens the next tab and the left arrow the
+    previous one, wrapping round the four, and the opened tab has the focus."""
+    open_ready(page, site)
+    page.get_by_role("tab", name="Side").focus()
+    for name, _ in TAB_ORDER[1:] + TAB_ORDER[:1]:  # Side -> ... -> 3D -> Side
+        page.keyboard.press("ArrowRight")
+        expect(page.get_by_role("tab", name=name)).to_have_attribute("aria-selected", "true")
+        expect(page.get_by_role("tab", name=name)).to_be_focused()
+    for name, key in reversed(TAB_ORDER):  # Side -> 3D -> Seat stays -> Chainstays -> Side
+        page.keyboard.press("ArrowLeft")
+        expect(page.get_by_role("tab", name=name)).to_have_attribute("aria-selected", "true")
+        expect(page.get_by_role("tab", name=name)).to_be_focused()
+        expect(page.locator(f"#view-{key}")).to_be_visible()
+
+
+def test_drawing_pane_size(page, site):
+    """FR-28 (the whole-drawing view's fit): at 1280 x 720 each drawing tab's pane is the size
+    the fit estimate (tests/fit.py, PANEL: 854 x 410, the smaller of Chromium's 411.6 and Firefox's
+    410.4) is made for, within 2 px."""
+    from fit import PANEL
+    page.set_viewport_size({"width": 1280, "height": 720})
+    open_ready(page, site)
+    for name, key in TAB_ORDER[:3]:
+        page.get_by_role("tab", name=name).click()
+        box = page.locator(f"#view-{key}").bounding_box()
+        assert (box["width"], box["height"]) == pytest.approx(PANEL, abs=2.0), name
 
 
 VIEWBOX = "(s) => s.getAttribute('viewBox')"
@@ -395,7 +454,7 @@ def test_zoom_pan_reset_view(page, site):
     expect(svg).to_have_attribute("viewBox", fit)
 
 
-@pytest.mark.parametrize("tab", ["Side", "Rear"])
+@pytest.mark.parametrize("tab", list(TABS))
 def test_reset_view_button(page, site, tab):
     """FR-28: the view-reset button reads "Reset view" ("fit" means rider fit in bike CAD),
     its tooltip is "Show the whole drawing", and a click after a zoom restores the drawing's
@@ -407,7 +466,7 @@ def test_reset_view_button(page, site, tab):
     expect(button).to_have_attribute("title", "Show the whole drawing")
     # Only the view controls: the planned fit-first input mode may use the word "Fit".
     expect(page.locator(".view-bar").get_by_role("button", name="Fit")).to_have_count(0)
-    svg = page.locator(f"#view-{tab.lower()} svg")
+    svg = page.locator(f"#view-{TABS[tab]} svg")
     whole = svg.evaluate(VIEWBOX)
     area = svg.bounding_box()
     page.mouse.move(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
@@ -571,7 +630,8 @@ FAULTS = """    if req["values"].get("design_name") == "boom":
         return {"ok": True, "numbers_text": "a reply without problems"}
     if req["values"].get("design_name") == "warned problems":
         return {"ok": True, "numbers_text": "x", "problems": ["p"], "warnings": ["w"],
-                "side_svg": None, "rear_svg": None}
+                "side_svg": None, "chainstays_svg": None,
+                "seatstays_svg": None}
     if req["values"].get("design_name") == "error with warnings":
         return {"ok": False, "error": "a planted error", "warnings": ["w"]}
     if req["values"].get("design_name") == "error with problems":
@@ -675,3 +735,42 @@ def test_engine_crash_after_ready(page, site):
     wait_text(page, "#numbers", core_text({**defaults(), "seat_angle": 74.5}))
     expect(page.get_by_text(CRASHED)).to_be_hidden()
     expect_downloads(page, enabled=True)
+
+
+# Designs whose drawing had a shorter pane when what shows below it grew (FR-28): none, a
+# wrap-around (a longer numbers table), one warning, two warnings.
+PANE_CASES = {"defaults": {}, "wrap-around": {"ss_top_style": "wraparound"},
+              "one warning": {"ss_top_style": "butted", "ss_overlap": 12.0},
+              "two warnings": dict(chainstay_bend1_pos=200.0, chainstay_bend1_offset=30.0,
+                                   chainstay_bend1_radius=50.0, chainstay_bend2_pos=230.0,
+                                   chainstay_bend2_offset=8.0, chainstay_bend2_radius=50.0)}
+
+
+@pytest.mark.parametrize("changes", PANE_CASES.values(), ids=PANE_CASES.keys())
+def test_drawing_keeps_its_size(page, site, changes):
+    """FR-28: the drawing pane's size does not depend on the note, warnings, problems or numbers
+    below it: at 1280 x 720 it is PANEL (within 1 px; 2 in Firefox) on every drawing tab, a
+    warning box shows right under the drawing, and the numbers are reachable by scrolling the
+    drawing column."""
+    from fit import PANEL
+    page.set_viewport_size({"width": 1280, "height": 720})
+    open_ready(page, site)
+    values = {**defaults(), **changes}
+    for name, value in changes.items():
+        control = page.locator(f'#inputs [name="{name}"]')
+        control.evaluate("(e) => { const d = e.closest('details'); if (d) d.open = true; }")
+        if control.evaluate("(e) => e.tagName") == "SELECT":
+            control.select_option(value)
+        else:
+            retype(control, f"{value:.2f}")
+    wait_text(page, "#numbers", core_text(values))
+    warned = len(check(values)[0].warnings) > 0
+    for name, key in TAB_ORDER[:3]:
+        page.get_by_role("tab", name=name).click()
+        box = page.locator(f"#view-{key}").bounding_box()
+        assert (box["width"], box["height"]) == pytest.approx(PANEL, abs=2.0), name
+    if warned:
+        page.locator("#warnings").scroll_into_view_if_needed()
+        expect(page.locator("#warnings")).to_be_in_viewport()
+    page.locator("#numbers").scroll_into_view_if_needed()
+    expect(page.locator("#numbers")).to_be_in_viewport()

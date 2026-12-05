@@ -3,7 +3,7 @@
 
 """Drawing labels on screen (PRD FR-28, with FR-30 for the PDF).
 
-On screen every label of the Side and Rear drawings is shown at least 9 px tall, and at its
+On screen every label of the Side, Chainstays and Seat stays drawings is shown at least 9 px tall, and at its
 true size (3.5 mm, FR-21) once that is larger; each label grows about its own anchor point.
 The SVG's own text attributes and the PDF stay as the core writes them.
 
@@ -13,6 +13,7 @@ the drawing's mm) times its scale on screen (`getScreenCTM()`). Its true size on
 for SVG text is not used: Firefox makes it much taller than the font.
 """
 
+import math
 import re
 import sys
 import time
@@ -27,8 +28,10 @@ import pdf_tools
 from conftest import (core_text, download, field, open_ready, retype, screenshot, serve_bridge,
                       wait_text)
 from fit import BENT, WRAPS
+from fit import CASES as FIT_CASES
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect
-from test_form import VIEWBOX, core_rear_svg, core_side_svg
+from test_form import VIEWBOX, core_tab_svg
 from test_rear_page import STAY_TOPS
 from test_side_page import dimension_of
 from test_strip_label import clearance
@@ -38,6 +41,7 @@ from sabcad.params import PARAMS, defaults
 from sabcad.validate import check
 
 REAR_DROPOUTS = next(p for p in PARAMS if p.name == "rear_dropout").choices
+TABS = {"side": "Side", "chainstays": "Chainstays", "seatstays": "Seat stays"}  # FR-28: key -> name
 
 pytestmark = pytest.mark.web
 
@@ -163,32 +167,35 @@ def zoom_in(page, svg, until_px: float, about: str | None = None) -> list[dict]:
     pytest.fail(f"the labels' true size never reached {until_px} px")
 
 
-def show_rear(page):
-    page.get_by_role("tab", name="Rear").click()
-    rear = page.locator("#view-rear svg")
-    expect(rear).to_be_visible()
-    return rear
+def show_tab(page, key: str):
+    """Open the drawing tab `key` ("side", "chainstays" or "seatstays"); its SVG."""
+    page.get_by_role("tab", name=TABS[key]).click()
+    svg = page.locator(f"#view-{key} svg")
+    expect(svg).to_be_visible()
+    return svg
 
 
 def show_side(page):
-    page.get_by_role("tab", name="Side").click()
-    side = page.locator("#view-side svg")
-    expect(side).to_be_visible()
-    return side
+    return show_tab(page, "side")
 
 
 def test_labels_readable_at_whole_view(page, site):
-    """FR-28: at the whole-drawing view (Reset view) every label of the Side and Rear drawings is
-    shown 9 px tall, though its true 3.5 mm is smaller on screen. This holds for the first
-    drawing, on opening the Rear tab, after the pane is resized, after a zoom and Reset view, and
-    for a new drawing of another size, in the tab shown and in the one hidden meanwhile."""
+    """FR-28: at the whole-drawing view (Reset view) every label of the Side, Chainstays and Seat
+    stays drawings is shown 9 px tall, though its true 3.5 mm is smaller on screen. This holds
+    for the first drawing, on opening a tab, after the pane is resized, after a zoom and Reset
+    view, and for a new drawing of another size, in the tab shown and in the ones hidden
+    meanwhile."""
     open_ready(page, site)
     side = page.locator("#view-side svg")
     assert_readable_at_whole_view(side)
     screenshot(page, "labels-whole-view-side")
-    rear = show_rear(page)
-    wide = assert_readable_at_whole_view(rear)
-    screenshot(page, "labels-whole-view-rear")
+    chains = show_tab(page, "chainstays")
+    wide = assert_readable_at_whole_view(chains)
+    screenshot(page, "labels-whole-view-chainstays")
+    screenshot_seats = show_tab(page, "seatstays")
+    assert_readable_at_whole_view(screenshot_seats)
+    screenshot(page, "labels-whole-view-seatstays")
+    rear = show_tab(page, "chainstays")
 
     page.set_viewport_size({"width": 1000, "height": 640})
     narrow = assert_readable_at_whole_view(rear)
@@ -205,6 +212,7 @@ def test_labels_readable_at_whole_view(page, site):
     expect(rear).not_to_have_attribute("viewBox", fit)
     assert assert_readable_at_whole_view(rear) < narrow * 0.95, "the longer chainstay is drawn smaller"
     assert_readable_at_whole_view(show_side(page))
+    assert_readable_at_whole_view(show_tab(page, "seatstays"))
 
 
 def test_labels_true_size_when_zoomed(page, site):
@@ -220,25 +228,28 @@ def test_labels_true_size_when_zoomed(page, site):
         assert label["shownPx"] == pytest.approx(label["truePx"], abs=0.5), label
     screenshot(page, "labels-zoomed")
 
-    before = side.evaluate(VIEWBOX)
-    page.keyboard.down("Control")
-    page.mouse.wheel(0, 50)
-    page.keyboard.up("Control")
-    expect(side).not_to_have_attribute("viewBox", before)
+    for _ in range(10):  # pinch out until 3.5 mm is under 9 px (one pinch is a fixed step)
+        before = side.evaluate(VIEWBOX)
+        page.keyboard.down("Control")
+        page.mouse.wheel(0, 50)
+        page.keyboard.up("Control")
+        expect(side).not_to_have_attribute("viewBox", before)
+        if side.evaluate(LABELS)[0]["truePx"] < MIN_PX:
+            break
     labels = settled_labels(side)
     for label in labels:
         assert label["truePx"] < MIN_PX, "the pinch zoomed out below the true size"
         assert label["shownPx"] == pytest.approx(MIN_PX, abs=size_tolerance(label)), label
 
 
-@pytest.mark.parametrize("view", ["side", "rear"])
+@pytest.mark.parametrize("view", TABS)
 def test_label_anchor_fixed(page, site, view):
     """FR-28: each label is scaled about its own anchor point. Its anchor (by its
     text-anchor: start, middle or end, on its baseline, turned with the text: FR-18) is at
     the same place on the drawing, within 1 screen pixel, when shown enlarged at the whole-drawing view and when
     shown at its true size."""
     open_ready(page, site)
-    svg = show_rear(page) if view == "rear" else page.locator("#view-side svg")
+    svg = show_tab(page, view)
     settled_labels(svg)
     assert svg.evaluate("(s) => [...s.querySelectorAll('text')].some("
                         "(t) => /rotate/.test(t.getAttribute('transform')))"), "turned labels"
@@ -252,16 +263,13 @@ def test_label_anchor_fixed(page, site, view):
         assert after == pytest.approx(before, abs=one_px), label["text"]
 
 
-@pytest.mark.parametrize("view", ["side", "rear"])
+@pytest.mark.parametrize("view", TABS)
 def test_svg_text_attributes_unchanged(page, site, view):
     """FR-28: while the labels are shown enlarged on screen, and after a zoom, every label in
     the page's SVG has the attributes (`font-size` in mm, `x`, `y` and the rest) and text that
     `view_svg` wrote: only the display changes."""
     open_ready(page, site)
-    if view == "rear":
-        svg, expected = show_rear(page), core_texts(core_rear_svg(defaults()))
-    else:
-        svg, expected = page.locator("#view-side svg"), core_texts(core_side_svg(defaults()))
+    svg, expected = show_tab(page, view), core_texts(core_tab_svg(defaults(), view))
     assert expected and all(e[0]["font-size"] for e in expected)
     labels = settled_labels(svg)
     assert all(l["shownPx"] > l["truePx"] * 1.5 for l in labels), "labels enlarged at the whole-drawing view"
@@ -292,56 +300,74 @@ def enter(page, values: dict) -> None:
     wait_text(page, "#numbers", core_text(values))
 
 
-def whole_view_boxes(page, site, view: str, changes: dict | None = None) -> tuple:
-    """The labels' boxes at the whole-drawing view in the default window, once shown at 9 px, and the drawing's
-    SVG as the core wrote it: for the defaults with `changes` entered in the form."""
+def evaluate_settled(svg, script: str, attempts: int = 5):
+    """`svg.evaluate(script)`. A drawing replaced a moment ago has elements with no layout yet,
+    which the browser reports as an error: ask again after a short wait."""
+    for attempt in range(attempts):
+        try:
+            return svg.evaluate(script)
+        except PlaywrightError:
+            if attempt == attempts - 1:
+                raise
+            svg.page.wait_for_timeout(200)
+
+
+def boxes_of(svg) -> list:
+    return evaluate_settled(svg, BOXES)
+
+
+def at_fit(page, site, changes: dict | None = None, tabs=tuple(TABS)):
+    """Each drawing tab in turn, at the whole-drawing view in the default window, once its labels
+    are shown at 9 px: (tab key, the labels' boxes, the tab's SVG, the SVG as the core wrote
+    it), for the defaults with `changes` entered in the form (once, for all the tabs asked)."""
     values = {**defaults(), **(changes or {})}
     open_ready(page, site)
     assert page.viewport_size == DEFAULT_WINDOW
     enter(page, values)
-    svg = show_rear(page) if view == "rear" else show_side(page)
-    assert_readable_at_whole_view(svg)
-    core = core_rear_svg(values) if view == "rear" else core_side_svg(values)
-    return svg.evaluate(BOXES), svg, ET.fromstring(core)
+    for key in tabs:
+        svg = show_tab(page, key)
+        assert_readable_at_whole_view(svg)
+        yield key, boxes_of(svg), svg, ET.fromstring(core_tab_svg(values, key))
 
 
-# Each drawing at the whole-drawing view; the Rear one with each of page 3's seat stay tops (FR-5a), on both
-# layouts (tests/test_rear_page.py, STAY_TOPS), and with each rear dropout style (FR-11).
-AT_FIT = {"side": ("side", {})} | {
-    f"rear {layout} {name}": ("rear", dict(changes, layout=layout))
-    for layout in ("diamond", "hellenic") for name, changes in STAY_TOPS.items()} | {
-    f"rear {style}": ("rear", {"rear_dropout": style}) for style in REAR_DROPOUTS} | {
-    # Bent tubes (curves): a plan-plane chainstay bend, a side-plane seat stay bend and a fork
-    # blade bend, within the F3 limit; the true-length views gain a strip and bend-plane views.
-    f"{view} bent": (view, BENT) for view in ("side", "rear")} | {
-    # A wrap-around seat stay (FR-5a): below the top tube at the default offset, and above it
-    # (the seat tube extended, the stays' top node above its joint with the top tube).
-    f"{view} {name}": (view, changes) for view in ("side", "rear")
-    for name, changes in WRAPS.items()}
+# The section-8 cases of tests/fit.py (the defaults, B's bends on each layout and seat stay top,
+# each rear dropout style, the bent design, the wrap-around designs and the crowded bends),
+# each at the whole-drawing view of every drawing tab; and the seat stay tops of page 3 (FR-5a)
+# on both layouts (tests/test_rear_page.py, STAY_TOPS), which change the Seat stays tab.
+AT_FIT = {name: {k: v for k, v in values.items() if v != defaults()[k]}
+          for name, values in FIT_CASES.items()} | {
+    f"{layout} {name}": dict(changes, layout=layout)
+    for layout in ("diamond", "hellenic") for name, changes in STAY_TOPS.items()}
 
 
-@pytest.mark.parametrize("view, changes", AT_FIT.values(), ids=AT_FIT.keys())
-def test_labels_inside_view_at_fit(page, site, view, changes):
-    """FR-28: at the whole-drawing view in a 1280 x 720 window, every label's box at its shown size (9 px), turned
-    with its text, lies inside the drawing's viewBox: no label is clipped. On Rear, for each
-    of page 3's seat stay tops (FR-5a), on both layouts."""
-    boxes, svg, _ = whole_view_boxes(page, site, view, changes)
-    x0, y0, w, h = (float(v) for v in svg.evaluate(VIEWBOX).split())
-    for label in boxes:
-        for x, y in label["box"]:
-            assert x0 <= x <= x0 + w and -(y0 + h) <= y <= -y0, label
+@pytest.mark.parametrize("changes", AT_FIT.values(), ids=AT_FIT.keys())
+def test_labels_inside_view_at_fit(page, site, changes):
+    """FR-28: at the whole-drawing view in a 1280 x 720 window, on each drawing tab, every
+    label's box at its shown size (9 px), turned with its text, lies inside the drawing's
+    viewBox: no label is clipped."""
+    clipped = []
+    for key, boxes, svg, _ in at_fit(page, site, changes):
+        x0, y0, w, h = (float(v) for v in svg.evaluate(VIEWBOX).split())
+        for label in boxes:
+            for x, y in label["box"]:
+                if not (x0 <= x <= x0 + w and -(y0 + h) <= y <= -y0):
+                    clipped.append((key, label["text"], (round(x, 1), round(y, 1)),
+                                    (x0, -(y0 + h), x0 + w, -y0)))
+    assert clipped == []
 
 
-@pytest.mark.parametrize("view, changes", AT_FIT.values(), ids=AT_FIT.keys())
-def test_labels_clear_at_fit(page, site, view, changes):
-    """FR-28, FR-18: at the whole-drawing view in a 1280 x 720 window, with the 9 px minimum in force, no two
-    labels' boxes overlap: on Rear that includes the three stacked dropout dimensions, and
-    the seat stay's stacked length and length to tip and its cap angle, for each of page 3's
-    seat stay tops (FR-5a), on both layouts."""
-    boxes, _, _ = whole_view_boxes(page, site, view, changes)
-    for i, a in enumerate(boxes):
-        for b in boxes[i + 1:]:
-            assert not pdf_tools.overlap(a["box"], b["box"]), (a["text"], b["text"])
+@pytest.mark.parametrize("changes", AT_FIT.values(), ids=AT_FIT.keys())
+def test_labels_clear_at_fit(page, site, changes):
+    """FR-28, FR-18: at the whole-drawing view in a 1280 x 720 window, on each drawing tab,
+    with the 9 px minimum in force, no two labels' boxes overlap: the stacked dropout
+    spacings and O.L.D., the stays' lengths and lengths to tip, and the cap angle among them."""
+    overlapping = []
+    for key, boxes, _, _ in at_fit(page, site, changes):
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                if pdf_tools.overlap(a["box"], b["box"]):
+                    overlapping.append((key, a["text"], b["text"]))
+    assert overlapping == []
 
 
 # Every line of the drawing as straight pieces, in the same coordinates as BOXES (the view's
@@ -384,8 +410,10 @@ LABEL_TAGS = """(svg) => [...svg.querySelectorAll('text')].map((t) => { const ou
     if (g.getAttribute && g.getAttribute('data-tag')) out.unshift(g.getAttribute('data-tag'));
   } return out; })"""
 
-# The true-length views of the stays (a straight stay's, a bent or wrapped stay's developed strip).
-STRIP_VIEWS = re.compile(r"^(seatstay|chainstay)true$")
+# The views of the stays: their true-length views (a straight stay's, a bent or wrapped stay's
+# developed strip) and the along views (FR-19a).
+STRIP_VIEWS = re.compile(r"^(seatstay|chainstay)(true|along)$")
+STRIP_LABELS = {"side": 3, "chainstays": 4, "seatstays": 3}  # at least this many checked, by tab
 STRIPS = {
     "defaults": {},
     "capped straight, cap 20": dict(ss_cap_angle=20.0),
@@ -401,35 +429,37 @@ CLEAR_PX = 2.0  # on screen, at device scale 1: every label's box from every lin
 
 @pytest.mark.parametrize("changes", STRIPS.values(), ids=STRIPS.keys())
 def test_every_strip_label_clear_of_every_line(page, site, changes):
-    """FR-18, FR-28: at the whole-drawing view of the default 1280 x 720 window, with the labels
-    enlarged to 9 px about their baselines, every label of the stays' true-length views
-    (capped, butted and wrap-around; straight, bent; cap angle 0 and 20; the defaults) has its
-    ink box (the baseline up to the full size) at least 2 screen px from every line and arc of the same view, those of its own
-    dimension and its extension lines included: no exemption. The same check on the PDF's
-    geometry is tests/test_strip_label.py."""
-    boxes, svg, _ = whole_view_boxes(page, site, "rear", changes)
-    lines = svg.evaluate(SEGMENTS)
-    label_tags = svg.evaluate(LABEL_TAGS)
-    px_per_mm = svg.evaluate(LABELS)[0]["pxPerMm"]
-    checked, near = 0, []
-    for label, tags in zip(boxes, label_tags):
-        if not any(STRIP_VIEWS.match(t) for t in tags):
-            continue
-        if not set(label["text"]) & set("gjpqy,;()[]{}|_@"):
-            # No descenders: the ink is from the baseline up, the box without the 0.25 x size
-            # below the baseline that the core's text box allows for descenders.
-            label = dict(label, box=[*label["base"], *label["box"][2:]])
-        view = next(t for t in tags if STRIP_VIEWS.match(t))
-        for line_tags, points in lines:
-            if view not in line_tags:
+    """FR-18, FR-28: at the whole-drawing view of the default 1280 x 720 window, on each drawing
+    tab, with the labels enlarged to 9 px about their baselines, every label of the stays' views
+    (the true-length views and the along views; capped, butted and wrap-around; straight, bent;
+    cap angle 0 and 20; the defaults) has its ink box (the baseline up to the full size) at least
+    2 screen px from every line and arc of the same view, those of its own dimension and its
+    extension lines included: no exemption. The same check on the PDF's geometry is
+    tests/test_strip_label.py."""
+    near = []
+    for key, boxes, svg, _ in at_fit(page, site, changes):
+        lines = evaluate_settled(svg, SEGMENTS)
+        label_tags = evaluate_settled(svg, LABEL_TAGS)
+        px_per_mm = evaluate_settled(svg, LABELS)[0]["pxPerMm"]
+        checked = 0
+        for label, tags in zip(boxes, label_tags):
+            if not any(STRIP_VIEWS.match(t) for t in tags):
                 continue
-            for a, b in zip(points, points[1:]):
-                gap = clearance(label["box"], (a, b)) * px_per_mm
-                if gap < CLEAR_PX:
-                    near.append((label["text"], tags[-1], line_tags[-1], round(gap, 2)))
-        checked += 1
-    assert checked >= 4
-    # Every label near a line, not the first: (label, its group, the line's group, gap in px).
+            if not set(label["text"]) & set("gjpqy,;()[]{}|_@"):
+                # No descenders: the ink is from the baseline up, the box without the 0.25 x
+                # size below the baseline that the core's text box allows for descenders.
+                label = dict(label, box=[*label["base"], *label["box"][2:]])
+            view = next(t for t in tags if STRIP_VIEWS.match(t))
+            for line_tags, points in lines:
+                if view not in line_tags:
+                    continue
+                for a, b in zip(points, points[1:]):
+                    gap = clearance(label["box"], (a, b)) * px_per_mm
+                    if gap < CLEAR_PX:
+                        near.append((key, label["text"], tags[-1], line_tags[-1], round(gap, 2)))
+            checked += 1
+        assert checked >= STRIP_LABELS[key], key
+    # Every label near a line, not the first: (tab, label, its group, the line's group, gap in px).
     assert sorted(set(near)) == []
 
 
@@ -448,26 +478,39 @@ def _dimension_lines(core: ET.Element) -> dict:
     return out
 
 
-@pytest.mark.parametrize("view", ["side", "rear"])
+# The linear dimensions of each tab whose labels are checked: the Side tab's ten and the seat stay
+# view's three (length, and the spacing at each end); the Chainstays tab's chainstay view's four
+# (with O.L.D.) and the chainstays' length; the Seat stays tab's length and length to tip (FR-5a).
+LINEAR_DIMENSIONS = {"side": 13, "chainstays": 5, "seatstays": 2}
+
+
+@pytest.mark.parametrize("view", TABS)
 def test_labels_grow_away_from_their_line(page, site, view):
     """FR-18 placement, FR-28: each linear dimension's label sits on the side its top faces,
     so at the whole-drawing view, enlarged to 9 px about its anchor on its baseline, it grows away from its own
     dimension line: from baseline to top it stays wholly on its side, never crossed by the
     line. (The labels have no descenders, so nothing of them lies below the baseline.)"""
-    boxes, _, core = whole_view_boxes(page, site, view)
+    [(_, boxes, _, core)] = at_fit(page, site, tabs=(view,))
     lines = _dimension_lines(core)
     checked = 0
     for label in boxes:
         assert not set(label["text"]) & set("gjpqy,;()[]{}|_@"), label["text"]
         if label["tag"] not in lines:
             continue  # an angle label
-        A, _, u, _ = lines[label["tag"]]
+        A, B, u, _ = lines[label["tag"]]
         n = (-u[1], u[0])
-        dist = [(x - A[0]) * n[0] + (y - A[1]) * n[1]
-                for x, y in label["base"] + label["box"][2:]]
-        assert all(d > 0 for d in dist) or all(d < 0 for d in dist), (label["text"], dist)
+        points = label["base"] + label["box"][2:]
+        dist = [(x - A[0]) * n[0] + (y - A[1]) * n[1] for x, y in points]
+        # Either wholly on one side of the line, or (a label set in line with its dimension line,
+        # FR-19a: an along view's length and stations) wholly beyond one end of it, along the
+        # line, so that it grows along the line away from that end and is never crossed by it.
+        along = [(x - A[0]) * u[0] + (y - A[1]) * u[1] for x, y in points]
+        span = math.dist(A, B)
+        assert (all(d > 0 for d in dist) or all(d < 0 for d in dist)
+                or all(a <= 0 for a in along) or all(a >= span for a in along)), (
+            label["text"], dist, along)
         checked += 1
-    assert checked == {"side": 10, "rear": 8}[view]  # rear: with the length to tip (FR-5a)
+    assert checked == LINEAR_DIMENSIONS[view]
 
 
 def test_labels_readable_when_turned(page, site):

@@ -4,10 +4,11 @@
 """The at-fit label estimate and the shared designs for it (PRD FR-28).
 
 The web page shows every label at max(true size, 9 px) about its anchor, with the whole drawing
-fitted, 25 mm margin about it, into the drawing pane (854 x 412 px, measured in a 1280 x 720
-window). The core's text box (sabcad.drawing.primitives.text_box) stands in for the browser's
-glyph box. The estimate agrees with the browser's results (tests/e2e_web/test_labels.py), which
-tests/test_bend_labels.py checks, so the layout rules can be held in Python, with no browser.
+fitted, with the computed margin about it (sabcad.drawing.compose.screen_margin), into the drawing
+pane (854 x 410 px: a 1280 x 720 window gives 411.6 in Chromium, 410.4 in Firefox). The core's
+text box (sabcad.drawing.primitives.text_box) stands in for the browser's glyph box; its widths
+match the browser's within 0.3 percent. So the layout rules can be held in Python, with no
+browser; tests/e2e_web/test_labels.py is the gate.
 """
 
 import re
@@ -16,6 +17,7 @@ from dataclasses import replace
 import pdf_tools
 from test_strip_label import clearance
 
+from sabcad.drawing.compose import PANE, SCREEN_MARGIN, screen_margin
 from sabcad.drawing.primitives import (Arc, Circle, Line, Marked, Polyline, Text, View,
                                        arc_points, text_box)
 from sabcad.drawing.rear import rear_views
@@ -23,9 +25,9 @@ from sabcad.drawing.side import side_view
 from sabcad.params import PARAMS, defaults
 from sabcad.validate import check
 
-PANEL = (854.0, 412.0)  # the drawing pane's px
+PANEL = PANE  # the drawing pane's px
 MIN_PX = 9.0  # a label is never smaller than this on screen
-MARGIN = 25.0  # mm of margin about the drawing's bbox in the whole-drawing view
+MARGIN = SCREEN_MARGIN  # mm: the least margin about the drawing's bbox in the whole view
 
 B_BENDS = dict(chainstay_bend1_pos=200.0, chainstay_bend1_offset=20.0, chainstay_bend1_radius=300.0,
                chainstay_bend2_pos=330.0, chainstay_bend2_offset=22.0, chainstay_bend2_radius=300.0,
@@ -73,10 +75,9 @@ def side_of(values: dict) -> View:
 
 
 def rear_of(values: dict) -> list[View]:
-    """[dropout_side, plan, chainstay_true, seat_stay_true] of the design."""
+    """[dropout_side, chainstay_true, seat_stay_true] of the design."""
     return rear_views(frame_of(values), rear_old=values["rear_old"],
                       dropout_thickness=values["dropout_thickness"],
-                      bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"],
                       ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
                       rear_dropout=values["rear_dropout"])
 
@@ -92,10 +93,16 @@ def texts(items) -> list[Text]:
     return out
 
 
+def margin_of(view: View) -> float:
+    """The margin the page draws `view` with: the bridge's, as the label rule sets it."""
+    return screen_margin(view)
+
+
 def px_per_mm(view: View) -> float:
     """The whole-drawing view's scale: the bbox and its margin fitted into the pane."""
     x0, y0, x1, y1 = view.bbox()
-    return min(PANEL[0] / (x1 - x0 + 2 * MARGIN), PANEL[1] / (y1 - y0 + 2 * MARGIN))
+    m = margin_of(view)
+    return min(PANEL[0] / (x1 - x0 + 2 * m), PANEL[1] / (y1 - y0 + 2 * m))
 
 
 def enlarged(t: Text, k: float) -> list:

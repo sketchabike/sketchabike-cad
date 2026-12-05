@@ -41,7 +41,9 @@ from sabcad.drawing.primitives import (
     scale,
     text_width,
 )
-from sabcad.drawing.rear import rear_views
+from sabcad.drawing.bends import bend_table_view
+from sabcad.drawing.compose import page2_view, page3_views
+from sabcad.drawing.rear import second_row
 from sabcad.drawing.sheet import STAY_NOTE, make_pdf, title_numbers
 from sabcad.drawing.side import side_view
 from sabcad.outputs import check_pdf
@@ -139,24 +141,21 @@ def test_four_pages_overview_on_a4(name):
 
 @pytest.mark.parametrize("name", list(CASES))
 def test_one_to_one_pages_unchanged(name):
-    """FR-17, FR-22: pages 2 and 3 are the 1:1 side elevation and rear triangle exactly as
-    the 1:1 layout makes them on its own (layout_page of side_view and rear_views at the
-    FR-21 text size): the same content streams, byte for byte, and the same page sizes.
-    The overview is added in front and changes nothing on them. Both carry the stay note."""
+    """FR-17, FR-22: pages 2 and 3 are the 1:1 side elevation with the along views and the
+    rear triangle's details exactly as the 1:1 layout makes them on its own (layout_page of
+    page2_view and page3_views at the FR-21 text size): the same content streams, byte for
+    byte, and the same page sizes. The overview is added in front and changes nothing on
+    them. Both carry the stay note."""
     frame, path, streams = _render(name)
     v = CASES[name]
     title = TitleBlock(v["design_name"], TODAY, frame.layout, __version__,
                        title_numbers(frame.numbers), tuple(w.message for w in frame.warnings),
                        (STAY_NOTE,))  # the note row of pages 2 and 3 (FR-20)
+    table = bend_table_view(frame)  # the bend table stands on page 3 of a bent design
     alone = render_pdf([
-        layout_page([side_view(frame, bb_shell_od=v["bb_shell_od"])], title),
-        layout_page(rear_views(frame, rear_old=v["rear_old"],
-                               dropout_thickness=v["dropout_thickness"],
-                               bb_shell_od=v["bb_shell_od"],
-                               bb_shell_width=v["bb_shell_width"],
-                               ss_top_style=v["ss_top_style"],
-                               ss_cap_angle=v["ss_cap_angle"],
-                               rear_dropout=v["rear_dropout"]), title)])
+        layout_page([page2_view(frame, v)], title),
+        layout_page([*page3_views(frame, v), *([table] if table else [])], title,
+                    second_row(frame))])
     assert streams[1:3] == pdf_tools.content_streams(alone)
     boxes = re.findall(rb"/MediaBox \[[^\]]*\]", path.read_bytes())
     assert boxes[1:3] == re.findall(rb"/MediaBox \[[^\]]*\]", alone)

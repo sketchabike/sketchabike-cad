@@ -11,17 +11,19 @@ import pytest
 
 from sabcad.cli import design_from_text
 from sabcad.design_io import FORMAT_VERSION, to_json
+from sabcad.drawing.compose import SCREEN_MARGIN, screen_margin, tab_views
 from sabcad.drawing.sheet import make_pdf
-from sabcad.drawing.rear import rear_views
-from sabcad.drawing.side import side_view
-from sabcad.drawing.svg import combine_views, view_svg
+from sabcad.drawing.svg import view_svg
 from sabcad.model import warning_line
 from sabcad.params import defaults
 from sabcad.validate import Problem, check, safe_name
 from sabcad.numbers import INVALID_HEADING, numbers_text
-from sabcad_web.bridge import SCREEN_MARGIN, call
+from sabcad_web.bridge import call
 from test_cli import EVERY_FAULT, HUGE
 
+
+TABS = ("side", "chainstays", "seatstays")  # FR-28: the drawing tabs, in order
+NO_SVGS = {f"{tab}_svg": None for tab in TABS}
 
 DEFAULT_NUMBERS = """\
 Stack (mm): 549.9
@@ -60,39 +62,31 @@ def test_update_defaults_numbers(tmp_path):
     assert reply["id"] == 7 and reply["ok"] is True
     assert reply["numbers_text"] == DEFAULT_NUMBERS
     assert reply["problems"] == []
-    assert reply["side_svg"] == view_svg(side_view(frame, bb_shell_od=v["bb_shell_od"]),
-                                         margin=SCREEN_MARGIN)
-    assert reply["rear_svg"] == view_svg(combine_views(rear_views(
-        frame, rear_old=v["rear_old"], dropout_thickness=v["dropout_thickness"],
-        bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"],
-        ss_top_style=v["ss_top_style"], ss_cap_angle=v["ss_cap_angle"],
-        rear_dropout=v["rear_dropout"])),
-        margin=SCREEN_MARGIN)
+    assert "rear_svg" not in reply
+    for tab, view in tab_views(frame, v).items():
+        assert reply[f"{tab}_svg"] == view_svg(view, margin=screen_margin(view)), tab
 
 
 def test_screen_margin(tmp_path):
-    """FR-28: the page's drawings have a 25 mm margin around the drawing (the PDF's margins
-    are separate): each viewBox is its view's bounding box grown by 25 mm on every side."""
+    """FR-28: the page's drawings have a margin around the drawing (the PDF's margins are
+    separate): each viewBox is its view's bounding box grown on every side by screen_margin, the
+    smallest margin, at least 25 mm, that holds every label enlarged to 9 px at the whole view."""
     import xml.etree.ElementTree as ET
     assert SCREEN_MARGIN == 25.0
     v = defaults()
     frame, _ = check(v)
     reply = run(tmp_path, op="update", values=v)
-    views = {"side_svg": side_view(frame, bb_shell_od=v["bb_shell_od"]),
-             "rear_svg": combine_views(rear_views(
-                 frame, rear_old=v["rear_old"], dropout_thickness=v["dropout_thickness"],
-                 bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"],
-                 ss_top_style=v["ss_top_style"], ss_cap_angle=v["ss_cap_angle"],
-                 rear_dropout=v["rear_dropout"]))}
-    for key, view in views.items():
+    for tab, view in tab_views(frame, v).items():
         xmin, ymin, xmax, ymax = view.bbox()
-        box = [float(n) for n in ET.fromstring(reply[key]).get("viewBox").split()]
-        assert box == pytest.approx([xmin - 25, -(ymax + 25), xmax - xmin + 50,
-                                     ymax - ymin + 50], abs=1e-4), key
+        m = screen_margin(view)
+        assert m >= 25.0
+        box = [float(n) for n in ET.fromstring(reply[f"{tab}_svg"]).get("viewBox").split()]
+        assert box == pytest.approx([xmin - m, -(ymax + m), xmax - xmin + 2 * m,
+                                     ymax - ymin + 2 * m], abs=1e-4), tab
 
 
 def test_update_rear_uses_the_values_given(tmp_path):
-    """FR-28: rear drawing arguments come from the values, not the defaults (FR-5a: the
+    """FR-28: the stay drawings' arguments come from the values, not the defaults (FR-5a: the
     seat stay top's cap angle among them)."""
     v = {**defaults(), "rear_old": 142, "dropout_thickness": 8, "bb_shell_width": 73,
          "seat_stay_offset": 40,
@@ -102,11 +96,10 @@ def test_update_rear_uses_the_values_given(tmp_path):
     frame, problems = check(v)
     assert not problems
     reply = run(tmp_path, op="update", values=v)
-    assert reply["rear_svg"] == view_svg(combine_views(rear_views(
-        frame, rear_old=142, dropout_thickness=8, bb_shell_od=v["bb_shell_od"],
-        bb_shell_width=73, ss_top_style="capped", ss_cap_angle=12.5,
-        rear_dropout=v["rear_dropout"])), margin=SCREEN_MARGIN)
-    assert reply["rear_svg"] != run(tmp_path, op="update", values=defaults())["rear_svg"]
+    again = run(tmp_path, op="update", values=defaults())
+    for tab, view in tab_views(frame, v).items():
+        assert reply[f"{tab}_svg"] == view_svg(view, margin=screen_margin(view)), tab
+        assert reply[f"{tab}_svg"] != again[f"{tab}_svg"], tab
 
 
 def test_update_invalid(tmp_path):
@@ -116,7 +109,7 @@ def test_update_invalid(tmp_path):
     assert reply["problems"] == [p.message for p in check(v)[1]] != []
     assert reply["numbers_text"] == numbers_text(None, check(v)[1])
     assert reply["numbers_text"].startswith(INVALID_HEADING)
-    assert reply["side_svg"] is None and reply["rear_svg"] is None
+    assert {k: reply[k] for k in NO_SVGS} == NO_SVGS
 
 
 def test_update_raw_text_number(tmp_path):
@@ -136,7 +129,7 @@ def test_update_decimal_only_fault(tmp_path):
     reply = run(tmp_path, op="update", values=v)
     assert reply["problems"] == expected
     assert reply["numbers_text"] == numbers_text(None, [Problem((), m) for m in expected])
-    assert reply["side_svg"] is None and reply["rear_svg"] is None
+    assert {k: reply[k] for k in NO_SVGS} == NO_SVGS
 
 
 def test_update_every_fault(tmp_path):
@@ -220,7 +213,7 @@ def test_pdf_page_too_large_is_a_problem(tmp_path):
     "- " line without the dash) and no file is written."""
     reply = run(tmp_path, op="pdf", values=HUGE, today="2026-12-01")
     assert reply == {"id": 7, "ok": False, "problems": [
-        "PDF not built (PageTooLarge: page would be 5797 x 1965 mm; the limit is "
+        "PDF not built (PageTooLarge: page would be 5239 x 2694 mm; the limit is "
         "5000 mm per side)"]}
     assert [p.name for p in tmp_path.iterdir()] == ["reply.json"]
 
@@ -286,25 +279,27 @@ def test_request_without_values_or_id(tmp_path):
 
 
 
-def test_rear_svg_first_group_is_the_dropout_view(tmp_path):
-    """FR-19, FR-28: the Rear tab's drawing starts with the dropout view, then the plan
-    and the true-length views, 30 mm apart; its first group is `dropoutside`, and the
+def test_chainstays_svg_is_the_dropout_view_then_the_chainstays(tmp_path):
+    """FR-19, FR-28: the Chainstays tab's drawing is the dropout view, the chainstay view and
+    the chainstays' true-length view, in that order, 60 mm apart; the Seat stays tab's is the
+    seat stays' true-length view; the Side tab's the side view with the seat stay view. Each
     reply's SVG is the core's, for each rear dropout style."""
     import xml.etree.ElementTree as ET
+    ns = "{http://www.w3.org/2000/svg}g"
     for style in ("vertical_hanger", "vertical", "track", "plate"):
         v = {**defaults(), "rear_dropout": style}
         frame, problems = check(v)
         assert not problems
         reply = run(tmp_path, op="update", values=v)
-        groups = [g.get("data-tag") for g in ET.fromstring(reply["rear_svg"]).iter(
-            "{http://www.w3.org/2000/svg}g") if g.get("data-tag") in (
-                "dropoutside", "plan", "chainstaytrue", "seatstaytrue")]
-        assert groups == ["dropoutside", "plan", "chainstaytrue", "seatstaytrue"], style
-        assert reply["rear_svg"] == view_svg(combine_views(rear_views(
-            frame, rear_old=v["rear_old"], dropout_thickness=v["dropout_thickness"],
-            bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"],
-            ss_top_style=v["ss_top_style"], ss_cap_angle=v["ss_cap_angle"],
-            rear_dropout=style)), margin=SCREEN_MARGIN), style
+        chains = [g.get("data-tag") for g in ET.fromstring(reply["chainstays_svg"]).iter(ns)
+                  if g.get("data-tag") in ("dropoutside", "chainstayalong", "chainstaytrue")]
+        assert chains == ["dropoutside", "chainstayalong", "chainstaytrue"], style
+        seats = [g.get("data-tag") for g in ET.fromstring(reply["seatstays_svg"]).iter(ns)]
+        assert "seatstaytrue" in seats and "plan" not in seats, style
+        side = [g.get("data-tag") for g in ET.fromstring(reply["side_svg"]).iter(ns)]
+        assert "seatstayalong" in side and "chainstayalong" not in side, style
+        for tab, view in tab_views(frame, v).items():
+            assert reply[f"{tab}_svg"] == view_svg(view, margin=screen_margin(view)), (style, tab)
 
 
 def test_cutlist_identical(tmp_path):

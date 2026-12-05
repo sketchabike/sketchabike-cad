@@ -3,7 +3,7 @@
 
 """The dropout styles change nothing but the 3D model and page 3's dropout view (FR-11,
 FR-13, FR-17, FR-19, FR-28): the numbers, their text and the warnings, pages 1 and 2, the
-Side SVG, and the rear plan and true-length views are the same with every rear and front
+Side SVG, and the rear views (dropout and true-length) are the same with every rear and front
 style. The front style is not drawn at all, so a front-only change leaves the whole PDF
 and both SVGs as they were.
 """
@@ -85,8 +85,8 @@ def test_style_changes_no_number_page_one_or_two(layout, stays, rear, front):
 
 @pytest.mark.parametrize("layout", LAYOUTS)
 @pytest.mark.parametrize("stays, rear, front", CHANGED_BY_STAYS)
-def test_plan_and_true_length_views_unchanged(layout, stays, rear, front):
-    """FR-19 (the plan and the true-length views are unchanged, item for item): with any
+def test_rear_views_unchanged(layout, stays, rear, front):
+    """FR-19 (the rear views are unchanged, item for item): with any
     style their items equal the defaults'; only the dropout view differs between rear
     styles."""
     base, _ = _views(layout, "vertical_hanger", "vertical", stays)
@@ -100,7 +100,7 @@ def test_plan_and_true_length_views_unchanged(layout, stays, rear, front):
 def test_plate_style_moves_the_taper_start(layout):
     """PRD 5.2: with the default (tapered) stays the plate style, where the stays end at
     their nodes, draws them differently from the other styles; they and the numbers (FR-11)
-    are otherwise as they were: the plan and true-length views differ, the numbers do not."""
+    are otherwise as they were: the rear views differ, the numbers do not."""
     base, _ = _views(layout, "vertical_hanger", "vertical")
     plate, _ = _views(layout, "plate", "vertical")
     assert [v.items for v in plate[1:]] != [v.items for v in base[1:]]

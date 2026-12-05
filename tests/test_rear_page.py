@@ -3,8 +3,9 @@
 
 """PDF page 3, rear triangle: FR-17, FR-19, FR-20, FR-21, FR-22.
 
-Page 3 holds a top-down plan (model x -> x, y -> y) and true-length views of the left
-chainstay and left seat stay, each drawn in the vertical plane through the stay. Lengths
+Page 3 holds the dropout view and true-length views of the left chainstay and left seat stay,
+each drawn in the vertical plane through the stay (the stays drawn along themselves are on page 2,
+tests/test_along.py). Lengths
 and angles are read back from page 3's own content stream (pt -> mm with 72/25.4) and text
 with Poppler (tests/pdf_tools.py). Expected values come from the hand-worked examples in
 tests/data/reference_frames.py and the design inputs, not from the drawing code.
@@ -28,6 +29,7 @@ from sabcad.params import defaults
 from sabcad.solve import solve
 from sabcad.validate import check
 from test_side_page import CASES as SIDE_CASES
+from test_side_page import PAGE_2_ONLY
 from test_side_page import (check_breaks, check_dimension_text, dim_labels, dimension_of,
                             label_quads)
 from test_stay_tops import RECEIVER, _oracle_tip
@@ -40,7 +42,7 @@ WIDTH_PT = {"outline": 0.35 * PT, "centre": 0.25 * PT, "dim": 0.18 * PT}  # FR-2
 # Page-1 cases plus range ends (PRD 5.2) that change the rear page's shape: narrow and
 # wide spacings, the narrowest and widest O.L.D., the thickest dropout, the widest shell, a seat stay
 # junction close to the BB (diamond) and at both ends of the top tube (Hellenic).
-CASES = dict(SIDE_CASES)
+CASES = {k: v for k, v in SIDE_CASES.items() if k not in PAGE_2_ONLY}
 for _name, _base, _changes in (
         # FR-5a: the spacing at the top is derived, 28.6 + 16 - 2 x overlap: overlap 17.3
         # gives the narrow spacing 10 (the stays cross, warned), overlap 1 with both ODs at
@@ -487,108 +489,24 @@ def test_unknown_top_style_refused():
     v = CASES["HW-1"]
     with pytest.raises(ValueError, match="ss_top_style"):
         rear_views(solve(v), rear_old=v["rear_old"], dropout_thickness=v["dropout_thickness"],
-                   bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"],
                    ss_top_style="fastback", ss_cap_angle=0.0,
                    rear_dropout=v["rear_dropout"])
 
 
-# --- FR-19 plan --------------------------------------------------------------------------
+# --- FR-19 labels ---------------------------------------------------------------------
 
 
-PLAN_LABELS_HW1 = {"DimOld": "O.L.D. 123.0mm", "DimCsBb": "48.0mm",
-                   "DimCsDropout": "129.0mm", "DimSsDropout": "129.0mm", "DimSsTop": "28.6mm"}
-
-
-def test_plan_labels(hw1):
-    """FR-19, FR-18 label text: the plan dimensions O.L.D. and the four stay centre
-    spacings, labelled "O.L.D. <value>mm" and "<value>mm", with HW-1's values (rear_old 123,
-    the HW note in specs/reference-frames.md); all vertical, so a reader reads them whole."""
+def test_rear_labels(hw1):
+    """FR-19, FR-18 label text: page 3's dimensions are the true-length views' six (both
+    lengths and angles, the length to tip and the cap angle) and the dropout view's stay angle
+    (HW-1's 65.9 degrees); the spacings and O.L.D. are in the along views of page 2
+    (tests/test_along.py)."""
     _, path, stream = hw1
     labels = dim_labels(stream)
-    assert {k: v for k, v in labels.items() if k in PLAN_LABELS_HW1} == PLAN_LABELS_HW1
-    # and the true views' six: both lengths and angles, the length to tip and the cap angle;
-    # and the dropout view's stay angle (FR-19), HW-1's 65.9 degrees
-    assert len(labels) == len(PLAN_LABELS_HW1) + 7
+    assert len(labels) == 7
     assert labels["DimStayAngle"] == "65.9°"
-    text = pdf_tools.text(path, page=3)
-    for label in PLAN_LABELS_HW1.values():
-        assert label in text, label
-
-
-def _bb_in_plan(stream):
-    """The BB centre in the plan: the centre of the drawn BB shell rectangle."""
-    [(_, width, closed, pts)] = _tagged(stream, "OutlineBbShell")
-    assert closed and len(pts) == 4 and width == pytest.approx(WIDTH_PT["outline"], abs=1e-3)
-    xs, ys = zip(*pts)
-    return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys)
-
-
-def _dim_line(stream, tag, length):
-    """The one line of a Dim group that has the given length (the dimension line)."""
-    lines = [pts for _, _, _, pts in _tagged(stream, tag)
-             if len(pts) == 2 and _length(pts) == pytest.approx(length, abs=0.01)]
-    assert len(lines) == 1, (tag, length)
-    return lines[0]
-
-
-@pytest.mark.parametrize("hw, fixture", [(HW1, "hw1"), (HW2, "hw2")], ids=["HW-1", "HW-2"])
-def test_plan_geometry(hw, fixture, request):
-    """FR-19, FR-22: in the plan (x -> x, y -> y, rider's left up), both stays of each
-    pair run between the hand-worked ends at their centre spacings; the BB shell is a
-    width x OD rectangle; each dropout plate is dropout_thickness thick and 40 mm long in x
-    (FR-11), centred on the axle in x, its inner face at y = +-rear_old/2 and its outer face
-    dropout_thickness further out; O.L.D. and the spacings are dimensioned across y at
-    their true sizes, the O.L.D. dimension ending on the plates' inner faces."""
-    _, _, stream = request.getfixturevalue(fixture)
-    v = hw["values"]
-    bx, by, sx, sy = _bb_in_plan(stream)
-    assert (sx, sy) == pytest.approx((v["bb_shell_od"], v["bb_shell_width"]), abs=0.01)
-    cs, ss = _hand_stays(hw)
-    for tag, stay in (("Chainstay", cs), ("SeatStay", ss)):
-        for side, sign in (("L", 1), ("R", -1)):
-            ends = sorted((x - bx, y - by) for x, y in _centre(stream, f"Centre{tag}{side}"))
-            want = sorted((p[0], sign * p[1]) for p in stay)
-            for got, exp in zip(ends, want):
-                assert got == pytest.approx(exp, abs=0.01), (tag, side)
-    rx = hw["nodes"]["rear_axle"][0]
-    for side, sign in (("L", 1), ("R", -1)):
-        [(_, _, closed, pts)] = _tagged(stream, f"OutlineDropout{side}")
-        xs, ys = zip(*pts)
-        assert closed
-        assert max(ys) - min(ys) == pytest.approx(v["dropout_thickness"], abs=0.01)
-        assert max(xs) - min(xs) == pytest.approx(40.0, abs=0.01)
-        assert (max(xs) + min(xs)) / 2 - bx == pytest.approx(rx, abs=0.01)
-        inner, outer = sorted(abs(y - by) for y in (min(ys), max(ys)))
-        assert (inner, outer) == pytest.approx(
-            (v["rear_old"] / 2, v["rear_old"] / 2 + v["dropout_thickness"]), abs=0.01)
-        assert (max(ys) + min(ys)) / 2 - by == pytest.approx(
-            sign * (inner + outer) / 2, abs=0.01)  # left plate up, right plate down
-    (_, y0), (_, y1) = _dim_line(stream, "DimOld", v["rear_old"])
-    assert sorted(abs(y - by) for y in (y0, y1)) == pytest.approx(
-        [v["rear_old"] / 2] * 2, abs=0.01)  # O.L.D. ends on the inner faces
-    for tag, size in (("DimOld", v["rear_old"]), ("DimCsBb", hw["cs_spacing_bb"]),
-                      ("DimCsDropout", v["cs_spacing_dropout"]),
-                      ("DimSsDropout", v["ss_spacing_dropout"]),
-                      ("DimSsTop", _top_spacing(v))):
-        (x0, y0), (x1, y1) = _dim_line(stream, tag, size)
-        assert x0 == pytest.approx(x1, abs=1e-6), tag  # measured across y
-        assert (y0 + y1) / 2 == pytest.approx(by, abs=0.01), tag  # symmetric about y = 0
-
-
-def test_plates_follow_old_not_stays():
-    """FR-11, FR-19: the plates are placed by rear_old and dropout_thickness alone. With
-    rear_old 130, thickness 10 and the stay ends at different points within the plate
-    (CS 132, SS 146), the plates' inner faces are at y = +-65 and outer faces at +-75 (by
-    hand), and the O.L.D. dimension reads 130.0."""
-    v = dict(CASES["HW-1"], rear_old=130.0, dropout_thickness=10.0,
-             cs_spacing_dropout=132.0, ss_spacing_dropout=146.0)
-    _, path, stream = _render(v, "rear-plates-off-mid-plane")
-    _, by, _, _ = _bb_in_plan(stream)
-    for side in "LR":
-        [(_, _, _, pts)] = _tagged(stream, f"OutlineDropout{side}")
-        ys = sorted(abs(y - by) for _, y in pts)
-        assert (ys[0], ys[-1]) == pytest.approx((65.0, 75.0), abs=0.01), side
-    assert "O.L.D. 130.0mm" in pdf_tools.text(path, page=3)
+    assert not {"DimOld", "DimCsBb", "DimCsDropout", "DimSsDropout", "DimSsTop"} & set(labels)
+    assert "65.9°" in pdf_tools.text(path, page=3)
 
 
 # --- FR-22 scale over every case ---------------------------------------------------------
@@ -597,16 +515,9 @@ def test_plates_follow_old_not_stays():
 @pytest.mark.parametrize("name", list(CASES))
 def test_rear_scale(name):
     """FR-22: every stay centre line on page 3 is drawn at its model length within
-    0.01 mm: the plan at its top-down (x, y) projection, the true-length views at the
-    3D length (tube_length:chainstay_l, tube_length:seat_stay_l)."""
+    0.01 mm: the true-length views at the 3D length (tube_length:chainstay_l,
+    tube_length:seat_stay_l)."""
     frame, _, stream = _render(CASES[name], "rear-" + name)
-    n = frame.nodes
-    for tag, a, b in (("Chainstay", "cs_bb", "cs_dropout"), ("SeatStay", "ss_top", "ss_dropout")):
-        for side in "lr":
-            pa, pb = n[f"{a}_{side}"], n[f"{b}_{side}"]
-            plan = _centre(stream, f"Centre{tag}{side.upper()}")
-            assert _length(plan) == pytest.approx(
-                math.hypot(pa[0] - pb[0], pa[1] - pb[1]), abs=0.01), (tag, side)
     for tag, key in (("CentreChainstayTrue", "tube_length:chainstay_l"),
                      ("CentreSeatStayTrue", "tube_length:seat_stay_l")):
         assert _length(_centre(stream, tag)) == pytest.approx(frame.numbers[key], abs=0.01), tag
@@ -682,13 +593,12 @@ def _bodies(stream, values):
 @pytest.mark.parametrize("name", list(CASES))
 def test_rear_text_clear(name):
     """FR-19 legibility: no label or other text on page 3 overlaps another, a stay body, the
-    BB shell, a dropout plate or any drawn line (the texts' rotated boxes, shrunk 0.2 mm,
-    vs page 3's content stream). This is the 3.5 mm collision guard for the rear plan's
-    stacked labels."""
+    dropout plate or any drawn line (the texts' rotated boxes, shrunk 0.2 mm, vs page 3's
+    content stream). This is the 3.5 mm collision guard for the stays' labels."""
     values = CASES[name]
     _, _, stream = _render(values, "rear-" + name)
     words = label_quads(stream)
-    assert any(w.startswith("O.L.D.") for w, _ in words)  # not vacuous: the rear page
+    assert any(w.endswith("°") for w, _ in words)  # not vacuous: the rear page
     for i, (wa, a) in enumerate(words):
         for wb, b in words[i + 1:]:
             assert not pdf_tools.overlap(a, b), (wa, wb)
@@ -707,72 +617,10 @@ def test_rear_text_clear(name):
 @pytest.mark.parametrize("name", list(CASES))
 def test_rear_dimension_text_along_line(name):
     """FR-18 dimension text and placement on page 3, for every case
-    (test_side_page.check_dimension_text): the plan's five dimensions and the true-length
-    views' three (both stays' lengths and the seat stay's length to tip, FR-5a) are
-    checked."""
+    (test_side_page.check_dimension_text): the true-length views' three (both stays' lengths
+    and the seat stay's length to tip, FR-5a) are checked."""
     _, _, stream = _render(CASES[name], "rear-" + name)
-    assert check_dimension_text(stream) == 8
-
-
-@pytest.mark.parametrize("name", list(CASES))
-def test_stacked_dimensions_apart(name):
-    """FR-18 placement: the stacked parallel dimensions behind the dropouts (O.L.D. and the
-    two dropout spacings) have their dimension lines at least 20 mm apart; so do the two
-    in the middle of the plan, the chainstay spacing at the BB and the seat stay spacing at
-    the top (FR-5a), wherever the latter is placed."""
-    frame, _, stream = _render(CASES[name], "rear-" + name)
-    v = CASES[name]
-    xs = sorted(_dim_line(stream, tag, size)[0][0] for tag, size in (
-        ("DimOld", v["rear_old"]), ("DimCsDropout", v["cs_spacing_dropout"]),
-        ("DimSsDropout", v["ss_spacing_dropout"])))
-    assert all(b - a >= 20.0 - 1e-3 for a, b in zip(xs, xs[1:])), xs  # PDF: 0.0001 pt
-    middle = [_dim_line(stream, tag, size)[0][0] for tag, size in (
-        ("DimCsBb", frame.numbers["cs_spacing_bb"]), ("DimSsTop", abs(_top_spacing(v))))]
-    assert abs(middle[1] - middle[0]) >= 20.0 - 1e-3, middle
-
-
-# FR-18 placement of the seat stay spacing at the top, by case: 15 mm in front of (+1) or
-# behind (-1) the seat stay junction, or the fallback in front of the BB shell. The
-# diamond's junction is far behind the shell, so the dimension goes in front of it; the
-# Hellenic one's is next to the shell, so behind it; with the Hellenic stays 20.6 mm apart
-# at the top (overlap 12) there is no room for the label between them there either.
-TOP_SPACING_PLACES = {"diamond defaults": 1, "hellenic defaults": -1,
-                      "diamond capped +30 ss_overlap=2": 1,
-                      "hellenic capped +30 ss_overlap=2": -1,
-                      "hellenic butted ss_overlap=12": "in front of the BB shell"}
-
-
-@pytest.mark.parametrize("name", list(TOP_SPACING_PLACES))
-def test_top_spacing_placement(name):
-    """FR-18 placement (dimensions placed to clear tubes and each other), FR-19: the plan's
-    seat stay spacing at the top is next to the seat stay junction, 15 mm in front of it or
-    behind it, where that is clear; else, as for Hellenic stays 20.6 mm apart (overlap 12),
-    it is stacked 24 mm in front of the chainstay spacing at the BB, itself in front of the
-    BB shell. Positions are read from page 3 (the dimension lines, the drawn BB shell) and
-    compared with the junction from the solved frame. Either way its label, with 1 mm
-    around it, is clear of both seat stays' bodies (drawn centre lines +- OD/2)."""
-    values = CASES[name]
-    frame, _, stream = _render(values, "rear-" + name)
-    bx, by, shell_od, _ = _bb_in_plan(stream)
-    (line_x, _), _ = _dim_line(stream, "DimSsTop", abs(_top_spacing(values)))
-    junction = frame.nodes["ss_top_l"][0] - frame.nodes["bb"][0]
-    place = TOP_SPACING_PLACES[name]
-    if place == "in front of the BB shell":
-        (cs_bb_x, _), _ = _dim_line(stream, "DimCsBb", frame.numbers["cs_spacing_bb"])
-        assert cs_bb_x - bx > shell_od / 2
-        assert line_x - cs_bb_x == pytest.approx(24.0, abs=0.01)
-    else:
-        assert line_x - bx == pytest.approx(junction + place * 15.0, abs=0.01)
-    [label] = [pdf_tools.run_quad(origin, angle, text_width(text, size), size, -1.0)
-               for tags, text, size, origin, angle in pdf_tools.text_runs(stream)
-               if "DimSsTop" in tags]
-    r = values["seat_stay_od"] / 2
-    for side in "LR":
-        (ax, ay), (cx, cy) = _centre(stream, f"CentreSeatStay{side}")
-        d = math.dist((ax, ay), (cx, cy))
-        nx, ny = -(cy - ay) / d * r, (cx - ax) / d * r
-        body = [(ax + nx, ay + ny), (cx + nx, cy + ny), (cx - nx, cy - ny), (ax - nx, ay - ny)]
-        assert not pdf_tools.overlap(label, body), side
+    assert check_dimension_text(stream) == 3
 
 
 @pytest.mark.parametrize("name", list(CASES))
@@ -811,7 +659,6 @@ def views_of(frame, v, **changes):
     """rear_views for the frame, from the design's values (and `changes` to them)."""
     v = {**v, **changes}
     return rear_views(frame, rear_old=v["rear_old"], dropout_thickness=v["dropout_thickness"],
-                      bb_shell_od=v["bb_shell_od"], bb_shell_width=v["bb_shell_width"],
                       ss_top_style=v["ss_top_style"], ss_cap_angle=v["ss_cap_angle"],
                       rear_dropout=v["rear_dropout"])
 
@@ -826,11 +673,10 @@ def _by_style(**changes):
 
 
 def test_rear_views_order():
-    """FR-19: the rear views are the dropout view first, then the plan and the two
-    true-length views."""
+    """FR-19: the rear views are the dropout view first, then the two true-length views."""
     v = defaults()
     assert [view.name for view in views_of(solve(v), v)] == [
-        "dropout_side", "plan", "chainstay_true", "seat_stay_true"]
+        "dropout_side", "chainstay_true", "seat_stay_true"]
 
 
 @pytest.mark.parametrize("style", STYLES)
@@ -1089,19 +935,20 @@ def test_short_stay_stub_stops_at_its_node(style):
 
 
 def test_page3_grows_by_the_view():
-    """FR-19, FR-21: page 3's height is that of the plan and true-length views (551 mm
-    diamond, 590 mm Hellenic: the stacked stay lengths are LABEL_ROOM apart, FR-18) plus the
-    stay note's row (FR-20, 6 mm: 557 and 596 mm), and its width is
-    their width plus the dropout view's and its 15 mm gap, rounded up (within 1 mm)."""
+    """FR-19, FR-21: page 3's height is that of its true-length views (551 mm diamond, 590 mm
+    Hellenic: the stacked stay lengths are LABEL_ROOM apart, FR-18) plus the stay note's row
+    (FR-20, 6 mm: 557 and 596 mm), and its width is the width of the dropout view and the two
+    true-length views, their two 15 mm gaps and the margins, rounded up (within 1 mm)."""
     for layout, h in (("diamond", 557), ("hellenic", 596)):
         v = dict(defaults(), layout=layout, design_name=layout)
         frame, path, _ = _render(v, f"rear-grows-{layout}")
         widths = [b[2] - b[0] for b in (view.bbox() for view in views_of(frame, v))]
+        assert len(widths) == 3
         w_pt, h_pt = pdf_tools.page_sizes_pt(path)[2]
         assert h_pt / PT == pytest.approx(h, abs=0.01), layout
-        without = sum(widths[1:]) + 2 * 15.0 + 2 * 15.0  # three views, two gaps, two margins
+        without = sum(widths) + 2 * 15.0 + 2 * 15.0  # two gaps, two margins
         # within 1 mm, and the 0.01 pt of the page size's rounding
-        assert abs(w_pt / PT - math.ceil(without + widths[0] + 15.0)) <= 1.01, layout
+        assert abs(w_pt / PT - math.ceil(without)) <= 1.01, layout
 
 
 def test_dropout_view_extremes_never_crash():

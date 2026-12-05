@@ -176,18 +176,17 @@ def _rake(frame):
     return ((top[2] - bottom[2]) / length, 0.0, -(top[0] - bottom[0]) / length)
 
 
-@pytest.mark.parametrize("name,view", [("OutlineSeatStay", "side"), ("OutlineChainstay", "side"),
-                                       ("OutlineSeatStayL", "plan"), ("OutlineChainstayL", "plan")])
-def test_outline_follows_the_taper_along_the_curve(name, view):
-    """FR-18, Review Focus 2: the half-width of a bent tube's outline, at any point along it,
-    is the profile's at the developed distance there (sabcad.tapers.od_along), in either
-    view. The distance is from the projected centre line, sampled densely from the model's
-    own path; the seat stay and the chainstay both taper at the dropout by default."""
+@pytest.mark.parametrize("name", ["OutlineSeatStay", "OutlineChainstay"])
+def test_outline_follows_the_taper_along_the_curve(name):
+    """FR-18, Review Focus 2: the half-width of a bent tube's outline in the side view, at any
+    point along it, is the profile's at the developed distance there (sabcad.tapers.od_along).
+    The distance is from the projected centre line, sampled densely from the model's own path;
+    the seat stay and the chainstay both taper at the dropout by default. The along views'
+    outlines are checked in tests/test_along.py."""
     frame, values = make(**CS, **SS)
     t = tube(frame, "seat_stay_l" if "SeatStay" in name else "chainstay_l")
-    axes = (0, 2) if view == "side" else (0, 1)
-    items = _group(side_of(frame, values) if view == "side" else views_of(frame, values)["plan"],
-                   name)
+    axes = (0, 2)
+    items = _group(side_of(frame, values), name)
     points = points_of(items)
     centre = dense(frame, t, axes)
     length = path_of(frame.nodes, t).length
@@ -202,26 +201,20 @@ def test_outline_follows_the_taper_along_the_curve(name, view):
     assert len(widths) > 3  # the profile varies along the stay: not vacuous
 
 
-def test_plan_bend_shows_fully_in_the_plan_and_foreshortened_in_the_side():
-    """FR-18, FR-19: a bend in the plan plane (plane 0) has its offset in the plan; the side
-    view shows only the offset's vertical share, the chord's slope times as much."""
+def test_plan_bend_is_foreshortened_in_the_side():
+    """FR-18: a bend in the plan plane (plane 0) shows in the side view only as the offset's
+    vertical share, the chord's slope times as much."""
     frame, values = make(**CS)
     t = tube(frame, "chainstay_l")
     a, b = frame.nodes[t.end], frame.nodes[t.start]
-
-    def deviation(points, axes):
-        p0, p1 = [tuple(n[i] for i in axes) for n in (a, b)]
-        u = ((p1[0] - p0[0]), (p1[1] - p0[1]))
-        n = math.hypot(*u)
-        return max(abs((q[0] - p0[0]) * u[1] - (q[1] - p0[1]) * u[0]) / n for q in points)
-
+    p0, p1 = [(n[0], n[2]) for n in (a, b)]
+    u = ((p1[0] - p0[0]), (p1[1] - p0[1]))
+    length = math.hypot(*u)
     side_pts = points_of(_group(side_of(frame, values), "CentreChainstay"))
-    plan_pts = points_of(_group(views_of(frame, values)["plan"], "CentreChainstayL"))
-    arc_cut = 150.0 * (1 / math.cos(math.radians(5.9)) - 1)
-    assert 20.0 - arc_cut - 0.5 < deviation(plan_pts, (0, 1)) <= 20.0 + 1e-6
+    deviation = max(abs((q[0] - p0[0]) * u[1] - (q[1] - p0[1]) * u[0]) / length
+                    for q in side_pts)
     chord_slope = abs(a[2] - b[2]) / math.dist(a, b)
-    assert deviation(side_pts, (0, 2)) < 20.0 * (chord_slope + 0.02)
-    assert len(plan_pts) > 2 * 12  # the arc turns 11.7 degrees, sampled a degree at a time at most
+    assert deviation < 20.0 * (chord_slope + 0.02)
 
 
 def test_centre_line_is_the_projected_path():

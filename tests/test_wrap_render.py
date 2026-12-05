@@ -178,17 +178,15 @@ def test_ring_is_at_the_large_diameter():
 @pytest.mark.parametrize("name", ["plates", "bent", "above"])
 def test_stl_extents_equal_the_drawings(name):
     """FR-18, FR-19: the wrap's solid fills its drawn outline: its x and z extents are the
-    side view's and its y extents the plan's, to 0.15 mm (the drawing's 1-degree steps against
-    the solid's 3-degree rings and 48 facets). Plate dropouts end the tube at its nodes, as
-    the outlines do."""
+    side view's, to 0.15 mm (the drawing's 1-degree steps against the solid's 3-degree rings
+    and 48 facets). Plate dropouts end the tube at its nodes, as the outlines do."""
     frame, values = make(**dict(DESIGNS[name], **PLATES))
     low, size = _box(part_solids(frame, values)["seat_stay_l"])
     side = _outline_points(_group(side_of(frame, values), "OutlineSeatStay"))
-    plan = _outline_points(_group(views_of(frame, values)["plan"], "OutlineSeatStayWrap"))
-    for axis in (0, 1, 2):
-        points, column = (plan, 1) if axis == 1 else (side, 0 if axis == 0 else 1)
+    for axis in (0, 2):
+        column = 0 if axis == 0 else 1
         for high in (0, 1):
-            drawn = _extent(points, column)[high]
+            drawn = _extent(side, column)[high]
             assert low[axis] + size[axis] * high == pytest.approx(drawn, abs=0.15), (axis, high)
 
 
@@ -250,7 +248,6 @@ def test_capped_and_butted_outputs_unchanged(name):
     assert _fresh_stl_digest(CAPPED_DESIGNS[name]) == want["stl"]
     views = [side_view(frame, bb_shell_od=values["bb_shell_od"]), *rear_views(
         frame, rear_old=values["rear_old"], dropout_thickness=values["dropout_thickness"],
-        bb_shell_od=values["bb_shell_od"], bb_shell_width=values["bb_shell_width"],
         ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
         rear_dropout=values["rear_dropout"])]
     import hashlib
@@ -520,16 +517,6 @@ def test_radii_along_has_both_sides_kinks():
 def _mirror_misses(points, mirror):
     """The points whose mirror image is not (within 1e-6 mm) one of the points."""
     return [p for p in points if min(math.dist(mirror(p), q) for q in points) > 1e-6]
-
-
-def test_plan_outline_of_a_tapered_wrap_is_mirror_symmetric():
-    """FR-19: the plan's outline of the whole wrap is symmetric about the frame's mid-plane
-    (y = 0), point for point, taper at both ends included: a stay drawn with its taper
-    on one side only fails here."""
-    frame, values = make(**WRAP)
-    points = _outline_points(_group(views_of(frame, values)["plan"], "OutlineSeatStayWrap"))
-    assert len(points) > 100
-    assert _mirror_misses(points, lambda p: (p[0], -p[1])) == []
 
 
 def test_developed_strip_of_a_tapered_wrap_is_symmetric_end_to_end():

@@ -3,7 +3,8 @@
 
 """Rear triangle of a solved frame (FR-19, FR-22): page 3 of the layout sheet.
 
-Four views, all at 1:1:
+Three views, all at 1:1 (the stays' spacings, O.L.D. and the BB shell are in the along-the-stay
+views of sabcad.drawing.along, on page 2):
 
 - dropout_side: the drive-side rear dropout in true shape, in the side plane (model x, z
   -> drawing x, y, as on page 2: the front is to the right), first on the page (FR-19). The
@@ -12,16 +13,6 @@ Four views, all at 1:1:
   stay's projected centre line from the axle and its edges, from the tube end (square) to
   STAY_REACH out; the axle mark; and one dimension, the stay angle between the two centre
   lines. `plate` shows its 40 x 30 mm rectangle, with the stays drawn from the axle.
-- plan: top-down, model (x, y) -> drawing (x, y), so the rider's left is up and the front
-  is to the right. Both chainstays and both seat stays as centre lines and outlines (a
-  straight stay projects to a band of its OD), the BB shell as a width x OD rectangle with
-  the chainstay outlines ending on its rear face, a dropout plate on each side (FR-11,
-  sabcad.dropouts: 40 mm long in x, centred on the axle, inner face at y = +-rear_old/2,
-  dropout_thickness thick outward), an axle mark, and the dimensions O.L.D. (between the
-  plates' inner faces), the chainstay and seat stay spacings at the dropouts (stacked
-  behind the dropouts, STACK_STEP apart, smallest span innermost), the chainstay spacing
-  at the BB (in front of the shell) and the seat stay spacing at the top (next to the seat
-  stay junction). Labelled "O.L.D. <value>mm" and "<value>mm" (FR-18).
 - chainstay_true / seat_stay_true: the left stay in its own plane, the vertical plane
   that contains the stay (and so the vertical through its rear end). Drawing coordinates:
   x = horizontal distance from the stay's rear (dropout) end, measured along the stay's
@@ -52,7 +43,6 @@ from typing import NamedTuple
 from sabcad.curves import bend_axes, leg_direction, path_of
 from sabcad.drawing.bends import bend_rows
 from sabcad.drawing.dims import (
-    BREAK_CLEAR,
     EXT_GAP,
     _broken_line,
     angle_dim,
@@ -89,7 +79,6 @@ from sabcad.dropouts import (
     dropout_shape,
     hidden_by,
     outline_segments,
-    plate_mid,
     shape_polygons,
     tube_band,
     band_pieces,
@@ -103,7 +92,6 @@ from sabcad.tube_shape import Line as LinePiece
 from sabcad.tube_shape import Path as CentrePath
 from sabcad.wrap import tube_wrap
 
-DIM_GAP = 15.0  # first dimension line this far from the feature it measures
 # Stacked parallel dimension lines this far apart (FR-18): their labels, enlarged on
 # screen at the whole-drawing view (FR-28), still clear each other.
 STACK_STEP = 24.0
@@ -122,7 +110,6 @@ LABEL_ROOM = 30.0
 # lines' ends, which pass the line by EXT_OVERSHOOT (2 mm): 0.875 + gap - 2 >= 4.1; 8 mm keeps
 # 4 px at 0.6 px per mm (the browser's glyphs may differ from the core's estimate).
 TRUE_LABEL_GAP = 8.0
-CLEAR = 3.0  # a dimension kept this far from the BB shell zone
 TRUE_OFFSET = 12.0  # length dimension this far beyond the stay's outline
 ANGLE_RADIUS = 120.0
 RAY_PAST = 5.0  # an angle's rays run this far past its arc
@@ -134,10 +121,11 @@ STRIP_GAP = 40.0  # a bent stay's bend-plane views this far below its developed 
 TICK_PAST = 3.0  # a developed strip's arc ticks reach this far past the strip's edges [P]
 BEND_DIM_GAP = LABEL_ROOM  # the first bend dimension this far from the curve [P]
 # A bend label is placed to clear every other label, the heading and every line of its view, with
-# the label enlarged to 9 px and 4 px of clear room at the smallest scale the whole-drawing view
-# shows a stay's views at (0.49 px per mm today, as LABEL_ROOM; the later tabs show them at 0.60
-# or more), so it clears them at true size too (FR-18, FR-28).
-BEND_FIT_SCALE = 0.49
+# the label enlarged to 9 px and 4 px of clear room at 90 percent of the smallest scale the
+# whole-drawing view shows a stay's views at (0.606 px per mm: the Chainstays tab of the "mixed signs"
+# design of tests/fit.py; the Seat stays tab's is 0.690, B wraparound), so it clears them at true
+# size too (FR-18, FR-28).
+BEND_FIT_SCALE = 0.51
 BEND_LABEL_SIZE = 9.0 / BEND_FIT_SCALE
 BEND_LABEL_CLEAR = 4.0 / BEND_FIT_SCALE + 0.1
 JOIN_STUB = 50.0  # a wrap's join view shows this much of the stay before it, and of the ring after [P]
@@ -149,10 +137,6 @@ class _Top(NamedTuple):
 
     cap: float | None
     tip: float
-
-
-def _xy(p) -> Point:
-    return (p[0], p[1])
 
 
 def _at(p: Point, d: Point, k: float) -> Point:
@@ -169,26 +153,14 @@ def _direction(deg: float) -> Point:
     return (math.cos(math.radians(deg)), math.sin(math.radians(deg)))
 
 
-def _rect(cx: float, cy: float, w: float, h: float) -> Polyline:
-    return Polyline([(cx - w / 2, cy - h / 2), (cx + w / 2, cy - h / 2),
-                     (cx + w / 2, cy + h / 2), (cx - w / 2, cy + h / 2)], "outline", closed=True)
-
-
-def _across(x_feature: float, x_line: float, span: float, label: str) -> list:
-    """Dimension of `span` across y (symmetric about y = 0), its line at x_line."""
-    a, b = (x_feature, -span / 2), (x_feature, span / 2)
-    return linear_dim(a, b, x_feature - x_line, label, direction=(0, 1))
-
-
 def rear_views(frame: Frame, *, rear_old: float, dropout_thickness: float,
-               bb_shell_od: float, bb_shell_width: float, ss_top_style: str,
-               ss_cap_angle: float, rear_dropout: str) -> list[View]:
-    """[dropout_side, plan, chainstay_true, seat_stay_true] for `frame` (FR-19); the bend
-    table (sabcad.drawing.bends) is sheet furniture, added by make_pdf and not shown on screen.
+               ss_top_style: str, ss_cap_angle: float, rear_dropout: str) -> list[View]:
+    """[dropout_side, chainstay_true, seat_stay_true] for `frame` (FR-19); the bend table
+    (sabcad.drawing.bends) is sheet furniture, added by make_pdf and not shown on screen.
 
-    The Frame carries no O.L.D., dropout or BB shell sizes, nor the seat stays' top style
-    and cap angle (FR-5a); make_pdf passes them from the design's values, with the rear
-    dropout style (FR-11). A style other than those in sabcad.stay_tops.STYLES, or a
+    The Frame carries no O.L.D. or dropout size, nor the seat stays' top style and cap
+    angle (FR-5a); make_pdf passes them from the design's values, with the rear dropout
+    style (FR-11). A style other than those in sabcad.stay_tops.STYLES, or a
     rear_dropout other than sabcad.dropouts.REAR_STYLES, is a ValueError.
     """
     if rear_dropout not in REAR_STYLES:
@@ -198,7 +170,6 @@ def rear_views(frame: Frame, *, rear_old: float, dropout_thickness: float,
     top = None if wrapped else _Top(built_cap_angle(ss_top_style, ss_cap_angle),
                                     frame.numbers["seat_stay_tip"])
     return [_dropout_side(frame, rear_dropout, rear_old, dropout_thickness),
-            _plan(frame, rear_old, dropout_thickness, bb_shell_od, bb_shell_width),
             _stay_view(frame, "chainstay_l", "Chainstay"),
             _stay_view(frame, "seat_stay_l", "SeatStay", top)]
 
@@ -390,101 +361,6 @@ def _stay_angle_dim(frame: Frame, stubs: dict, axle: Point) -> list:
     if angle > ZERO_ANGLE:
         items += angle_dim(axle, low, high, STAY_ANGLE_RADIUS, deg_label(angle))
     return items
-
-
-def _plan(frame: Frame, rear_old: float, thickness: float, shell_od: float,
-          shell_width: float) -> View:
-    n = frame.nodes
-    tubes = {t.name: t for t in frame.tubes}
-    bb = _xy(n["bb"])
-    # The shell as a "tube" along y: its two edges are the rectangle's rear and front faces.
-    shell = _Body((bb[0], bb[1] - shell_width / 2), (bb[0], bb[1] + shell_width / 2),
-                  shell_od / 2)
-
-    items: list = []
-    seat_stays: list[_Body] = []
-    for name, tag in (("chainstay", "Chainstay"), ("seat_stay", "SeatStay")):
-        for side in "lr":
-            t = tubes[f"{name}_{side}"]
-            if t.wrap_radius and side == "r":  # one tube: drawn whole, with the left
-                continue
-            body = _tube_body(frame, t, _xy(n[t.start]), _xy(n[t.end]), axes=(0, 1))
-            if name == "seat_stay":
-                seat_stays.append(body)
-            suffix = "Wrap" if t.wrap_radius else side.upper()
-            items.append(Marked(f"Centre{tag}{suffix}", body.centre_items()))
-            start = shell if name == "chainstay" else None
-            items.append(Marked(f"Outline{tag}{suffix}", _outline(body, start=start)))
-    items.append(Marked("OutlineBbShell", [_rect(bb[0], bb[1], shell_od, shell_width)]))
-    axle = _xy(n["rear_axle"])
-    plate_y = plate_mid(rear_old, thickness)
-    for side, sign in (("L", 1), ("R", -1)):
-        items.append(Marked(f"OutlineDropout{side}",
-                            [_rect(axle[0], sign * plate_y, PLATE_LENGTH, thickness)]))
-    items.append(Marked("AxleRear", axle_mark(axle)))
-
-    # Behind the dropouts, stacked outwards from the smallest span.
-    spans = sorted([(rear_old, "Old", "O.L.D. "),
-                    (n["cs_dropout_l"][1] - n["cs_dropout_r"][1], "CsDropout", ""),
-                    (n["ss_dropout_l"][1] - n["ss_dropout_r"][1], "SsDropout", "")])
-    x_feature = axle[0] - PLATE_LENGTH / 2
-    x_line = x_feature - DIM_GAP
-    for span, tag, prefix in spans:
-        items.append(Marked("Dim" + tag,
-                            _across(x_feature, x_line, span, prefix + mm_label(span))))
-        x_line -= STACK_STEP
-
-    # In front of the shell.
-    front = bb[0] + shell_od / 2
-    cs_bb = n["cs_bb_l"][1] - n["cs_bb_r"][1]
-    cs_bb_line = front + DIM_GAP
-    dim_cs_bb = Marked("DimCsBb", _across(front, cs_bb_line, cs_bb, mm_label(cs_bb)))
-    items.append(dim_cs_bb)
-    items.append(Marked("DimSsTop", _ss_top(n, (bb[0] - shell_od / 2, bbox([dim_cs_bb])[2]),
-                                            cs_bb_line, seat_stays)))
-    return View("plan", break_dim_lines(items))
-
-
-def _ss_top(n: dict, zone: tuple[float, float], cs_bb_line: float,
-            stays: list[_Body]) -> list:
-    """The seat stay spacing at the top, next to the seat stay junction: in front of it if
-    the whole dimension stays clear of the BB shell zone (shell rear face to the far end of
-    the chainstay spacing at the BB, whose line is at x = cs_bb_line), else behind it, else
-    in front of the zone. Next to the junction its label must also keep BREAK_CLEAR from
-    the seat stays' bodies `stays`: behind it, stays close together leave the label no room
-    between them. In front of the zone it is stacked at least STACK_STEP from the chainstay
-    spacing's line, as stacked parallel dimensions are (FR-18)."""
-    x_top = n["ss_top_l"][0]
-    span = n["ss_top_l"][1] - n["ss_top_r"][1]
-    label = mm_label(span)
-    bands = [piece for stay in stays for piece in _bands(stay, BREAK_CLEAR)]
-    for x_line in (x_top + DIM_GAP, x_top - DIM_GAP):
-        dim = _across(x_top, x_line, span, label)
-        lo, _, hi, _ = bbox(dim)
-        box = text_box(dim[-1])  # linear_dim's label comes last
-        if ((hi + CLEAR <= zone[0] or lo - CLEAR >= zone[1])
-                and all(_apart(box, band) for band in bands)):
-            return dim
-    return _across(x_top, max(zone[1] + DIM_GAP, cs_bb_line + STACK_STEP), span, label)
-
-
-def _bands(body: _Body, grow: float) -> list[list[Point]]:
-    """The convex pieces of the body's band, grown sideways by `grow`: the band of a straight
-    body, else a quadrilateral between each two samples of a bent one."""
-    if not body.curved:
-        return [_band(body, grow)]
-    wide = _Curved(body.samples, body.r + grow,
-                   [(d, r + grow) for d, r in body.profile] if body.profile else None)
-    right, left = (wide.edge_points(side) for side in (-1, 1))
-    return [[r0, r1, l1, l0] for (_, r0), (_, r1), (_, l0), (_, l1)
-            in zip(right, right[1:], left, left[1:])]
-
-
-def _band(body: _Body, grow: float) -> list[Point]:
-    """The corners of the body's band, grown sideways by `grow`."""
-    wide = _Body(body.a, body.b, body.r + grow)
-    (a_left, b_left), (a_right, b_right) = wide.edge(1), wide.edge(-1)
-    return [a_left, b_left, b_right, a_right]
 
 
 def _apart(p: list[Point], q: list[Point]) -> bool:

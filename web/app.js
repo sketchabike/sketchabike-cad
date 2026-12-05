@@ -5,7 +5,7 @@
 //
 // The page builds the form from params.json (FR-27), sends the form's values to the engine as
 // they change, and shows what the bridge returns: the frame numbers, the problems and the
-// Side and Rear drawings (FR-28), and the STL in the 3D tab (FR-29). It makes the PDF, the STL
+// Side, Chainstays and Seat stays drawings (FR-28), and the STL in the 3D tab (FR-29). It makes the PDF, the STL
 // and the design file, and loads a design file, through the bridge too (FR-30), and keeps the
 // form's values in localStorage (FR-31). It shows the "?" guide from guide.html and the
 // footer's versions from version.json (FR-33). It has no geometry, validation or drawing
@@ -390,7 +390,7 @@ function labelSizes(svg) {
 const middle = (points) => ({x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2});
 const spread = (points) => Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
 
-// One drawing view (Side or Rear): the bridge's SVG, shown as it comes. The wheel or a pinch
+// One drawing view (the Side, Chainstays or Seat stays tab): the bridge's SVG, shown as it comes. The wheel or a pinch
 // zooms about the pointer, dragging pans, fit() shows the whole drawing again. A view the
 // user chose is kept when a new drawing comes. The labels' smallest size follows every zoom,
 // Reset view, new drawing and change of the view's size, which includes the view being shown.
@@ -795,12 +795,15 @@ window.__stlRequests = 0;  // a test hook (see the top of this file)
 const engine = new Engine();
 const stl = new StlCache();
 const drawing = $('drawing');
-const views = {side: new SvgView($('view-side')), rear: new SvgView($('view-rear'))};
+// The drawing tabs, keyed as the bridge's update reply names their SVGs (`<tab>_svg`).
+const views = Object.fromEntries(['side', 'chainstays', 'seatstays']
+  .map((name) => [name, new SvgView($(`view-${name}`))]));
 const model = new ModelPane($('view-3d'));
 // What the view bar's hint says for each tab.
 const HINTS = {
   side: 'Wheel or pinch to zoom, drag to pan',
-  rear: 'Wheel or pinch to zoom, drag to pan',
+  chainstays: 'Wheel or pinch to zoom, drag to pan',
+  seatstays: 'Wheel or pinch to zoom, drag to pan',
   '3d': 'Drag to turn, wheel or pinch to zoom, right-drag to pan',
 };
 const tabs = [...document.querySelectorAll('#drawing [role="tab"]')];
@@ -873,7 +876,7 @@ function wellFormed(reply) {
     return false;
   }
   if (reply.problems.length > 0) return reply.warnings.length === 0;
-  return typeof reply.side_svg === 'string' && typeof reply.rear_svg === 'string';
+  return Object.keys(views).every((name) => typeof reply[`${name}_svg`] === 'string');
 }
 
 // Show an update's result, for the values it was sent with. Anything it cannot show throws,
@@ -902,8 +905,7 @@ function showUpdate(reply, values) {
   } else if (reply.problems.length) {
     showResult({problems: reply.numbers_text});
   } else {
-    views.side.show(reply.side_svg);
-    views.rear.show(reply.rear_svg);
+    for (const [name, view] of Object.entries(views)) view.show(reply[`${name}_svg`]);
     showNumbers(reply.numbers_text);
     showResult({warnings: reply.warnings});
     model.later();

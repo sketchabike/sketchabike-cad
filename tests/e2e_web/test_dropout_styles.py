@@ -3,7 +3,7 @@
 
 """The dropout styles in the web page (PRD FR-11, FR-27, FR-28, FR-29, FR-30).
 
-The page shows the rear and front dropout choices with their labels, redraws the Rear tab for
+The page shows the rear and front dropout choices with their labels, redraws the Chainstays tab for
 each rear style, builds the 3D model for every style, and downloads the same files as the
 core makes for a design with those styles.
 """
@@ -22,7 +22,7 @@ from conftest import core_text, download, field, open_ready, screenshot, wait_te
 from playwright.sync_api import expect
 from test_3d import drawn, open_3d, wait_model
 from test_files import FILE_PROBLEMS, bounding_box, load, shown, triangles, volume
-from test_form import core_rear_svg, core_side_svg, dom_items, svg_items
+from test_form import core_chainstays_svg, core_side_svg, dom_items, svg_items
 
 from sabcad.design_io import to_json
 from sabcad.drawing.sheet import make_pdf
@@ -80,7 +80,7 @@ def test_dropout_inputs_show_labels(page, site):
 
 @pytest.mark.parametrize("style", REAR.choices)
 def test_each_rear_style_redraws_rear_tab(page, site, style):
-    """FR-28, FR-18: for each rear style the Rear tab shows the core's rear views for those
+    """FR-28, FR-18: for each rear style the Chainstays tab shows the core's views for those
     values, element by element, and the Side tab is the core's side view for them: the one it
     was (no node moves), except for the plate style, where the default stays (tapered, PRD
     5.2) end at their nodes, so their taper starts there and their outline moves."""
@@ -90,11 +90,11 @@ def test_each_rear_style_redraws_rear_tab(page, site, style):
     assert side_before == svg_items(core_side_svg(defaults()))
     choose(page, "rear_dropout", style)
     wait_text(page, "#numbers", core_text(values))
-    page.get_by_role("tab", name="Rear").click()
-    rear = page.locator("#view-rear svg")
+    page.get_by_role("tab", name="Chainstays").click()
+    rear = page.locator("#view-chainstays svg")
     expect(rear).to_be_visible()
-    assert dom_items(rear) == svg_items(core_rear_svg(values))
-    screenshot(page, f"rear-{style}")
+    assert dom_items(rear) == svg_items(core_chainstays_svg(values))
+    screenshot(page, f"chainstays-{style}")
     page.get_by_role("tab", name="Side").click()
     side = dom_items(page.locator("#view-side svg"))
     assert side == svg_items(core_side_svg(values))
@@ -168,7 +168,7 @@ def test_style_downloads_match_core(page, site, tmp_path, rear, front):
 
 def test_load_keeps_dropout_styles(page, site, tmp_path):
     """FR-30, FR-31, FR-13: a design file with rear `track` and front `plate`, read through
-    Load JSON, shows both choices in the lists, draws the core's Rear view for it, and a
+    Load JSON, shows both choices in the lists, draws the core's Chainstays view for it, and a
     following Save writes both styles back, byte for byte."""
     values = {**defaults(), "rear_dropout": "track", "front_dropout": "plate"}
     design = tmp_path / "styled.sabcad.json"
@@ -184,10 +184,10 @@ def test_load_keeps_dropout_styles(page, site, tmp_path):
     assert selected(page, "rear_dropout") == "Track end, rear-facing"
     assert selected(page, "front_dropout") == "Plate (simple block)"
     assert shown(page)["rear_dropout"] == "track" and shown(page)["front_dropout"] == "plate"
-    page.get_by_role("tab", name="Rear").click()
-    rear = page.locator("#view-rear svg")
+    page.get_by_role("tab", name="Chainstays").click()
+    rear = page.locator("#view-chainstays svg")
     expect(rear).to_be_visible()
-    assert dom_items(rear) == svg_items(core_rear_svg(values))
+    assert dom_items(rear) == svg_items(core_chainstays_svg(values))
     saved = download(page, "Save JSON")
     assert Path(saved.path()).read_bytes() == to_json(values).encode("utf-8")
 
