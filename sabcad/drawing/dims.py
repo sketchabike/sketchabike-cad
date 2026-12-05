@@ -255,6 +255,50 @@ def _broken(item, labels: list[Text]) -> list:
     return [item]
 
 
+ARC_STEP = 0.05  # mm: the steps along an arc at which break_arc looks for a label
+
+
+def _in_box(label: Text, p: Point, clear: float) -> bool:
+    """Whether `p` is inside the label's box grown by `clear` on every side."""
+    (ox, oy), (dx, dy) = text_start(label), text_direction(label)
+    along = (p[0] - ox) * dx + (p[1] - oy) * dy
+    up = -(p[0] - ox) * dy + (p[1] - oy) * dx
+    return (-clear < along < text_width(label.text, label.size) + clear
+            and -0.25 * label.size - clear < up < label.size + clear)
+
+
+def break_arc(arc: Arc, labels: list[Text]) -> list[Arc]:
+    """The arc minus its parts behind the labels, each label's box grown by BREAK_CLEAR (scaled
+    with the label) as for a dimension line (FR-18): the arc itself if none, nothing if the
+    labels hide it all. The arc is looked at every ARC_STEP mm along it, and the cut leaves
+    that much more clear."""
+    sweep = arc.end_deg - arc.start_deg
+    steps = max(1, math.ceil(math.radians(sweep) * arc.r / ARC_STEP))
+
+    def hidden(k: int) -> bool:
+        a = math.radians(arc.start_deg + sweep * k / steps)
+        p = (arc.centre[0] + arc.r * math.cos(a), arc.centre[1] + arc.r * math.sin(a))
+        return any(_in_box(t, p, BREAK_CLEAR * annotation_scale(t.size) + ARC_STEP)
+                   for t in labels)
+
+    shown = [not hidden(k) for k in range(steps + 1)]
+    if all(shown):
+        return [arc]
+    out, k = [], 0
+    while k <= steps:
+        if not shown[k]:
+            k += 1
+            continue
+        first = k
+        while k + 1 <= steps and shown[k + 1]:
+            k += 1
+        if k > first:
+            out.append(replace(arc, start_deg=arc.start_deg + sweep * first / steps,
+                               end_deg=arc.start_deg + sweep * k / steps))
+        k += 1
+    return out
+
+
 def break_dim_lines(items: list) -> list:
     """The drawing's items with every dimension-style line broken where it would pass
     behind the label of another top-level item (another dimension), leaving the label's

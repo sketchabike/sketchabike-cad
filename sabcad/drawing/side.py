@@ -30,7 +30,9 @@ from sabcad.drawing.dims import (
     AXLE_CROSS,
     angle_dim,
     annotation_scale,
+    _texts,
     axle_mark,
+    break_arc,
     break_dim_lines,
     deg_label,
     label_depth,
@@ -585,8 +587,13 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
               "chainstay": cs.clearance}
     items += _dimensions(items, n, num, foot, rake, fwd, radius, text_size, wrapped)
     drawn = break_dim_lines(items)
-    # The tyre is a reference: added last, so it moves no dimension and breaks no dimension line.
-    return View("side", drawn + ([Marked("RefTyre", tyre_side(frame, tyre))] if tyre else []))
+    if not tyre:
+        return View("side", drawn)
+    # The tyre is a reference: added last, so it moves no dimension and breaks no dimension
+    # line; its arcs are broken behind every label, as a dimension line is (FR-18).
+    labels = [t for item in drawn for t in _texts(item)]
+    arcs = [piece for arc in tyre_side(frame, tyre) for piece in break_arc(arc, labels)]
+    return View("side", drawn + [Marked("RefTyre", arcs)])
 
 
 def _behind_wrap(lines: list, wrap: _Curved | None) -> list:

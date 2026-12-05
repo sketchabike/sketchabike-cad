@@ -949,7 +949,7 @@ IDs are stable; every test names the requirement it covers.
   view draws its two circles, radius R and R - w, as two `ref` arcs about the rear axle, only in
   the sector ahead of the axle between the chainstay's chord direction (axle to its BB end node)
   and the seat stay's (axle to its top end node), the sector that holds the seat tube and the BB;
-  nothing is drawn outside the rear triangle's sector, so the along views do not move. A tyre wider than
+  nothing is drawn outside the rear triangle's sector. Like a dimension line, an arc is broken where it would pass behind a dimension's label, leaving the label's box BREAK_CLEAR clear (FR-18); the arcs are added after the dimensions are placed, so they move none of them. A tyre wider than
   the wheel radius has no inner arc. The tyre is never dimensioned, has no dashed outline or
   legend, is not in the STL or the 3D view, and never refuses or warns.
 - FR-19. Page 3, rear triangle details (1:1): the dropout side view, a true-length view of one

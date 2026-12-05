@@ -17,15 +17,19 @@ import pytest
 from drawing_dump import dump
 from straight import straight_defaults
 from test_along import Plane, ends
+from test_side_page import CASES as SIDE_CASES
+from test_strip_label import clearance
 
 from sabcad import design_io
 from sabcad.drawing.along import chainstay_along, seat_stay_along
 from sabcad.drawing.compose import page2_view, tab_views
-from sabcad.drawing.primitives import Arc, Circle, Marked, arc_points
+from sabcad.drawing.dims import BREAK_CLEAR, break_arc
+from sabcad.drawing.primitives import Arc, Circle, Marked, Text, arc_points, text_box
 from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import view_svg
 from sabcad.params import MIGRATION_FILLS, by_name, defaults
+from sabcad.tyre import tyre_side
 from sabcad.validate import check
 
 
@@ -191,7 +195,7 @@ def test_side_arcs(name, width):
     direction (axle to its BB end node) to the seat stay's (axle to its top end node), the
     sector holding the seat tube and the BB; every arc point lies in that sector."""
     values, frame, side, *_ = _built(DESIGNS[name], width)
-    arcs = _side_arcs(side)
+    arcs = tyre_side(frame, values)
     axle = (frame.nodes["rear_axle"][0], frame.nodes["rear_axle"][2])
     assert [type(a) for a in arcs] == [Arc, Arc] and all(a.style == "ref" for a in arcs)
     lo, hi = _angle(frame, "chainstay_l"), _angle(frame, "seat_stay_l")
@@ -213,7 +217,7 @@ def test_side_arcs_by_hand_at_the_defaults():
     -9.5940682 degrees; the seat stay's top node is 270.2787061 ahead and 400.5019399 above,
     at atan(400.5019/270.2787) = 55.9865574 degrees; radii 340 and 340 - 60 = 280."""
     values, frame, side, *_ = _built({}, 60.0)
-    a1, a2 = _side_arcs(side)
+    a1, a2 = tyre_side(frame, values)
     assert a1.centre == pytest.approx((-414.1255848169731, 70.0), abs=1e-6)
     assert (a1.r, a2.r) == (340.0, 280.0)
     assert a1.start_deg == pytest.approx(math.degrees(math.atan2(-70.0, 414.1255848169731)),
@@ -222,6 +226,83 @@ def test_side_arcs_by_hand_at_the_defaults():
     assert a1.end_deg == pytest.approx(math.degrees(math.atan2(400.5019399, 270.2787061)),
                                        abs=1e-6)
     assert a1.end_deg == pytest.approx(55.9865574, abs=1e-6)
+
+
+def _on_circle(piece, whole):
+    """`piece` is a part of the arc `whole`: its circle and an angular range within it."""
+    return (piece.style == "ref" and piece.centre == pytest.approx(whole.centre, abs=1e-9)
+            and piece.r == pytest.approx(whole.r, abs=1e-9)
+            and whole.start_deg - 1e-9 <= piece.start_deg < piece.end_deg
+            <= whole.end_deg + 1e-9)
+
+
+@pytest.mark.parametrize("name", ["defaults", "hellenic", "wraparound"])
+def test_side_arcs_are_the_two_arcs_less_what_labels_hide(name):
+    """FR-18: the tyre's lines are broken behind the labels of the dimensions, as the dimension
+    lines are: the side view's arcs are pieces of the two whole arcs, in order, and every label
+    box is at least BREAK_CLEAR (less the sampling step) from every piece."""
+    values, frame, side, *_ = _built(DESIGNS[name], 60.0)
+    whole = tyre_side(frame, values)
+    pieces = _side_arcs(side)
+    assert all(isinstance(p, Arc) for p in pieces)
+    for arc in whole:
+        mine = [p for p in pieces if p.r == pytest.approx(arc.r, abs=1e-9)]
+        assert mine and all(_on_circle(p, arc) for p in mine)
+        assert [p.start_deg for p in mine] == sorted(p.start_deg for p in mine)
+        assert all(a.end_deg < b.start_deg for a, b in zip(mine, mine[1:]))
+    for label in _all_texts(side.items):
+        box = text_box(label)
+        for p in pieces:
+            pts = arc_points(p.centre, p.r, p.start_deg, p.end_deg)
+            gap = min(clearance(box, seg) for seg in zip(pts, pts[1:]))
+            assert gap >= BREAK_CLEAR - 0.1, (label.text, gap)
+
+
+def test_side_arcs_are_broken_behind_a_published_frames_labels():
+    """FR-18: the Wilde Mean Jean S (a published frame, tests/data/reference_frames.py) has a
+    dimension label on its tyre's arc: the arcs are broken there, and no label touches them."""
+    values = {**SIDE_CASES["Wilde Mean Jean S"], "rear_tyre_width": 60.0}
+    frame, side, *_ = _views(values)
+    whole = tyre_side(frame, values)
+    pieces = _side_arcs(side)
+    assert len(pieces) > len(whole)
+    for label in _all_texts(side.items):
+        for p in pieces:
+            pts = arc_points(p.centre, p.r, p.start_deg, p.end_deg)
+            assert min(clearance(text_box(label), seg)
+                       for seg in zip(pts, pts[1:])) >= BREAK_CLEAR - 0.1, label.text
+
+
+def _all_texts(items):
+    out = []
+    for it in items:
+        if isinstance(it, Marked):
+            out += _all_texts(it.items)
+        elif isinstance(it, Text):
+            out.append(it)
+    return out
+
+
+def test_break_arc_cuts_the_arc_behind_a_label_and_nothing_else():
+    """FR-18: an arc is cut where it passes behind a label (its box grown by BREAK_CLEAR), left
+    whole where it does not, and dropped if the label hides it all."""
+    arc = Arc((0.0, 0.0), 100.0, 0.0, 90.0, "ref")
+    on_it = Text((100 * math.cos(math.radians(45)), 100 * math.sin(math.radians(45))), "5mm",
+                 anchor="middle")
+    pieces = break_arc(arc, [on_it])
+    assert len(pieces) == 2
+    assert pieces[0].start_deg == 0.0 and pieces[1].end_deg == 90.0
+    assert 0.0 < pieces[0].end_deg < 45.0 < pieces[1].start_deg < 90.0
+    for p in pieces:
+        pts = arc_points(p.centre, p.r, p.start_deg, p.end_deg)
+        assert min(clearance(text_box(on_it), seg) for seg in zip(pts, pts[1:])) >= BREAK_CLEAR - 0.1
+    assert break_arc(arc, [Text((500.0, 500.0), "far")]) == [arc]
+    assert break_arc(arc, []) == [arc]
+    at_start = Text((100.0, 0.0), "5mm", anchor="start")
+    (rest,) = break_arc(arc, [at_start])
+    assert rest.end_deg == 90.0 and rest.start_deg > 0.0
+    huge = Text((0.0, 0.0), "x" * 100, size=200.0, anchor="start")
+    assert break_arc(arc, [huge]) == []
 
 
 def test_side_view_without_the_tyre_has_no_arcs():
@@ -236,7 +317,8 @@ def test_a_tyre_wider_than_the_wheel_radius_is_drawn_without_a_crash():
     """Review Focus 2: a 130 mm tyre on a 100 mm wheel radius would have a negative inner
     radius: no refusal, no crash; the outer arc and both sections are drawn."""
     values, frame, side, seat, chain = _built({"rear_wheel_radius": 100.0}, 130.0)
-    assert [a.r for a in _side_arcs(side)] == [100.0]
+    assert [a.r for a in tyre_side(frame, values)] == [100.0]
+    assert {a.r for a in _side_arcs(side)} == {100.0}
     assert len(_sections(seat)) == len(_sections(chain)) == 1
 
 
