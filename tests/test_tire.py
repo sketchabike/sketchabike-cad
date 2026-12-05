@@ -500,7 +500,7 @@ def test_the_tab_and_page_2_place_the_along_views_alike_and_the_arcs_move_nothin
 def test_the_break_scale_counts_arcs_that_widen_the_box(monkeypatch):
     """FR-18a: nothing validates that the arcs stay inside the tab's box, so the tab breaks them
     at the scale of the tab with the whole arcs in it: a scale that is never larger than the
-    actual tab's, so no label is smaller on screen than the break assumed. Forced here: the
+    actual tab's, so no label is larger on screen than the break assumed. Forced here: the
     outer arc is made 700 mm in radius and 120 degrees wider, which widens the box and
     shrinks the scale from 0.459 to 0.248 px/mm, and crosses labels; every label of the
     tab, enlarged to 9 px at the actual tab's scale, is still clear of every arc piece by
