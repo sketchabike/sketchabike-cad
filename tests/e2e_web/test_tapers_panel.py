@@ -132,10 +132,12 @@ def _v4_file(tmp_path):
     """A version-4 file, the defaults without taper or bend keys, as format 4 wrote them, and the
     values it migrates to: every taper straight."""
     values = {k: v for k, v in defaults().items()
-              if "_taper_" not in k and "_bend" not in k and k not in ("ss_wrap_radius", "rear_tyre_width")}
+              if "_taper_" not in k and "_bend" not in k
+              and k not in ("ss_wrap_radius", "rear_tyre_width")}
     path = tmp_path / "old.sabcad.json"
     path.write_text(json.dumps({"format_version": 4, "values": values}), encoding="utf-8")
-    migrated = {**defaults(), **STRAIGHT_CURVES}  # the format-6 bend values, not today's
+    # the format-6 bend values and the format-8 tyre, not today's
+    migrated = {**defaults(), **STRAIGHT_CURVES, "rear_tyre_width": 25.0}
     for tube in TUBES:
         migrated[f"{tube}_taper_length"] = 0.0
         migrated[f"{tube}_taper_od"] = defaults()[f"{tube}_od"]
@@ -185,7 +187,8 @@ def _v4_autosave(**changed) -> dict:
     """What autosave stored before tapers: the form's values without the taper keys."""
     values = {**defaults(), **changed}
     return {k: v for k, v in values.items()
-            if "_taper_" not in k and "_bend" not in k and k not in ("ss_wrap_radius", "rear_tyre_width")}
+            if "_taper_" not in k and "_bend" not in k
+            and k not in ("ss_wrap_radius", "rear_tyre_width")}
 
 
 def _as_shown(values: dict) -> dict:
