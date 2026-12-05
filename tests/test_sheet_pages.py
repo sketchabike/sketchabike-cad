@@ -26,8 +26,9 @@ from straight import straight_defaults
 TODAY = "2026-12-01"
 PT = 72 / 25.4
 
-# SHA-256 of page 1's content stream for the straight defaults on TODAY, rendered before the switch.
-PAGE_1_DIGEST = "6d7eca59b44e29c38eb46d3cb97ab3f9ebeca111bc8ad7f1cf428f4d36cb18af"
+# SHA-256 of page 1's content stream for the straight defaults on TODAY: rendered before the switch,
+# and again when the overview gained the tire's arcs (the other pages' digests did not change).
+PAGE_1_DIGEST = "30755b2610318207cec96df78feb103d4b50f015ac8cf7a3264635718f3839ad"
 # What only the plan drew: the BB shell outline, O.L.D., the chainstay spacing at the BB and the
 # seat stay spacing at the top.
 PLAN_TAGS = {"OutlineBbShell", "DimOld", "DimCsBb", "DimSsTop"}
@@ -47,7 +48,8 @@ def _tags(stream):
 
 def test_pdf_pages():
     """FR-17: four pages; page 1, the overview, is byte for byte what it was, on the design the
-    digest was recorded on (the defaults with straight stays and blades)."""
+    digest was recorded on (the defaults with straight stays and blades), the tire's arcs
+    added."""
     values = straight_defaults()
     streams = pdf_tools.content_streams(make_pdf(solve(values), values, TODAY))
     assert len(streams) == 4

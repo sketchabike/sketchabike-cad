@@ -48,6 +48,8 @@ from sabcad.drawing.sheet import STAY_NOTE, make_pdf, title_numbers
 from sabcad.drawing.side import side_view
 from sabcad.outputs import check_pdf
 from straight import straight_defaults
+
+from sabcad.params import defaults
 from sabcad.pdf.page import (
     MARGIN,
     MIN_TITLE_HEIGHT,
@@ -69,7 +71,8 @@ OUT = Path(__file__).resolve().parent.parent / "tmp" / "test-output"
 
 A4 = (297.0, 210.0)  # FR-17: landscape A4, mm
 TEXT = 3.0  # FR-17: text height on page 1, mm
-WIDTH_PT = {"outline": 0.35 * PT, "centre": 0.25 * PT, "dim": 0.18 * PT}  # FR-21
+WIDTH_PT = {"outline": 0.35 * PT, "centre": 0.25 * PT, "dim": 0.18 * PT,
+            "ref": 0.18 * PT}  # FR-21
 HEADING = re.compile(r"Overview - not to scale \(1:(\d+)\)")  # FR-17
 DRAWING = ("Centre", "SteeringAxis", "Outline", "Axle", "Dim")  # side view groups (FR-18)
 
@@ -79,6 +82,11 @@ CASES = dict(SIDE_CASES)
 CASES["default diamond"] = dict(straight_defaults(), layout="diamond")
 CASES["default hellenic"] = dict(straight_defaults(), layout="hellenic")
 CASES["three warnings"] = dict(THREE_WARNINGS, design_name="Three warnings")
+# the tire's arcs are lines the labels must clear: the narrowest and widest tire, and the default
+# curved design (FR-18a)
+for _width in (20.0, 130.0):
+    CASES[f"default diamond tire {_width:g}"] = dict(straight_defaults(), rear_tire_width=_width)
+CASES["curved defaults"] = defaults()
 
 
 @functools.cache
@@ -256,6 +264,8 @@ def _style(tags) -> str:
     """The FR-21 style a page 1 path must have: dimensions and axle marks are drawn as
     dimensions, centre lines and the steering axis as centre lines, the rest (tube
     outlines, the title block frame and the scale bar) as outlines."""
+    if any(t.startswith("RefTire") for t in tags):
+        return "ref"
     if any(t.startswith(("Dim", "Axle")) for t in tags):
         return "dim"
     if any(t.startswith(("Centre", "SteeringAxis")) for t in tags):
@@ -267,14 +277,14 @@ def _style(tags) -> str:
 def test_overview_text_3mm_and_line_weights(name):
     """FR-17, FR-21: on page 1 every text (drawing labels, heading, title block) is 3 mm on
     the paper, and every stroked path has its FR-21 width on the paper: dimensions 0.18 mm,
-    centre lines 0.25 mm, outlines 0.35 mm."""
+    centre lines 0.25 mm, outlines 0.35 mm, the tire's reference lines 0.18 mm."""
     _, _, streams = _render(name)
     runs = pdf_tools.text_runs(streams[0])
     assert len(runs) > 40  # labels, heading, title block
     for _, text, size, _, _ in runs:
         assert size == pytest.approx(TEXT, abs=1e-4), text
     paths = pdf_tools.stroked_paths(streams[0])
-    assert {_style(tags) for tags, _, _, _ in paths} == {"dim", "centre", "outline"}
+    assert {_style(tags) for tags, _, _, _ in paths} == {"dim", "centre", "outline", "ref"}
     for tags, width, _, _ in paths:
         assert width == pytest.approx(WIDTH_PT[_style(tags)], abs=1e-3), tags
 
@@ -303,6 +313,27 @@ def test_overview_text_clear(name):
         for x, y in quad:
             assert MARGIN - 1e-3 <= x <= A4[0] - MARGIN + 1e-3, text
             assert MARGIN - 1e-3 <= y <= A4[1] - MARGIN + 1e-3, text
+
+
+@pytest.mark.parametrize("name", list(CASES))
+def test_overview_draws_the_tire_arcs_about_the_rear_axle(name):
+    """FR-17, FR-18a: page 1 draws the side view's tire arcs, in the ref style, about the rear
+    axle at 1:N: every point of every piece is R / N or (R - w) / N from the axle's place on the
+    page (the BB's place plus the axle's offset from the BB, by hand, over N)."""
+    frame, _, streams = _render(name)
+    values, n = CASES[name], _n(streams[0])
+    bb = _bb_on_page(streams[0])
+    axle = (bb[0] + (frame.nodes["rear_axle"][0] - frame.nodes["bb"][0]) / n,
+            bb[1] + (frame.nodes["rear_axle"][2] - frame.nodes["bb"][2]) / n)
+    arcs = [p for p in pdf_tools.stroked_paths(streams[0]) if p[0] and p[0][-1] == "RefTire"]
+    assert arcs
+    radii = [values["rear_wheel_radius"] / n]
+    if values["rear_wheel_radius"] > values["rear_tire_width"]:
+        radii.append((values["rear_wheel_radius"] - values["rear_tire_width"]) / n)
+    for tags, width, closed, pts in arcs:
+        assert width == pytest.approx(0.18 * PT, abs=1e-4) and not closed
+        for point in pts:
+            assert min(abs(math.dist(point, axle) - r) for r in radii) < 0.01, (name, point)
 
 
 @pytest.mark.parametrize("name", list(CASES))

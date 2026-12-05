@@ -104,7 +104,8 @@ def make_pdf(frame: Frame, values: dict, today: str) -> bytes:
     )
 
     def side_at(text_size: float) -> View:
-        return side_view(frame, bb_shell_od=values["bb_shell_od"], text_size=text_size)
+        return side_view(frame, bb_shell_od=values["bb_shell_od"], text_size=text_size,
+                         tire=values, on_screen=False)
 
     page_title = replace(title, notes=(STAY_NOTE,))  # a copy: page 1 keeps `title`
     side_page = layout_page([page2_view(frame, values)], page_title)

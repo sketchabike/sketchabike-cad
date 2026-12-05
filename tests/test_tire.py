@@ -433,16 +433,18 @@ def test_tabs_show_the_tire_on_the_side_and_chainstays_tabs():
     assert not [t for t in _tags(views["seatstays"].items) if t.startswith("RefTire")]
 
 
-def test_page_2_has_the_arcs_and_both_sections_and_page_1_is_unchanged():
+def test_page_2_has_the_arcs_and_both_sections_and_page_1_the_arcs():
     """FR-17: page 2 holds the side view with its arcs and both along views with their
-    sections; the overview (page 1) is the side elevation at 1:N without the tire."""
+    sections; the overview (page 1) is the side elevation at 1:N with the arcs, and has no
+    section; page 3 has no tire."""
     values = {**defaults(), "rear_tire_width": 60.0}
     frame, _ = check(values)
     tags = _tags(page2_view(frame, values).items)
     assert tags.count("RefTire") == 1 and tags.count("RefTireSection") == 2
     streams = pdf_tools.content_streams(make_pdf(frame, values, TODAY))
     assert streams[1].count("/RefTire BMC") == 1 and streams[1].count("/RefTireSection BMC") == 2
-    assert "RefTire" not in streams[0] and "RefTire" not in streams[2]
+    assert "/RefTire BMC" in streams[0] and "RefTireSection" not in streams[0]
+    assert "RefTire" not in streams[2]
 
 
 def test_ref_style_in_the_pdf_and_the_svg_is_018_mm_and_continuous():

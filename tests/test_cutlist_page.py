@@ -108,7 +108,7 @@ def test_pages_one_to_three_unchanged(sheet):
     table = bend_table_view(frame)  # the bend table stands on page 3 of a bent design
     alone = render_pdf([
         overview_page(lambda size: side_view(frame, bb_shell_od=v["bb_shell_od"],
-                                             text_size=size), title),
+                                             text_size=size, tire=v, on_screen=False), title),
         layout_page([page2_view(frame, v)], noted),
         layout_page([*page3_views(frame, v), *([table] if table else [])], noted,
                     second_row(frame))])

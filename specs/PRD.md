@@ -854,7 +854,7 @@ IDs are stable; every test names the requirement it covers.
 - FR-17. One PDF file, four pages **[U]** (overview added 2026-12-02 from a builder's print the
   author supplied):
   - Page 1, overview, NOT 1:1: the side elevation of FR-18, with its dimensions and
-    angles, scaled to fit one landscape A4 page (297 × 210 mm; it prints on Letter with the
+    angles and the rear tire's two arcs (FR-18a), scaled to fit one landscape A4 page (297 × 210 mm; it prints on Letter with the
     printer's fit-to-page, since it is not to scale anyway) **[P]**. Text is 3 mm tall and
     lines keep the FR-21 weights on the paper **[P]**. The page says "Overview - not to scale
     (1:N)", where N is the scale, rounded up to a whole number so the drawing fits **[P]**.
@@ -943,13 +943,13 @@ IDs are stable; every test names the requirement it covers.
   block lists the derived numbers; 3D stay and blade lengths are labelled "Chainstay tube,
   true 3D", "Seat stay tube, true 3D", "Fork blade tube, true 3D" so they cannot be
   confused with the mid-plane CS and Fork dimensions on the drawing.
-- FR-18a. The rear tire in the side view (pages 2, the Side tab; not the overview) **[P]**: the
+- FR-18a. The rear tire in the side view (the overview, page 2 and the Side tab) **[P]**: the
   tire is a torus about the rear axle (axis along y), tube radius w/2, its centre circle of
   radius R - w/2 in the centre plane, R = `rear_wheel_radius`, w = `rear_tire_width`. The side
   view draws its two circles, radius R and R - w, as two `ref` arcs about the rear axle, only in
   the sector ahead of the axle between the chainstay's chord direction (axle to its BB end node)
   and the seat stay's (axle to its top end node), the sector that holds the seat tube and the BB;
-  nothing is drawn outside the rear triangle's sector. Like a dimension line, an arc is broken where it would pass behind a dimension's label, leaving the label's box BREAK_CLEAR clear (FR-18), and the label is taken as the screen enlarges it (FR-28): 9 px tall at a whole-drawing scale of 0.35 px/mm, below the 0.395 to 0.46 the Side tab has for the designs of the label tests, so no label on screen is smaller than the break assumes (`TIRE_FIT_SCALE` in `sabcad.drawing.side`; the gap on paper is wider than it needs to be, which suits a reference line). At the Side tab's whole-drawing view no label is nearer than 2 screen px to a line of the tire, the arcs and the along views' section circles alike **[P]**; the arcs are added after the dimensions are placed, so they move none of them. A tire wider than
+  nothing is drawn outside the rear triangle's sector. The overview (FR-17) draws the same arcs at 1:N and breaks them behind its labels at the size it lays them out for (3 x N mm), with no screen enlargement. Like a dimension line, an arc is broken where it would pass behind a dimension's label, leaving the label's box BREAK_CLEAR clear (FR-18), and the label is taken as the screen enlarges it (FR-28): 9 px tall at a whole-drawing scale of 0.35 px/mm, below the 0.395 to 0.46 the Side tab has for the designs of the label tests, so no label on screen is smaller than the break assumes (`TIRE_FIT_SCALE` in `sabcad.drawing.side`; the gap on paper is wider than it needs to be, which suits a reference line). At the Side tab's whole-drawing view no label is nearer than 2 screen px to a line of the tire, the arcs and the along views' section circles alike **[P]**; the arcs are added after the dimensions are placed, so they move none of them. A tire wider than
   the wheel radius has no inner arc. The tire is never dimensioned, has no dashed outline or
   legend, is not in the STL or the 3D view, and never refuses or warns.
 - FR-19. Page 3, rear triangle details (1:1): the dropout side view, a true-length view of one
