@@ -12,6 +12,11 @@ from sabcad.drawing.svg import combine_views
 from sabcad.model import Frame
 
 
+# Between the views of a tab, more than page 3's 30 mm: labels enlarged on screen (FR-28) reach into
+# the gap, and the browser's glyphs are not the core's estimate.
+TAB_GAP = 60.0
+
+
 def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     """The drawing tabs' views of `frame` (`values`: the design's, for the sizes the Frame does
     not carry), keyed "side", "chainstays", "seatstays":
@@ -29,6 +34,7 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     return {
         "side": View("side", side.items + [Marked("seatstayalong", seat.items)]),
         "chainstays": combine_views([rear["dropout_side"], chainstay_along(frame, side, **sizes),
-                                     rear["chainstay_true"]]),
-        "seatstays": combine_views([rear["seat_stay_true"]], below=second_row(frame)),
+                                     rear["chainstay_true"]], gap=TAB_GAP),
+        "seatstays": combine_views([rear["seat_stay_true"]], below=second_row(frame),
+                                   gap=TAB_GAP),
     }

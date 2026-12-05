@@ -54,6 +54,7 @@ from sabcad.drawing.bends import bend_rows
 from sabcad.drawing.dims import (
     BREAK_CLEAR,
     EXT_GAP,
+    _broken_line,
     angle_dim,
     axle_mark,
     break_dim_lines,
@@ -106,6 +107,9 @@ DIM_GAP = 15.0  # first dimension line this far from the feature it measures
 # Stacked parallel dimension lines this far apart (FR-18): their labels, enlarged on
 # screen at the whole-drawing view (FR-28), still clear each other.
 STACK_STEP = 24.0
+# Stacked dimensions of a bend-plane view: room between the lines for the inner label, enlarged
+# on screen (FR-28), with 4 px (8 mm at 0.49 px per mm) of margin for the browser's own glyphs.
+BEND_STACK = 40.0
 # Room for a label enlarged on screen (FR-28): a label of a stay's true-length view that grows
 # toward a line or the stay keeps this far from it, so that at the whole-drawing view it clears
 # it by 2 px. The label is 9 px tall and the views are shown at 0.49 px per mm or more (the
@@ -115,8 +119,9 @@ STACK_STEP = 24.0
 LABEL_ROOM = 30.0
 # The gap from a dimension line to its label's box in a stay's true-length view. On screen the
 # label's ink is 2 px (4.1 mm at 0.49 px per mm) clear of the line and of the extension
-# lines' ends, which pass the line by EXT_OVERSHOOT (2 mm): 0.875 + gap - 2 >= 4.1.
-TRUE_LABEL_GAP = 6.0
+# lines' ends, which pass the line by EXT_OVERSHOOT (2 mm): 0.875 + gap - 2 >= 4.1; 8 mm keeps
+# 4 px at 0.6 px per mm (the browser's glyphs may differ from the core's estimate).
+TRUE_LABEL_GAP = 8.0
 CLEAR = 3.0  # a dimension kept this far from the BB shell zone
 TRUE_OFFSET = 12.0  # length dimension this far beyond the stay's outline
 ANGLE_RADIUS = 120.0
@@ -129,12 +134,12 @@ STRIP_GAP = 40.0  # a bent stay's bend-plane views this far below its developed 
 TICK_PAST = 3.0  # a developed strip's arc ticks reach this far past the strip's edges [P]
 BEND_DIM_GAP = LABEL_ROOM  # the first bend dimension this far from the curve [P]
 # A bend label is placed to clear every other label, the heading and every line of its view, with
-# the label enlarged to 9 px and 2 px of clear room at the smallest scale the whole-drawing view
+# the label enlarged to 9 px and 4 px of clear room at the smallest scale the whole-drawing view
 # shows a stay's views at (0.49 px per mm today, as LABEL_ROOM; the later tabs show them at 0.60
 # or more), so it clears them at true size too (FR-18, FR-28).
 BEND_FIT_SCALE = 0.49
 BEND_LABEL_SIZE = 9.0 / BEND_FIT_SCALE
-BEND_LABEL_CLEAR = 2.0 / BEND_FIT_SCALE + 0.1
+BEND_LABEL_CLEAR = 4.0 / BEND_FIT_SCALE + 0.1
 JOIN_STUB = 50.0  # a wrap's join view shows this much of the stay before it, and of the ring after [P]
 
 
@@ -571,13 +576,14 @@ def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
                         [Text((0.0, ymax + BEND_DIM_GAP / 2), f"Plane {plane:.0f}°")])]
         here = [(k, bend) for k, bend in bends if bend.plane == plane]
         for j, (k, bend) in enumerate(here):
-            line = ymin - BEND_DIM_GAP - j * STACK_STEP
+            line = ymin - BEND_DIM_GAP - j * BEND_STACK
             block.append(Marked(f"Dim{tag}BendPos{k}", linear_dim(
                 (0.0, 0.0), (bend.pos, 0.0), line, mm_label(bend.pos), direction=(1, 0),
                 gap=TRUE_LABEL_GAP)))
             block.append(Marked(f"Dim{tag}BendOffset{k}", linear_dim(
-                (0.0, 0.0), (bend.pos, bend.offset), BEND_DIM_GAP + j * STACK_STEP,
+                (0.0, 0.0), (bend.pos, bend.offset), BEND_DIM_GAP + j * BEND_STACK,
                 mm_label(bend.offset), direction=(0, 1), gap=TRUE_LABEL_GAP)))
+        block = _clear_offset_labels(block, f"Dim{tag}BendOffset")
         legend = []
         for k, bend in here:
             row = rows[k]
@@ -587,6 +593,25 @@ def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
         block.append(Marked(f"Note{tag}Bend{suffix}", legend))
         blocks.append(block)
     return blocks
+
+
+def _clear_offset_labels(block: list, prefix: str) -> list:
+    """`block` with the extension lines of its offset dimensions (groups `prefix`<k>) broken
+    around every offset label as that label is enlarged on screen (BEND_LABEL_SIZE, FR-28): the
+    stacked dimensions' extension lines run past the inner labels, which are longer than their
+    spans once enlarged (FR-18 breaks them around the label at true size only)."""
+    offsets = [m for m in block if isinstance(m, Marked) and m.tag.startswith(prefix)]
+    labels = [replace(t, size=BEND_LABEL_SIZE) for m in offsets for t in _texts([m])]
+    out = []
+    for m in block:
+        if m in offsets:
+            items = []
+            for it in m.items:
+                horizontal = isinstance(it, Line) and abs(it.a[1] - it.b[1]) < 1e-9
+                items += _broken_line(it, labels) if horizontal else [it]
+            m = replace(m, items=items)
+        out.append(m)
+    return out
 
 
 def _pieces(items) -> list[tuple[Point, Point]]:

@@ -895,9 +895,12 @@ IDs are stable; every test names the requirement it covers.
   This applies to every page and to the on-screen drawings (FR-28).
   In a stay's true-length views (a straight stay's, a bent or wrapped stay's developed strip
   and their bend-plane and wrap views) every label's box keeps clear of every line and arc of
-  its view, its own dimension's lines and extension lines included, by at least 2 screen px at
-  the whole-drawing view (Reset view) of a 1280 × 720 window, and by at least 0.5 mm on paper
-  **[P]**. For that: the label's gap from its dimension line is 6 mm (not 3 mm); a dimension
+  its view, its own dimension's lines and extension lines included, by at least 4 screen px at
+  the whole-drawing view (Reset view) of a 1280 × 720 window (the browser's glyphs may differ
+  from the core's estimate), and by at least 0.5 mm on paper
+  **[P]**. For that: the label's gap from its dimension line is 8 mm (not 3 mm); the stacked
+  offset and position dimensions of a bend-plane view are 40 mm apart, and the extension lines of
+  its offset dimensions are broken around each offset label as enlarged on screen; a dimension
   whose label would grow toward the stay (below a falling stay) is 30 mm from its outline;
   the seat stay's two lengths are 30 mm apart (not 24 mm); a strip's dimensions and its cap
   angle are above it, the cap angle's label on its left, just above the strip; a tilted stay's
@@ -1026,7 +1029,8 @@ IDs are stable; every test names the requirement it covers.
     stations are bare, the O.L.D. "O.L.D. 135.0mm". The length's and the stations' labels stand
     in line with their dimension line, before its dropout end, and the far spacing's past its
     far end, so that a label enlarged on screen (FR-28) grows away from the line and no extension
-    line crosses it; the other labels are beside their lines, 6 mm clear.
+    line crosses it; the other labels are beside their lines, 8 mm clear; the screen tabs hold 60 mm between their
+    views.
   - **Offset.** D is the smallest offset that keeps every item of the view, its dimensions and
     their labels included, at least 30 mm from every item of the side view (segment to segment;
     texts as their boxes), found exactly: each pair of segments forbids one interval of D, and

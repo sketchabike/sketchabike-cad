@@ -37,7 +37,8 @@ ALONG_CLEAR = 30.0  # mm: every item of an along view this far from every item o
 # geometry: the smallest at which every tab's labels clear at its whole-drawing view (FR-28,
 # tests/test_tabs_fit.py).
 ALONG_STEP = 30.0
-ALONG_LABEL_GAP = TRUE_LABEL_GAP  # a label this far from its dimension line or its end
+ALONG_FIRST = 38.0  # mm: the dropout spacing's line this far behind the dropout end, for its label
+ALONG_LABEL_GAP = 10.0  # an in-line label this far from its dimension line's end
 ALONG_LABEL_SIZE = 9.0 / 0.55  # mm: a label's size at the whole-drawing view (9 px at 0.55 px/mm)
 _SLACK = 1e-6  # mm: float noise allowed in the clearance
 _CHUNK = 8  # segments in a run, in the search for D
@@ -157,7 +158,7 @@ def _dim(a: Point, b: Point, offset: float, label: str, finish: bool | None = No
     and would cross the extension lines. The label's middle is on the line at the size it has
     at the whole-drawing view."""
     if finish is None:
-        return linear_dim(a, b, offset, label, gap=ALONG_LABEL_GAP)
+        return linear_dim(a, b, offset, label, gap=TRUE_LABEL_GAP)
     items = linear_dim(a, b, offset, label)[:-1]
     u = _unit(a, b)
     start = _add(a, (-u[1] * offset, u[0] * offset))
@@ -211,7 +212,7 @@ def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Poi
         flow = -direction[1] * d2[0] + direction[0] * d2[1]  # the left normal's d2 component
         return _dim(a, b, (at - (a[0] * d2[0] + a[1] * d2[1])) / flow, label, finish)
 
-    behind = min(along) - ALONG_STEP
+    behind = min(along) - ALONG_FIRST
     back = (-foot * d2[0], -foot * d2[1])  # the feature, behind the dropout node
     nodes_l, nodes_r = (_add(a_l, back), _add(a_r, back))
     for span, name, prefix, p, q in sorted(

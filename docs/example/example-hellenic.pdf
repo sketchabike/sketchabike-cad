@@ -23,7 +23,7 @@ stream
 42.5197 187.0866 l
 s
 BT /F1 8.5039 Tf 56.6929 164.4094 Td (Example Hellenic) Tj ET
-BT /F1 8.5039 Tf 56.6929 147.4016 Td (Date: 2026-12-04) Tj ET
+BT /F1 8.5039 Tf 56.6929 147.4016 Td (Date: 2026-12-05) Tj ET
 BT /F1 8.5039 Tf 56.6929 130.3937 Td (Layout: hellenic) Tj ET
 BT /F1 8.5039 Tf 56.6929 113.3858 Td (Sketch-A-Bike CAD 0.1.0) Tj ET
 /ScaleBar BMC
@@ -1726,7 +1726,7 @@ stream
 42.5197 204.0945 l
 s
 BT /F1 9.9213 Tf 56.6929 180 Td (Example Hellenic) Tj ET
-BT /F1 9.9213 Tf 56.6929 162.9921 Td (Date: 2026-12-04) Tj ET
+BT /F1 9.9213 Tf 56.6929 162.9921 Td (Date: 2026-12-05) Tj ET
 BT /F1 9.9213 Tf 56.6929 145.9843 Td (Layout: hellenic) Tj ET
 BT /F1 9.9213 Tf 56.6929 128.9764 Td (Sketch-A-Bike CAD 0.1.0) Tj ET
 BT /F1 9.9213 Tf 56.6929 60.9449 Td (Stays are drawn centre to centre to the axle; cut them to fit the dropout \(see the dropout view, page 3\).) Tj ET
@@ -3521,7 +3521,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 4507.0866 1689.4488] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
 endobj
 9 0 obj
-<< /Length 55569 >>
+<< /Length 55571 >>
 stream
 0 G 0 g
 0.9921 w [] 0 d
@@ -3531,7 +3531,7 @@ stream
 42.5197 204.0945 l
 s
 BT /F1 9.9213 Tf 56.6929 180 Td (Example Hellenic) Tj ET
-BT /F1 9.9213 Tf 56.6929 162.9921 Td (Date: 2026-12-04) Tj ET
+BT /F1 9.9213 Tf 56.6929 162.9921 Td (Date: 2026-12-05) Tj ET
 BT /F1 9.9213 Tf 56.6929 145.9843 Td (Layout: hellenic) Tj ET
 BT /F1 9.9213 Tf 56.6929 128.9764 Td (Sketch-A-Bike CAD 0.1.0) Tj ET
 BT /F1 9.9213 Tf 56.6929 60.9449 Td (Stays are drawn centre to centre to the axle; cut them to fit the dropout \(see the dropout view, page 3\).) Tj ET
@@ -5860,7 +5860,7 @@ S
 3128.0257 221.3912 m
 3134.951 226.3265 l
 S
-BT /F1 9.9213 Tf 0.986214 -0.165477 0.165477 0.986214 2523.0312 345.7123 Tm (423.0mm) Tj ET
+BT /F1 9.9213 Tf 0.986214 -0.165477 0.165477 0.986214 2523.9693 351.3035 Tm (423.0mm) Tj ET
 EMC
 /DimChainstayAngle BMC
 1968.1847 537.1818 m
@@ -6307,7 +6307,7 @@ S
 4360.6877 1581.0946 m
 4360.1846 1589.5837 l
 S
-BT /F1 9.9213 Tf 0.664032 0.747704 -0.747704 0.664032 3785.0755 966.8282 Tm (581.3mm) Tj ET
+BT /F1 9.9213 Tf 0.664032 0.747704 -0.747704 0.664032 3780.8366 970.5928 Tm (581.3mm) Tj ET
 EMC
 /DimSeatStayTip BMC
 3305.5269 318.5321 m
@@ -6325,7 +6325,7 @@ S
 4297.1035 1637.5635 m
 4296.6003 1646.0525 l
 S
-BT /F1 9.9213 Tf 0.664032 0.747704 -0.747704 0.664032 3715.45 1016.4946 Tm (TIP 581.3mm) Tj ET
+BT /F1 9.9213 Tf 0.664032 0.747704 -0.747704 0.664032 3711.2111 1020.2592 Tm (TIP 581.3mm) Tj ET
 EMC
 /DimSeatStayAngle BMC
 3308.7061 315.7087 m
@@ -6461,7 +6461,7 @@ stream
 42.5197 187.0866 l
 s
 BT /F1 8.5039 Tf 56.6929 164.4094 Td (Example Hellenic) Tj ET
-BT /F1 8.5039 Tf 56.6929 147.4016 Td (Date: 2026-12-04) Tj ET
+BT /F1 8.5039 Tf 56.6929 147.4016 Td (Date: 2026-12-05) Tj ET
 BT /F1 8.5039 Tf 56.6929 130.3937 Td (Layout: hellenic) Tj ET
 BT /F1 8.5039 Tf 56.6929 113.3858 Td (Sketch-A-Bike CAD 0.1.0) Tj ET
 BT /F1 8.5039 Tf 180.5046 164.4094 Td (Stack) Tj ET
@@ -6644,11 +6644,11 @@ xref
 0000033899 00000 n 
 0000070654 00000 n 
 0000070792 00000 n 
-0000126414 00000 n 
-0000126552 00000 n 
-0000134739 00000 n 
+0000126416 00000 n 
+0000126554 00000 n 
+0000134741 00000 n 
 trailer
 << /Size 13 /Root 1 0 R /Info 12 0 R >>
 startxref
-134820
+134822
 %%EOF

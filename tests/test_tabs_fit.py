@@ -8,7 +8,7 @@ import pytest
 from fit import B_BENDS, CASES, frame_of, label_overlaps, near_lines, px_per_mm
 
 from sabcad.drawing.along import chainstay_along, seat_stay_along
-from sabcad.drawing.compose import tab_views
+from sabcad.drawing.compose import TAB_GAP, tab_views
 from sabcad.drawing.rear import rear_views, second_row
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views
@@ -47,10 +47,10 @@ def test_tabs_hold_their_views(name):
     assert [m.tag for m in views["chainstays"].items] == ["dropoutside", "chainstayalong",
                                                           "chainstaytrue"]
     want = combine_views([rear["dropout_side"], chainstay_along(frame, side, **rear_args(values)),
-                          rear["chainstay_true"]])
+                          rear["chainstay_true"]], gap=TAB_GAP)
     assert views["chainstays"] == want
     assert views["seatstays"] == combine_views([rear["seat_stay_true"]],
-                                               below=second_row(frame))
+                                               below=second_row(frame), gap=TAB_GAP)
     assert extra.items == tuple(seat_stay_along(frame, side).items)
 
 
