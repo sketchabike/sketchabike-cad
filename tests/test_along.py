@@ -1,0 +1,333 @@
+# Copyright (C) 2026 Reagen Ward
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""The along-the-stay views (PRD FR-19a): each stay pair drawn square onto its own plane, beside
+the side view. Expected values are worked from the frame's nodes with the plane's definition
+(along = (P - A) . d, across = P_y), never read back from the drawing code; the clearance is
+checked by brute force over every pair of segments.
+"""
+
+import math
+
+import pytest
+from fit import CASES as FIT_CASES
+from fit import frame_of
+from test_side_page import CASES as SIDE_CASES
+
+from sabcad.curves import path_of
+from sabcad.drawing.along import ALONG_CLEAR, chainstay_along, seat_stay_along
+from sabcad.drawing.primitives import (Arc, Circle, Line, Marked, Polyline, Text, View,
+                                       arc_points, text_box)
+from sabcad.drawing.side import side_view
+from sabcad.dropouts import PLATE_LENGTH, plate_mid
+from sabcad.params import defaults
+from sabcad.solve import solve
+from sabcad.tapers import od_at_node
+from sabcad.wrap import tube_wrap
+
+ALL = {f"fit {k}": v for k, v in FIT_CASES.items()}
+ALL.update({f"side {k}": {**defaults(), **v} for k, v in SIDE_CASES.items()})
+# The seat stay offset's range ends (PRD 5.2), as far as a valid design reaches them: -300 and
+# 2000 themselves are refused with the other inputs at their defaults, so the nearest valid
+# offsets, each with the inputs that make room for it.
+ALL["offset low"] = {**defaults(), "seat_stay_offset": -290.0, "seat_tube_extension": 300.0}
+ALL["offset high"] = {**defaults(), "seat_stay_offset": 1950.0, "seat_tube_length": 2000.0,
+                      "seat_tube_extension": 0.0, "top_tube_length": 2000.0}
+ARGS = [pytest.param(name, pair, id=f"{name}|{pair}") for name in ALL
+        for pair in ("seat_stay", "chainstay")]
+_BUILT: dict = {}
+
+
+def built(name):
+    """(values, frame, side view, seat stay view, chainstay view), once per design."""
+    if name not in _BUILT:
+        values = ALL[name]
+        frame = frame_of(values) if name.startswith(("fit", "offset")) else solve(values)
+        side = side_view(frame, bb_shell_od=values["bb_shell_od"])
+        seat = seat_stay_along(frame, side)
+        chain = chainstay_along(frame, side, rear_old=values["rear_old"],
+                                dropout_thickness=values["dropout_thickness"],
+                                bb_shell_od=values["bb_shell_od"],
+                                bb_shell_width=values["bb_shell_width"])
+        _BUILT[name] = (values, frame, side, seat, chain)
+    return _BUILT[name]
+
+
+def marks(items, prefix):
+    return {m.tag: m for m in items if isinstance(m, Marked) and m.tag.startswith(prefix)}
+
+
+def centre_points(m: Marked) -> list:
+    out = []
+    for it in m.items:
+        out += [it.a, it.b] if isinstance(it, Line) else list(it.points)
+    return out
+
+
+class Plane:
+    """The pair's plane, by hand: A the left dropout node, d the unit side-view direction to the
+    far node (V for a wrap-around), n the unit normal on the view's side."""
+
+    def __init__(self, frame, pair):
+        left = next(t for t in frame.tubes if t.name == f"{pair}_l")
+        self.wrap = bool(left.wrap_radius)
+        self.left = left
+        self.a = frame.nodes[left.end]
+        self.far = tube_wrap(frame.nodes, left).corner if self.wrap else frame.nodes[left.start]
+        run = math.hypot(self.far[0] - self.a[0], self.far[2] - self.a[2])
+        self.d = ((self.far[0] - self.a[0]) / run, (self.far[2] - self.a[2]) / run)
+        n = (-self.d[1], self.d[0])
+        up = pair == "seat_stay"  # up and back; chainstays below
+        self.n = n if (n[1] > 0) == up else (-n[0], -n[1])
+
+    def along(self, p):
+        return (p[0] - self.a[0]) * self.d[0] + (p[2] - self.a[2]) * self.d[1]
+
+    def drawn(self, p, anchor, anchor3):
+        """Where the model point p is drawn, given the drawn point `anchor` of the model point
+        anchor3: the plane's map, relative."""
+        k = (self.along(p) - self.along(anchor3))
+        c = anchor3[1] - p[1]
+        return (anchor[0] + k * self.d[0] + c * self.n[0],
+                anchor[1] + k * self.d[1] + c * self.n[1])
+
+
+def ends(view, pair, plane):
+    """(left dropout end, right dropout end, left far end, right far end) of the drawn stays. A
+    wrap-around is one centre line from dropout to dropout; its far ends are the join corners V,
+    which the path rounds off, so they are placed from the drawn dropouts by the plane's map."""
+    if plane.wrap:
+        pts = centre_points(marks(view.items, "Centre")["CentreSeatStayAlongWrap"])
+        dl, dr = pts[-1], pts[0]  # drawn from the far end, as the side view draws it: right first
+        mirror = lambda p: (p[0], -p[1], p[2])  # noqa: E731
+        return (dl, dr, plane.drawn(plane.far, dl, plane.a),
+                plane.drawn(mirror(plane.far), dr, mirror(plane.a)))
+    tag = "SeatStay" if pair == "seat_stay" else "Chainstay"
+    left = centre_points(marks(view.items, "Centre")[f"Centre{tag}AlongL"])
+    right = centre_points(marks(view.items, "Centre")[f"Centre{tag}AlongR"])
+    return left[-1], right[-1], left[0], right[0]
+
+
+def pick(name, pair):
+    values, frame, side, seat, chain = built(name)
+    return values, frame, side, (seat if pair == "seat_stay" else chain), Plane(frame, pair)
+
+
+@pytest.mark.parametrize("name,pair", ARGS)
+def test_axis_parallel_to_side_stay_line(name, pair):
+    """FR-19a: the view's axis, through the midpoints of the dropout ends and of the far ends,
+    is parallel to the side-view stay line."""
+    _, frame, side, view, plane = pick(name, pair)
+    dl, dr, fl, fr = ends(view, pair, plane)
+    mid0 = ((dl[0] + dr[0]) / 2, (dl[1] + dr[1]) / 2)
+    mid1 = ((fl[0] + fr[0]) / 2, (fl[1] + fr[1]) / 2)
+    run = math.dist(mid0, mid1)
+    cross = ((mid1[0] - mid0[0]) * plane.d[1] - (mid1[1] - mid0[1]) * plane.d[0]) / run
+    assert abs(math.asin(max(-1.0, min(1.0, cross)))) < 1e-9
+    assert (mid1[0] - mid0[0]) * plane.d[0] + (mid1[1] - mid0[1]) * plane.d[1] > 0
+
+
+@pytest.mark.parametrize("name,pair", ARGS)
+def test_drawn_chord_is_true(name, pair):
+    """FR-19a: in its plane a stay's chord is true: the drawn centre line's dropout end to far
+    end equals the 3D chord (dropout node to far node, V for a wrap-around), for both stays."""
+    _, frame, side, view, plane = pick(name, pair)
+    dl, dr, fl, fr = ends(view, pair, plane)
+    chord = math.dist(plane.a, plane.far)
+    assert math.dist(dl, fl) == pytest.approx(chord, abs=0.01)
+    assert math.dist(dr, fr) == pytest.approx(chord, abs=0.01)
+
+
+@pytest.mark.parametrize("name,pair", ARGS)
+def test_spacings_true(name, pair):
+    """FR-19a: the drawn distance between the two dropout ends is the stays' spacing there
+    (twice the node's y), and between the far ends is the spacing at the far end
+    (ss_spacing_top, cs_spacing_bb; for a wrap-around, between the join corners)."""
+    _, frame, side, view, plane = pick(name, pair)
+    dl, dr, fl, fr = ends(view, pair, plane)
+    assert math.dist(dl, dr) == pytest.approx(2 * plane.a[1], abs=0.01)
+    far_spacing = frame.numbers["ss_spacing_top" if pair == "seat_stay" else "cs_spacing_bb"]
+    assert math.dist(fl, fr) == pytest.approx(far_spacing, abs=0.01)
+
+
+@pytest.mark.parametrize("name,pair", ARGS)
+def test_left_stay_nearer_the_side_view(name, pair):
+    """FR-19a: the rider's left stay (+y) is drawn nearer the side view (its offset along the
+    view's normal from the side-view stay line is smaller), and the view lies on n's side."""
+    _, frame, side, view, plane = pick(name, pair)
+    dl, dr, fl, fr = ends(view, pair, plane)
+    axle = (plane.a[0], plane.a[2])
+
+    def offset(p):
+        return (p[0] - axle[0]) * plane.n[0] + (p[1] - axle[1]) * plane.n[1]
+
+    assert offset(dl) < offset(dr)
+    assert offset(dl) > 0
+
+
+def _seg_dist(s, t):
+    def point_seg(p, a, b):
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        k = 0.0 if ex == ey == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey)
+                                                   / (ex * ex + ey * ey)))
+        return math.hypot(p[0] - a[0] - k * ex, p[1] - a[1] - k * ey)
+
+    def turn(o, u, w):
+        return (u[0] - o[0]) * (w[1] - o[1]) - (u[1] - o[1]) * (w[0] - o[0])
+
+    if turn(*s, t[0]) * turn(*s, t[1]) < 0 and turn(*t, s[0]) * turn(*t, s[1]) < 0:
+        return 0.0
+    return min(point_seg(s[0], *t), point_seg(s[1], *t), point_seg(t[0], *s),
+               point_seg(t[1], *s))
+
+
+def segments(items):
+    out = []
+    for it in items:
+        if isinstance(it, Marked):
+            out += segments(it.items)
+        elif isinstance(it, Line):
+            out.append((it.a, it.b))
+        elif isinstance(it, Polyline):
+            pts = list(it.points) + ([it.points[0]] if it.closed else [])
+            out += list(zip(pts, pts[1:]))
+        elif isinstance(it, Circle):
+            pts = arc_points(it.centre, it.r, 0, 360)
+            out += list(zip(pts, pts[1:]))
+        elif isinstance(it, Arc):
+            pts = arc_points(it.centre, it.r, it.start_deg, it.end_deg)
+            out += list(zip(pts, pts[1:]))
+        elif isinstance(it, Text):
+            box = text_box(it)
+            out += list(zip(box, box[1:] + box[:1]))
+    return out
+
+
+def min_gap(mine, theirs, shift=(0.0, 0.0)):
+    """The least distance between the two sets of segments, mine moved by `shift`."""
+    best = math.inf
+    boxed = [((min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), (a, b))
+             for a, b in theirs]
+    for a, b in mine:
+        s = ((a[0] + shift[0], a[1] + shift[1]), (b[0] + shift[0], b[1] + shift[1]))
+        x0, y0 = min(s[0][0], s[1][0]) - best, min(s[0][1], s[1][1]) - best
+        x1, y1 = max(s[0][0], s[1][0]) + best, max(s[0][1], s[1][1]) + best
+        for (bx0, by0, bx1, by1), t in boxed:
+            if bx1 < x0 or bx0 > x1 or by1 < y0 or by0 > y1:
+                continue
+            best = min(best, _seg_dist(s, t))
+            x0, y0, x1, y1 = (min(s[0][0], s[1][0]) - best, min(s[0][1], s[1][1]) - best,
+                              max(s[0][0], s[1][0]) + best, max(s[0][1], s[1][1]) + best)
+    return best
+
+
+@pytest.mark.parametrize("name,pair", ARGS)
+def test_clear_of_the_side_view(name, pair):
+    """FR-19a: every item of the view is at least ALONG_CLEAR (30.0) mm from every item of the
+    side view (segment to segment), and the offset D is the smallest that achieves it: moved
+    0.01 mm back toward the side view, some pair is closer."""
+    _, frame, side, view, plane = pick(name, pair)
+    assert ALONG_CLEAR == 30.0
+    mine, theirs = segments(view.items), segments(side.items)
+    assert min_gap(mine, theirs) >= ALONG_CLEAR - 1e-6
+    back = (-0.01 * plane.n[0], -0.01 * plane.n[1])
+    assert min_gap(mine, theirs, back) < ALONG_CLEAR
+
+
+def test_tapered_outline_follows_profile():
+    """FR-21: default stays taper. The edge-to-edge width at a stay's dropout end is its
+    OD there (the taper's), and at the seat stay's far end the tube's own OD."""
+    _, frame, side, seat, chain = built("fit defaults")
+    for view, tag, pair in ((seat, "SeatStay", "seat_stay"), (chain, "Chainstay", "chainstay")):
+        plane = Plane(frame, pair)
+        tube = plane.left
+        pts = [p for m in (marks(view.items, "Outline")[f"Outline{tag}AlongL"],)
+               for p in centre_points(m)]
+        along = sorted(pts, key=lambda p: p[0] * plane.d[0] + p[1] * plane.d[1])
+        assert math.dist(along[0], along[1]) == pytest.approx(
+            od_at_node(frame, tube, tube.end), abs=0.01)
+        if pair == "seat_stay":
+            assert math.dist(along[-1], along[-2]) == pytest.approx(
+                od_at_node(frame, tube, tube.start), abs=0.01)
+    assert od_at_node(frame, plane.left, plane.left.end) < plane.left.od  # it does taper
+
+
+def test_wrap_drawn_whole():
+    """FR-19a: a wrap-around seat stay is one tube, drawn whole with its ring: one centre line
+    from the left dropout end to the right one, and no left or right stay of its own."""
+    _, frame, side, seat, chain = built("fit B wraparound")
+    assert set(marks(seat.items, "Centre")) == {"CentreSeatStayAlongWrap"}
+    assert set(marks(seat.items, "Outline")) == {"OutlineSeatStayAlongWrap"}
+    plane = Plane(frame, "seat_stay")
+    dl, dr, _, _ = ends(seat, "seat_stay", plane)
+    assert math.dist(dl, dr) == pytest.approx(2 * plane.a[1], abs=0.01)
+    pts = centre_points(marks(seat.items, "Centre")["CentreSeatStayAlongWrap"])
+    # the ring lies beyond the join corners, away from the dropouts, in the view's axis
+    ring_far = max((p[0] - dl[0]) * plane.d[0] + (p[1] - dl[1]) * plane.d[1] for p in pts)
+    assert ring_far > math.dist(plane.a, plane.far) * 0.9
+
+
+def test_chainstay_view_has_shell_and_plates():
+    """FR-19: the chainstay view draws both chainstays, the BB shell (bb_shell_width along y by
+    bb_shell_od), and the two dropout plates (PLATE_LENGTH by dropout_thickness, centred
+    plate_mid either side of the plane); no seat stays."""
+    values, frame, side, seat, chain = built("fit defaults")
+    tags = {i.tag for i in chain.items}
+    assert tags == {"CentreChainstayAlongL", "CentreChainstayAlongR", "OutlineChainstayAlongL",
+                    "OutlineChainstayAlongR", "OutlineChainstayAlongBbShell",
+                    "OutlineChainstayAlongDropoutL", "OutlineChainstayAlongDropoutR"}
+    assert not any("SeatStay" in i.tag for i in chain.items)
+    plane = Plane(frame, "chainstay")
+    (shell,) = marks(chain.items, "OutlineChainstayAlongBbShell")[
+        "OutlineChainstayAlongBbShell"].items
+    p = shell.points
+    sides = sorted(math.dist(p[i], p[(i + 1) % 4]) for i in range(4))
+    assert sides == pytest.approx(sorted([values["bb_shell_od"]] * 2
+                                         + [values["bb_shell_width"]] * 2), abs=1e-9)
+    along = [(q[0] - p[0][0]) * plane.d[0] + (q[1] - p[0][1]) * plane.d[1] for q in p]
+    assert max(along) - min(along) == pytest.approx(values["bb_shell_od"], abs=1e-9)
+    centres = []
+    for side_tag in "LR":
+        (plate,) = marks(chain.items, f"OutlineChainstayAlongDropout{side_tag}")[
+            f"OutlineChainstayAlongDropout{side_tag}"].items
+        q = plate.points
+        assert sorted(math.dist(q[i], q[(i + 1) % 4]) for i in range(4)) == pytest.approx(
+            sorted([PLATE_LENGTH] * 2 + [values["dropout_thickness"]] * 2), abs=1e-9)
+        centres.append(((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2))
+    assert math.dist(*centres) == pytest.approx(
+        2 * plate_mid(values["rear_old"], values["dropout_thickness"]), abs=1e-9)
+
+
+@pytest.mark.parametrize("name,pair", [("fit B", "seat_stay"), ("fit B", "chainstay"),
+                                       ("fit B hellenic", "seat_stay"),
+                                       ("fit BENT", "seat_stay"), ("fit BENT", "chainstay"),
+                                       ("fit B wraparound", "seat_stay"),
+                                       ("fit wrap", "seat_stay")])
+def test_bent_stay_is_its_projection(name, pair):
+    """FR-19a: a bent (or wrapped) stay's drawn centre line is its centre line seen in the plane: every point of
+    the drawn centre line is the projection of a point of path_of(...): at (along, across)
+    from the dropout end."""
+    _, frame, side, view, plane = pick(name, pair)
+    assert plane.left.bends or plane.wrap
+    dl, dr, _, _ = ends(view, pair, plane)
+    for tube, anchor, a3 in ((plane.left, dl, plane.a),
+                             *(() if plane.wrap else
+                               ((next(t for t in frame.tubes if t.name == f"{pair}_r"), dr,
+                                 (plane.a[0], -plane.a[1], plane.a[2])),))):
+        path = path_of(frame.nodes, tube)
+        tag = "Wrap" if plane.wrap else tube.name[-1].upper()
+        stem = "SeatStay" if pair == "seat_stay" else "Chainstay"
+        drawn = centre_points(marks(view.items, "Centre")[f"Centre{stem}Along{tag}"])
+
+        def gap(s, p):
+            want = plane.drawn(path.point_at(min(max(s, 0.0), path.length)), anchor, a3)
+            return math.dist(want, p)
+
+        for p in drawn:
+            grid = [path.length * i / 400 for i in range(401)]
+            best = min(grid, key=lambda s: gap(s, p))
+            lo, hi = best - path.length / 400, best + path.length / 400
+            for _ in range(40):  # ternary search for the nearest sample
+                m1, m2 = lo + (hi - lo) / 3, hi - (hi - lo) / 3
+                lo, hi = (lo, m2) if gap(m1, p) < gap(m2, p) else (m1, hi)
+            assert gap((lo + hi) / 2, p) < 0.01

@@ -269,35 +269,43 @@ def _along(points: list[tuple[float, Point]], d: float) -> Point:
 
 
 def _tube_body(frame: Frame, tube, a: Point, b: Point, f0: float = 0.0,
-               f1: float = 1.0, axes: tuple[int, int] = (0, 2), curved: bool = True) -> _Body:
+               f1: float = 1.0, axes: tuple[int, int] = (0, 2), curved: bool = True,
+               project=None, origin: Point = (0.0, 0.0)) -> _Body:
     """The tube drawn from a to b, its projection of the part f0..f1 of the tube (the
     fractions of sabcad.tapers.outline_profile), with its profile when it tapers. A bent tube
     (when `curved`) is drawn along its centre line seen along the axis not in `axes` (0, 2:
     the side, 0, 1: the plan), from a (its far node) to b (its dropout node); else, or when
-    not `curved`, along the line from a to b, with its profile along its developed length."""
+    not `curved`, along the line from a to b, with its profile along its developed length.
+    Given `project` (a linear map of a 3D point or direction to 2D, moved by -`origin`), it
+    replaces `axes`: the bent or wrapped tube is drawn through it, a wrap whole."""
     from sabcad.tapers import outline_profile
     if tube.wrap_radius and curved:
-        return _wrap_body(frame, tube, axes)
+        return _wrap_body(frame, tube, axes, project, origin)
     profile = outline_profile(frame, tube, f0, f1)
     if tube.bends and curved:
         path = path_of(frame.nodes, tube)
         scaled = None if profile is None else [(f * path.length, od / 2) for f, od in profile]
-        return _Curved.of(path, lambda v: (v[axes[0]], v[axes[1]]), tube.od / 2, scaled)
+        return _Curved.of(path, project or (lambda v: (v[axes[0]], v[axes[1]])), tube.od / 2,
+                          scaled, origin=origin)
     length = math.dist(a, b)
     return _Body(a, b, tube.od / 2,
                  None if profile is None else [(f * length, od / 2) for f, od in profile])
 
 
-def _wrap_body(frame: Frame, tube, axes: tuple[int, int]) -> _Curved:
+def _wrap_body(frame: Frame, tube, axes: tuple[int, int], project=None,
+               origin: Point = (0.0, 0.0)) -> _Curved:
     """A wrap-around seat stay (sabcad.wrap) seen along the axis not in `axes`: in the side
     view (0, 2) its first half, the stay, the join and half the ring (`wrap.half_path`), from
     the tube's far end, the ring's front, to its dropout node; the other half, mirrored, lies
     over it. In the plan (0, 1) the whole tube, the two halves being apart there. The profile
-    is the tube's: the taper at each dropout end, and the large diameter between."""
+    is the tube's: the taper at each dropout end, and the large diameter between. Seen
+    through `project` (see _tube_body), the whole tube."""
     from sabcad.tapers import radii_along
-    path = path_of(frame.nodes, tube) if axes == (0, 1) else half_path(frame.nodes, tube)
+    whole = project is not None or axes == (0, 1)
+    path = path_of(frame.nodes, tube) if whole else half_path(frame.nodes, tube)
     profile = radii_along(frame, tube, 0.0, path.length)
-    return _Curved.of(path, lambda v: (v[axes[0]], v[axes[1]]), tube.od / 2, profile)
+    return _Curved.of(path, project or (lambda v: (v[axes[0]], v[axes[1]])), tube.od / 2,
+                      profile, origin=origin)
 
 
 def _wrap_cap(body: _Curved) -> Polyline:

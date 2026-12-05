@@ -983,6 +983,34 @@ IDs are stable; every test names the requirement it covers.
   - the strip (and the table, on the page) go in a second row under the other views, since
     the whole wrap is a metre or more long; the Rear tab does the same. No other design's
     layout changes.
+- FR-19a. The stays along themselves: each stay pair drawn square onto its own plane, beside the
+  side view, so that the stays' lengths and spacings are true. **[P]**
+  - **Plane.** A pair mirrors itself across the centre plane, so its two chords are coplanar.
+    The plane holds the pair's side-view stay line (the dropout node to the far node) and the y
+    axis. The far node is `ss_top_l` / `ss_top_r` for the seat stays, `cs_bb_l` / `cs_bb_r` for
+    the chainstays; for a wrap-around seat stay (FR-5a) it is the join's corner V
+    (`sabcad.wrap`) and its mirror.
+  - **Projection.** With A the left dropout node and d = (dx, 0, dz) the unit side-view
+    direction of the stay line (to V for a wrap-around), a model point P is drawn at
+    `A_side + ((P - A) . d) d2 + (D + (Y0 - P_y)) n`: its distance along the stay line is
+    `(P - A) . d`, its distance across is P_y, at true scale. d2 = (dx, dz) is d in the side
+    view, n the unit normal to it on the view's side, Y0 the left dropout node's y, and D the
+    offset below. The view's axis is parallel to the side-view stay line, and a stay's chord,
+    its length and the spacings between the stays at each end are drawn true.
+  - **Orientation.** The seat stay view is above and behind the side view's seat stay line
+    (n up and back, away from the rear wheel); the chainstay view is below the chainstay line
+    (n down). The rider's left stay (+y) is drawn nearer the side view (first-angle
+    projection, as the plan of FR-19 does).
+  - **Content.** Both stays' centre lines and edges at the outside diameter, following the taper
+    profile (FR-21). A bent stay is its projection: its centre line and edges as the curve
+    seen in the plane. A wrap-around seat stay is drawn whole, ring included, as the plan of
+    FR-19 draws it. The stays' ends are as the plan draws them, with no seat tube, top tube or
+    cap detail. The chainstay view also draws the BB shell (a rectangle, `bb_shell_width` along
+    y by `bb_shell_od` across the stays) and the two dropout plates (FR-19's 40 mm symbol, its
+    thickness `dropout_thickness`, centred at the plate's mid-plane), and no seat stay; the
+    seat stay view draws the seat stays only.
+  - **Offset.** D is the smallest offset that keeps every item of the view at least 30 mm from
+    every item of the side view (segment to segment; texts as their boxes).
 - FR-20. Every 1:1 page (pages 2 and 3; the overview per FR-17, the cut list per FR-35) carries a 100 mm scale-check ruler, the note "Print at 100 % / actual
   size", and a title block: design name, date, layout, the product name and tool version, and the derived numbers. **[P]**
   The title block's fourth line reads `Sketch-A-Bike CAD <version>` (for example
