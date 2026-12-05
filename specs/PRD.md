@@ -762,7 +762,7 @@ IDs are stable; every test names the requirement it covers.
   public release. If that release comes first, the migration adds `plate` at both ends,
   which reproduces version 3 exactly **[P]**. Version 5 adds the 24 taper inputs (5.2). A
   version-4 file is migrated by the core (and so in the browser): for each tube it gains
-  `<t>_taper_end` = the tube's default end, `<t>_taper_od` = the file's `<t>_od` and
+  `<t>_taper_end` = the end the tube had when format 5 was current (`MIGRATION_FILLS[5]`), `<t>_taper_od` = the file's `<t>_od` and
   `<t>_taper_length` = 0, so it solves, draws and builds as before, and saves as version 5 (then, below, 6).
   **Every migration fills an added input with the value it had when that format was current,
   never with today's default**, so changing a default never reshapes a saved design. The

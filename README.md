@@ -153,6 +153,9 @@ numbers are defined in section 5.3. Three sets of inputs need a word:
   43.6 mm with the defaults) is refused: "Seat stay overlap must be at most 43.6 mm, so each
   seat stay overlaps the seat tube it joins by at least 1 mm on the tube's far side
   (ss_overlap, seat_tube_od, seat_stay_od)." A Hellenic names the top tube and `top_tube_od`.
+  On the default design the seat stays bow outward, so a large overlap brings them too close
+  together between the bends: from about 13.9 mm up it is refused with "The seat stays pass G
+  mm apart ... they need at least N mm" (set the seat stay bend offsets to 0 to go further).
 - **The dropout styles**, two choices, described next.
 
 ### Dropouts
@@ -316,8 +319,9 @@ are out of date.
 This is the first release.
 
 - Builder dimensions in only; stack and reach are derived, not inputs.
-- Straight fork blades, raked at the crown; stays that taper at the dropout end by default
-  (every tube's taper can be set).
+- Fork blades are raked at the crown; the default design curves its stays and fork blades
+  (each tube takes up to two bends, or none), and its stays taper at the dropout end (every
+  tube's taper can be set).
 - Dropouts are simple, visualisation-grade shapes from guessed constants, not a specification:
   four rear and two front styles, with more to come.
 - Tubes in the 3D model run on their centre lines. Where a tube joins another (the stays, seat

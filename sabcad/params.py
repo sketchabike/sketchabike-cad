@@ -232,9 +232,14 @@ _FROZEN_BENDS = {
 }
 MIGRATION_FILLS: dict[int, dict[str, float | str]] = {
     5: {
-        name: value
-        for tube, ends in TAPER_ENDS.items()
-        for name, value in ((f"{tube}_taper_end", ends[0][0]), (f"{tube}_taper_length", 0.0))
+        "top_tube_taper_end": "head", "top_tube_taper_length": 0.0,
+        "down_tube_taper_end": "bb", "down_tube_taper_length": 0.0,
+        "seat_tube_taper_end": "bb", "seat_tube_taper_length": 0.0,
+        "chainstay_taper_end": "dropout", "chainstay_taper_length": 0.0,
+        "seat_stay_taper_end": "dropout", "seat_stay_taper_length": 0.0,
+        "fork_blade_taper_end": "dropout", "fork_blade_taper_length": 0.0,
+        "steerer_taper_end": "crown", "steerer_taper_length": 0.0,
+        "head_tube_taper_end": "bottom", "head_tube_taper_length": 0.0,
     },
     6: {
         f"{tube}_bend{k}_{what}": value

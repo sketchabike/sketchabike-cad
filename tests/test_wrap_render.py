@@ -30,6 +30,7 @@ from sabcad.drawing.rear import rear_views
 from sabcad.drawing.sheet import make_pdf, title_numbers
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import view_svg
+from sabcad.params import defaults
 from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.validate import check
@@ -94,12 +95,13 @@ def frustum(h, d1, d2):
 # ---- every output builds, for every wrap design ---------------------------------------------
 
 
+@pytest.mark.parametrize("base", [defaults, straight_defaults])
 @pytest.mark.parametrize("name", list(DESIGNS))
-def test_every_output_builds(name, tmp_path):
+def test_every_output_builds(name, base, tmp_path):
     """FR-5a, FR-12, FR-17, FR-35: a valid wrap design, the defaults with Wrap-around among
     them, makes the four-page PDF, a checked STL, the cut list and its CSV, and the side
     and rear views, with no error."""
-    values = dict(straight_defaults(), **DESIGNS[name])
+    values = dict(base(), **DESIGNS[name])
     frame, problems = check(values)
     assert problems == [] and frame.warnings == ()
     pdf = tmp_path / "wrap.pdf"

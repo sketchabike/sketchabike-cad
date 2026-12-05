@@ -72,8 +72,8 @@ def _check_values(values) -> list[str]:
 
 
 def _migrate_v4(values):
-    """A version-4 file's values as version 5: every tube straight, that is, its default
-    tapered end, its own outside diameter at the end and a taper length of 0 (FR-13). A key
+    """A version-4 file's values as version 5: every tube straight, that is, the tapered end
+    that tube had when format 5 was current (MIGRATION_FILLS[5]), its own outside diameter at the end and a taper length of 0 (FR-13). A key
     version 5 added is left as it is: from_json reports it. Anything else wrong is
     _check_values' to report."""
     if not isinstance(values, dict):

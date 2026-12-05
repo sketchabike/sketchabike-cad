@@ -15,6 +15,7 @@ from sabcad.drawing.compose import SCREEN_MARGIN, screen_margin, tab_views
 from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.svg import view_svg
 from sabcad.model import warning_line
+from sabcad.params import defaults
 from straight import straight_defaults
 from sabcad.validate import Problem, check, safe_name
 from sabcad.numbers import INVALID_HEADING, numbers_text
@@ -67,13 +68,14 @@ def test_update_defaults_numbers(tmp_path):
         assert reply[f"{tab}_svg"] == view_svg(view, margin=screen_margin(view)), tab
 
 
-def test_screen_margin(tmp_path):
+@pytest.mark.parametrize("base", [defaults, straight_defaults])
+def test_screen_margin(tmp_path, base):
     """FR-28: the page's drawings have a margin around the drawing (the PDF's margins are
     separate): each viewBox is its view's bounding box grown on every side by screen_margin, the
     smallest margin, at least 25 mm, that holds every label enlarged to 9 px at the whole view."""
     import xml.etree.ElementTree as ET
     assert SCREEN_MARGIN == 25.0
-    v = straight_defaults()
+    v = base()
     frame, _ = check(v)
     reply = run(tmp_path, op="update", values=v)
     for tab, view in tab_views(frame, v).items():

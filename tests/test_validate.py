@@ -22,7 +22,7 @@ from sabcad.dropouts import (
 )
 from sabcad.layouts import LAYOUTS
 from sabcad.model import DesignWarning, Frame
-from sabcad.params import PARAMS
+from sabcad.params import PARAMS, defaults
 from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.stay_tops import TipCause, TipUndefined
@@ -55,11 +55,13 @@ def _assert_names(problems, *names):
 
 
 def test_valid_defaults():
-    """FR-5: valid input gives a Frame and no problems (both layouts)."""
-    for layout in ("diamond", "hellenic"):
-        frame, problems = check(dict(straight_defaults(), layout=layout))
-        assert problems == []
-        assert isinstance(frame, Frame)
+    """FR-5: valid input gives a Frame and no problems (both layouts), for the curved default
+    and for the straight design."""
+    for base in (defaults(), straight_defaults()):
+        for layout in ("diamond", "hellenic"):
+            frame, problems = check(dict(base, layout=layout))
+            assert problems == []
+            assert isinstance(frame, Frame)
 
 
 def test_non_positive_length():
@@ -545,7 +547,7 @@ def test_design_name_unusable(name):
 
 def test_design_name_dash_is_usable():
     """FR-15c: "-" survives sanitising, so a name of only '-' is usable."""
-    frame, problems = check(dict(straight_defaults(), design_name="-"))
+    frame, problems = check(dict(defaults(), design_name="-"))
     assert problems == [] and frame is not None
 
 
@@ -585,7 +587,7 @@ def test_dropout_style_must_be_a_choice():
         (("front_dropout",), "Front dropout must be one of vertical, plate (front_dropout).")]
     for rear in ("vertical_hanger", "vertical", "track", "plate"):
         for front in ("vertical", "plate"):
-            assert validate(dict(straight_defaults(), rear_dropout=rear, front_dropout=front)) == []
+            assert validate(dict(defaults(), rear_dropout=rear, front_dropout=front)) == []
 
 
 def test_missing_parameter():
@@ -597,7 +599,8 @@ def test_missing_parameter():
 
 
 def test_defaults_valid():
-    """FR-5: the defaults pass validation."""
+    """FR-5: the defaults pass validation, curved and straight."""
+    assert validate(defaults()) == []
     assert validate(straight_defaults()) == []
 
 
