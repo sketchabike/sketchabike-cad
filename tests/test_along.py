@@ -16,6 +16,7 @@ from fit import CASES as FIT_CASES
 from fit import frame_of, texts
 from data.reference_frames import HW1
 from test_side_page import CASES as SIDE_CASES
+from straight import straight_defaults
 from test_strip_label import clearance
 
 from sabcad.curves import path_of
@@ -32,11 +33,13 @@ from sabcad.wrap import tube_wrap
 
 ALL = {f"fit {k}": v for k, v in FIT_CASES.items()}
 ALL.update({f"side {k}": {**defaults(), **v} for k, v in SIDE_CASES.items()})
+# Straight stays: a design with no bends, so no station dimensions (FR-19a).
+ALL["straight"] = straight_defaults()
 # The seat stay offset's range ends (PRD 5.2), as far as a valid design reaches them: -300 and
 # 2000 themselves are refused with the other inputs at their defaults, so the nearest valid
 # offsets, each with the inputs that make room for it.
-ALL["offset low"] = {**defaults(), "seat_stay_offset": -290.0, "seat_tube_extension": 300.0}
-ALL["offset high"] = {**defaults(), "seat_stay_offset": 1950.0, "seat_tube_length": 2000.0,
+ALL["offset low"] = {**straight_defaults(), "seat_stay_offset": -290.0, "seat_tube_extension": 300.0}
+ALL["offset high"] = {**straight_defaults(), "seat_stay_offset": 1950.0, "seat_tube_length": 2000.0,
                       "seat_tube_extension": 0.0, "top_tube_length": 2000.0}
 ARGS = [pytest.param(name, pair, id=f"{name}|{pair}") for name in ALL
         for pair in ("seat_stay", "chainstay")]
@@ -276,7 +279,7 @@ def test_chainstay_view_has_shell_and_plates():
     """FR-19: the chainstay view draws both chainstays, the BB shell (bb_shell_width along y by
     bb_shell_od), and the two dropout plates (PLATE_LENGTH by dropout_thickness, centred
     plate_mid either side of the plane); no seat stays."""
-    values, frame, side, seat, chain = built("fit defaults")
+    values, frame, side, seat, chain = built("straight")
     tags = {i.tag for i in chain.items if not i.tag.startswith("Dim")}
     assert {i.tag for i in chain.items if i.tag.startswith("Dim")} == {
         "DimChainstayAlongLength", "DimChainstayAlongSpacingDropout",

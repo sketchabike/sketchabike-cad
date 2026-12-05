@@ -13,7 +13,7 @@ import pytest
 from data.reference_frames import HW1, HW2
 from sabcad.model import DesignWarning
 from sabcad.numbers import warnings_text
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.validate import check
 
 HW_OVERHANG = DesignWarning(
@@ -23,7 +23,7 @@ HW_OVERHANG = DesignWarning(
 # reached with the other defaults: spacing 86.49 mm). Each chainstay's whole joint on the
 # shell then lies past the face plane, so the stay does not touch the shell. Such a design is
 # allowed with the same warning, not refused.
-FLOATING = dict(defaults(), chainstay_od=19.0, cs_inset_bb=-20.0)
+FLOATING = dict(straight_defaults(), chainstay_od=19.0, cs_inset_bb=-20.0)
 FLOATING_OVERHANG = DesignWarning(
     ("cs_inset_bb",), "Chainstays overhang the BB shell faces by 20.00 mm (cs_inset_bb).")
 
@@ -32,11 +32,11 @@ def test_warning_threshold():
     """FR-5: an inset below zero overhangs the shell faces and is warned, not refused: at
     -0.01 the warning names 0.01 mm and the input. Exactly flush (0) and the default inset
     (0.5) give no warning."""
-    assert defaults()["cs_inset_bb"] == 0.5
+    assert straight_defaults()["cs_inset_bb"] == 0.5
     for inset in (0.0, 0.5):
-        frame, problems = check(dict(defaults(), cs_inset_bb=inset))
+        frame, problems = check(dict(straight_defaults(), cs_inset_bb=inset))
         assert problems == [] and frame.warnings == (), inset
-    frame, problems = check(dict(defaults(), cs_inset_bb=-0.01))
+    frame, problems = check(dict(straight_defaults(), cs_inset_bb=-0.01))
     assert problems == []
     assert frame.warnings == (DesignWarning(
         ("cs_inset_bb",), "Chainstays overhang the BB shell faces by 0.01 mm (cs_inset_bb)."),)
@@ -57,7 +57,7 @@ def test_warnings_text():
     frame, _ = check(dict(HW1["values"]))
     assert warnings_text(frame) == ("Warning: Chainstays overhang the BB shell faces by "
                                     "2.98 mm (cs_inset_bb).")
-    frame, _ = check(defaults())
+    frame, _ = check(straight_defaults())
     assert warnings_text(frame) == ""
     frame, problems = check(dict(HW1["values"], head_angle=95.0))
     assert frame is None and problems
@@ -134,7 +134,7 @@ def _cross(by: str) -> DesignWarning:
 
 
 def _warnings(**changes) -> tuple[DesignWarning, ...]:
-    frame, problems = check(dict(defaults(), **changes))
+    frame, problems = check(dict(straight_defaults(), **changes))
     assert problems == [], problems
     return frame.warnings
 

@@ -36,6 +36,7 @@ from sabcad.design_io import FORMAT_VERSION, to_json
 from sabcad.drawing.sheet import make_pdf
 from sabcad.model import warning_line
 from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.validate import check, safe_name
 from sabcad_3d.stl import check_stl
 
@@ -271,7 +272,8 @@ def test_pdf_with_two_warnings(page, site, tmp_path):
     overlapping the seat tube 15 mm), downloads its PDF, not "Internal error": each of its
     four pages carries both warning lines (Poppler reads them), and it is the core's
     `make_pdf` for the same values and date, byte for byte."""
-    values = {**defaults(), "ss_top_style": "butted", "ss_overlap": 15.0}
+    # Straight stays: the default's bent seat stays pinch at this overlap (a refusal).
+    values = {**straight_defaults(), "ss_top_style": "butted", "ss_overlap": 15.0}
     frame, problems = check(values)
     assert problems == []
     lines = [warning_line(w.message) for w in frame.warnings]

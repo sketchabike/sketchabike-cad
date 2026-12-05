@@ -227,10 +227,17 @@ and point k = 1, 2, four inputs, 24 in all:
 
 | Input | Label | Range | Default |
 |---|---|---|---|
-| `<t>_bend<k>_pos` | "<Tube> bend <k> position" | 20-1000 mm | chainstay 150 / 250; seat stay 250 / 400; fork blade 60 / 150 |
-| `<t>_bend<k>_offset` | "<Tube> bend <k> offset" | -80-80 mm | 0 |
+| `<t>_bend<k>_pos` | "<Tube> bend <k> position" | 20-1000 mm | chainstay 200 / 330; seat stay 250 / 380; fork blade 150 / 150 |
+| `<t>_bend<k>_offset` | "<Tube> bend <k> offset" | -80-80 mm | chainstay 20 / 22; seat stay 16 / 10; fork blade -22 / 0 |
 | `<t>_bend<k>_plane` | "<Tube> bend <k> plane" | 0-180 deg | chainstay and seat stay 0; fork blade 90 |
-| `<t>_bend<k>_radius` | "<Tube> bend <k> radius" | 20-1000 mm | 150 |
+| `<t>_bend<k>_radius` | "<Tube> bend <k> radius" | 20-1000 mm | chainstay and seat stay 300; fork blade 250 / 150 |
+
+The defaults show the curves off: the stays bow outward in plan, enough to clear a 60 mm rear
+tyre, and the fork blade sweeps forward in its lower part. They move no node, so the frame's
+numbers (stack, reach, wheelbase, bottom bracket height, trail, top tube) are those of straight
+tubes, and the defaults give no refusal and no design warning (also with a wrap-around top;
+a butted top keeps its real overlap warning). A bend input's default is not what a migration
+fills (FR-13).
 
 The tube's chord runs from its dropout node (`Tube.end`) to its far node (`Tube.start`). Point
 k is the point at `pos` mm from the dropout node along the chord, moved by `offset` mm along
@@ -757,10 +764,16 @@ IDs are stable; every test names the requirement it covers.
   version-4 file is migrated by the core (and so in the browser): for each tube it gains
   `<t>_taper_end` = the tube's default end, `<t>_taper_od` = the file's `<t>_od` and
   `<t>_taper_length` = 0, so it solves, draws and builds as before, and saves as version 5 (then, below, 6).
+  **Every migration fills an added input with the value it had when that format was current,
+  never with today's default**, so changing a default never reshapes a saved design. The
+  fills are one frozen table (`sabcad.params.MIGRATION_FILLS`, keyed by the format that
+  added the input), which the core's migrations and the page's upgrade of an old autosave
+  both read (the page gets it in `params.json`).
   Version 6 adds the 24 bend inputs (5.2). A
   version-5 file is migrated by the core (and so in the browser): it gains every bend key at
-  its default (offsets 0, so every tube is straight), solves, draws and builds as before, and
-  saves as version 6. A version-4 file migrates 4 to 5 to 6, in that order. A version-5 file
+  its format-6 value (offsets 0, so every tube is straight; positions chainstay 150 / 250,
+  seat stay 250 / 400, fork blade 60 / 150; planes 0, 0, 90; every radius 150), solves, draws
+  and builds as before, and saves as version 6. A version-4 file migrates 4 to 5 to 6, in that order. A version-5 file
   that already carries a bend key, and a version-4 file that carries a taper or a bend key,
   report each as an unknown key.
   Version 7 adds `ss_wrap_radius` (5.2). A version-6 file is migrated by the core (and so in
@@ -1282,9 +1295,10 @@ from a link with nothing to install.
     of its format. Format 4 (every input but the Tapers and Curves groups') gets the tapers
     (each tube straight, its end diameter its stored outside diameter), then the curves.
     Format 5 (every input but the Curves group's) gets the curves: every bend input at its
-    default, offsets 0, so every tube is straight. Format 6 (every input but `ss_wrap_radius`)
-    gets `ss_wrap_radius` at its default (30). The key names and defaults come from the
-    input groups of `params.json`, not from a list in the page. Each upgrade equals the
+    format-6 value, offsets 0, so every tube is straight. Format 6 (every input but
+    `ss_wrap_radius`) gets `ss_wrap_radius` = 30. The key names come from the input groups
+    of `params.json` and the values from its `migration_fills` (the core's frozen table,
+    FR-13), never from the defaults, not from a list in the page. Each upgrade equals the
     core's migration (`sabcad.design_io`) of the same values **[P]**. Any other set that fails
     the format check is dropped with the note, as above.
   - Values typed while the engine loads are never replaced by the restore, because the

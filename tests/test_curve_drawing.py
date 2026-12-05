@@ -26,7 +26,7 @@ from sabcad.drawing.bends import bend_table_view
 from sabcad.drawing.rear import rear_views
 from sabcad.drawing.sheet import make_pdf, title_numbers
 from sabcad.drawing.side import side_view
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.tapers import od_along
 
@@ -49,7 +49,7 @@ CASES = {"chainstay plan bend": CS, "chainstay s bend": CS2, "seat stay": SS, "f
 
 
 def make(**changes):
-    values = dict(defaults(), **changes)
+    values = dict(straight_defaults(), **changes)
     return solve(values), values
 
 

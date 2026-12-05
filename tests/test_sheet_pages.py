@@ -21,11 +21,12 @@ from sabcad.drawing.sheet import make_pdf
 from sabcad.params import defaults
 from sabcad.pdf.page import MARGIN, MIN_TITLE_HEIGHT
 from sabcad.solve import solve
+from straight import straight_defaults
 
 TODAY = "2026-12-01"
 PT = 72 / 25.4
 
-# SHA-256 of page 1's content stream for the defaults on TODAY, rendered before the switch.
+# SHA-256 of page 1's content stream for the straight defaults on TODAY, rendered before the switch.
 PAGE_1_DIGEST = "6d7eca59b44e29c38eb46d3cb97ab3f9ebeca111bc8ad7f1cf428f4d36cb18af"
 # What only the plan drew: the BB shell outline, O.L.D., the chainstay spacing at the BB and the
 # seat stay spacing at the top.
@@ -45,8 +46,9 @@ def _tags(stream):
 
 
 def test_pdf_pages():
-    """FR-17: four pages; page 1, the overview, is byte for byte what it was."""
-    values = defaults()
+    """FR-17: four pages; page 1, the overview, is byte for byte what it was, on the design the
+    digest was recorded on (the defaults with straight stays and blades)."""
+    values = straight_defaults()
     streams = pdf_tools.content_streams(make_pdf(solve(values), values, TODAY))
     assert len(streams) == 4
     assert hashlib.sha256(streams[0].encode("latin-1")).hexdigest() == PAGE_1_DIGEST

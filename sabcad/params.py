@@ -125,9 +125,16 @@ _TAPERS = tuple(p for tube, label, od, _ in _SIZES for p in _taper(tube, label, 
 # plane). One input set drives both sides; plane 0 is plan-outward, 90 is side-view up (for a
 # blade, along its rake), so a blade bends in its side plane by default.
 BENDABLE: dict[str, tuple[str, tuple[float, float], float]] = {
-    "chainstay": ("Chainstay", (150.0, 250.0), 0.0),
-    "seat_stay": ("Seat stay", (250.0, 400.0), 0.0),
-    "fork_blade": ("Fork blade", (60.0, 150.0), 90.0),
+    "chainstay": ("Chainstay", (200.0, 330.0), 0.0),
+    "seat_stay": ("Seat stay", (250.0, 380.0), 0.0),
+    "fork_blade": ("Fork blade", (150.0, 150.0), 90.0),
+}
+# The default offset and radius of bend 1 and 2 of each tube (mm): the stays bow outward to
+# clear a 60 mm rear tyre, the fork blade sweeps forward in its lower part (PRD 5.2).
+_BEND_DEFAULTS: dict[str, tuple[tuple[float, float], tuple[float, float]]] = {
+    "chainstay": ((20.0, 300.0), (22.0, 300.0)),
+    "seat_stay": ((16.0, 300.0), (10.0, 300.0)),
+    "fork_blade": ((-22.0, 250.0), (0.0, 150.0)),
 }
 
 
@@ -135,16 +142,17 @@ def _bends(tube, label, positions, plane):
     """A tube's two bend points, four inputs each: position along the chord from the dropout
     end, offset from the chord (0: no bend there), the plane of the offset and the radius of
     the arc at the bend."""
+    defaults = _BEND_DEFAULTS[tube]
     return tuple(
         p for k, pos in enumerate(positions, 1) for p in (
             Param(f"{tube}_bend{k}_pos", f"{label} bend {k} position", "mm", pos, 20, 1000,
                   STEP, "Curves"),
-            Param(f"{tube}_bend{k}_offset", f"{label} bend {k} offset", "mm", 0.0, -80, 80,
-                  STEP, "Curves"),
+            Param(f"{tube}_bend{k}_offset", f"{label} bend {k} offset", "mm",
+                  defaults[k - 1][0], -80, 80, STEP, "Curves"),
             Param(f"{tube}_bend{k}_plane", f"{label} bend {k} plane", "deg", plane, 0, 180,
                   STEP, "Curves"),
-            Param(f"{tube}_bend{k}_radius", f"{label} bend {k} radius", "mm", 150.0, 20, 1000,
-                  STEP, "Curves"),
+            Param(f"{tube}_bend{k}_radius", f"{label} bend {k} radius", "mm",
+                  defaults[k - 1][1], 20, 1000, STEP, "Curves"),
         ))
 
 
@@ -212,6 +220,30 @@ PARAMS: tuple[Param, ...] = (
 )
 
 _BY_NAME = {p.name: p for p in PARAMS}
+
+# FR-13: what a migration fills an input with, keyed by the format that added it: the value the
+# input had when that format was current, frozen here whatever its default is today, so a
+# saved design keeps its shape when a default changes. Never read a default for a fill. The
+# taper end diameter is not in the table: a migration copies the tube's own diameter.
+_FROZEN_BENDS = {
+    "chainstay": ((150.0, 250.0), 0.0),
+    "seat_stay": ((250.0, 400.0), 0.0),
+    "fork_blade": ((60.0, 150.0), 90.0),
+}
+MIGRATION_FILLS: dict[int, dict[str, float | str]] = {
+    5: {
+        name: value
+        for tube, ends in TAPER_ENDS.items()
+        for name, value in ((f"{tube}_taper_end", ends[0][0]), (f"{tube}_taper_length", 0.0))
+    },
+    6: {
+        f"{tube}_bend{k}_{what}": value
+        for tube, (positions, plane) in _FROZEN_BENDS.items()
+        for k, pos in enumerate(positions, 1)
+        for what, value in (("pos", pos), ("offset", 0.0), ("plane", plane), ("radius", 150.0))
+    },
+    7: {"ss_wrap_radius": 30.0},
+}
 
 
 def defaults() -> dict[str, float | str]:

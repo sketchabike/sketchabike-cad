@@ -24,6 +24,7 @@ from playwright.sync_api import expect
 from test_3d import VIEW, open_3d, wait_model
 from test_files import load, shown
 from test_form import core_side_svg, dom_items, svg_items
+from straight import STRAIGHT_CURVES as FROZEN_CURVES
 
 from sabcad.design_io import from_json, to_json
 from sabcad.params import PARAMS, defaults
@@ -40,6 +41,8 @@ ROWS = "#group-curves .curve-row"
 SIDE = "#view-side svg"
 OPEN = "#group-curves > summary"
 BLADE_BEND = {"fork_blade_bend1_offset": 12.0}  # a bend in the side plane (the default plane)
+# A second blade bend, which the default design does not have: its 3D model gains arcs.
+BLADE_BEND_2 = {"fork_blade_bend2_pos": 300.0, "fork_blade_bend2_offset": 12.0}
 
 
 def side(page) -> list:
@@ -127,9 +130,9 @@ def test_curves_numbers_fit_when_open(page, site, context_options):
 
 @pytest.mark.webgl
 def test_editing_a_bend_changes_drawing_and_3d(page, site):
-    """FR-28, FR-29: a fork blade bend 1 offset of 12 changes the Side drawing (it is the
-    core's for those values) and the 3D model (a new model of that update, with more
-    triangles)."""
+    """FR-28, FR-29: giving the fork blade a second bend (position 300, offset 12) changes the
+    Side drawing (it is the core's for those values) and the 3D model (a new model of that
+    update, with more triangles)."""
     open_ready(page, site)
     before = side(page)
     assert before == svg_items(core_side_svg(defaults()))
@@ -137,8 +140,9 @@ def test_editing_a_bend_changes_drawing_and_3d(page, site):
     wait_model(page)
     triangles = int(page.locator(VIEW).get_attribute("data-triangles"))
     page.locator(OPEN).click()
-    retype(field(page, BY_NAME["fork_blade_bend1_offset"].label), "12")
-    values = {**defaults(), **BLADE_BEND}
+    retype(field(page, BY_NAME["fork_blade_bend2_pos"].label), "300")
+    retype(field(page, BY_NAME["fork_blade_bend2_offset"].label), "12")
+    values = {**defaults(), **BLADE_BEND_2}
     wait_text(page, "#numbers", core_text(values))
     after = side_is(page, values)
     assert after != before
@@ -215,7 +219,7 @@ def test_v5_file_round_trip(page, site, tmp_path):
     to the core's migration, and loading the saved file gives the same drawing."""
     old = _old_values(5)
     migrated = _core(5, old)
-    assert all(migrated[k] == BY_NAME[k].default for k in CURVE_KEYS)
+    assert {k: migrated[k] for k in CURVE_KEYS} == FROZEN_CURVES  # not today's defaults
     path = tmp_path / "v5.sabcad.json"
     path.write_text(json.dumps({"format_version": 5, "values": old}), encoding="utf-8")
     open_ready(page, site)
@@ -270,7 +274,10 @@ def test_old_autosave_is_upgraded(page, site, version):
     and the form's values and the stored ones equal the core's migration of the same values."""
     old = _old_values(version, chainstay_od=23.5, seat_stay_od=15.0)
     migrated = _core(version, old)
-    assert all(migrated[k] == BY_NAME[k].default for k in CURVE_KEYS)
+    if version <= 5:  # the frozen format-6 values, not today's defaults
+        assert {k: migrated[k] for k in CURVE_KEYS} == FROZEN_CURVES
+    else:  # a format-6 set carries its own bend values
+        assert {k: migrated[k] for k in CURVE_KEYS} == {k: old[k] for k in CURVE_KEYS}
     _seed(page, site, old)
     expect(page.get_by_text("Saved values were unreadable")).to_be_hidden()
     assert shown(page) == _as_shown(migrated)

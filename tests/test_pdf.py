@@ -19,7 +19,8 @@ from sabcad.drawing.primitives import (Arc, Circle, Line, Marked, Polyline, Text
                                         text_width)
 from sabcad.drawing.sheet import STAY_NOTE, make_pdf
 from sabcad.model import warning_line
-from sabcad.params import by_name, defaults
+from sabcad.params import by_name
+from straight import straight_defaults
 from sabcad.pdf.page import (
     MARGIN,
     MIN_TITLE_HEIGHT,
@@ -335,7 +336,7 @@ def test_pdf_warning_on_every_page(tmp_path):
     for page in (1, 2, 3, 4):
         assert HW_WARNING in pdf_tools.text(path, page), page
     assert pdf_tools.page_sizes_pt(path)[0] == pytest.approx(A4_PT, abs=0.01)
-    assert "Warning:" not in pdf_tools.text(_sheet(tmp_path, defaults(), "defaults"))
+    assert "Warning:" not in pdf_tools.text(_sheet(tmp_path, straight_defaults(), "defaults"))
 
 
 def _warning_rows(stream) -> list:
@@ -416,7 +417,7 @@ def test_pdf_warning_line_clear(tmp_path, ref):
 
 # The three warnings at once (FR-5, FR-5a): chainstays overhanging the BB shell, butted
 # stays that overlap the seat tube by less than their diameter, and stays crossing.
-THREE_WARNINGS = dict(defaults(), cs_inset_bb=-3.0, ss_top_style="butted", ss_overlap=15.0)
+THREE_WARNINGS = dict(straight_defaults(), cs_inset_bb=-3.0, ss_top_style="butted", ss_overlap=15.0)
 
 
 def test_three_warnings_three_rows(tmp_path):
@@ -761,7 +762,7 @@ def test_title_block_label_clearance_holds_with_the_product_line():
 
 def test_page_1_is_still_a4(tmp_path):
     """FR-17: the product line leaves page 1 at 297 x 210 mm."""
-    path = _sheet(tmp_path, defaults(), "default")
+    path = _sheet(tmp_path, straight_defaults(), "default")
     w, h = pdf_tools.page_sizes_pt(path)[0]
     assert (w / pdf_tools.PT, h / pdf_tools.PT) == pytest.approx((297.0, 210.0), abs=0.01)
 
@@ -798,7 +799,7 @@ def test_pages_2_and_3_carry_stay_note(tmp_path):
     does not. Its wording is the one in the spec."""
     assert STAY_NOTE == ("Stays are drawn centre to centre to the axle; cut them to fit the "
                          "dropout (see the dropout view, page 3).")
-    path = _sheet(tmp_path, defaults(), "default")
+    path = _sheet(tmp_path, straight_defaults(), "default")
     streams = pdf_tools.content_streams(path.read_bytes())
     rows = [[text for text, _, _ in _note_rows(s)] for s in streams]
     assert rows[0] == []
@@ -810,7 +811,7 @@ def test_pages_2_and_3_carry_stay_note(tmp_path):
 
 def test_page_1_still_a4_with_the_note(tmp_path):
     """FR-17: the note leaves page 1 exactly 297 x 210 mm, with and without warnings."""
-    for values in (defaults(), THREE_WARNINGS):
+    for values in (straight_defaults(), THREE_WARNINGS):
         w, h = pdf_tools.page_sizes_pt(_sheet(tmp_path, values, "a4"))[0]
         assert (w / PT, h / PT) == pytest.approx((297.0, 210.0), abs=0.01)
 
@@ -820,7 +821,7 @@ def test_note_grows_band_by_exactly_one_row(tmp_path):
     coming after the warnings, so the note adds just its own wrapped rows: one at the
     defaults on pages 2 and 3, and the same with all three warnings present. Page 1's band
     does not grow."""
-    for values, base in ((defaults(), 56.0), (THREE_WARNINGS, 74.0)):
+    for values, base in ((straight_defaults(), 56.0), (THREE_WARNINGS, 74.0)):
         streams = pdf_tools.content_streams(_sheet(tmp_path, values, "band").read_bytes())
         assert _band(streams[0]) == pytest.approx(base, abs=1e-3)
         for stream in streams[1:3]:
@@ -921,8 +922,8 @@ def test_note_labels_clear(tmp_path):
     """FR-18 legibility: on pages 2 and 3 every note row lies inside the frame, clear of
     every other text and drawn line, a row (6 mm) apart and the block's last rows, at the
     defaults, with three warnings and with the plate dropout; page 3 wrapped narrow too."""
-    for name, values in (("defaults", defaults()), ("three", THREE_WARNINGS),
-                         ("plate", dict(defaults(), rear_dropout="plate"))):
+    for name, values in (("defaults", straight_defaults()), ("three", THREE_WARNINGS),
+                         ("plate", dict(straight_defaults(), rear_dropout="plate"))):
         path = _sheet(tmp_path, values, name)
         streams = pdf_tools.content_streams(path.read_bytes())
         for stream in streams[1:3]:
@@ -950,6 +951,6 @@ def test_note_labels_clear(tmp_path):
 def test_note_with_plate_style(tmp_path):
     """FR-20: the plate dropout style (a wider page 3) still carries the note on page 3
     and on page 2."""
-    path = _sheet(tmp_path, dict(defaults(), rear_dropout="plate"), "plate")
+    path = _sheet(tmp_path, dict(straight_defaults(), rear_dropout="plate"), "plate")
     for stream in pdf_tools.content_streams(path.read_bytes())[1:3]:
         assert " ".join(t for t, _, _ in _note_rows(stream)) == STAY_NOTE

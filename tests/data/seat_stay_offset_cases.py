@@ -16,8 +16,10 @@ from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import view_svg
 from sabcad.numbers import numbers_text
-from sabcad.params import defaults
 from sabcad.validate import check
+
+sys.path.insert(0, str(Path(__file__).parents[1]))  # tests/: straight (run as a script too)
+from straight import straight_defaults  # noqa: E402
 
 TODAY = "2026-12-04"
 BENT = dict(seat_stay_bend1_offset=9.0, seat_stay_bend2_offset=-6.0)
@@ -41,7 +43,7 @@ def digest(data: bytes) -> str:
 def fingerprint(name: str, stl_dir: Path | None) -> dict:
     """sha256 of the numbers text, the PDF's page content streams, the Side SVG and (when
     `stl_dir` is given) the STL of the design called `name`."""
-    v = dict(defaults(), design_name="baseline", **CASES[name])
+    v = dict(straight_defaults(), design_name="baseline", **CASES[name])
     frame, problems = check(v)
     assert not problems, problems
     pdf = make_pdf(frame, v, TODAY)

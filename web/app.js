@@ -225,8 +225,9 @@ const TAPER_COLUMNS = ['Tapered end', 'End Ø (mm)', 'Taper length (mm)'];
 const CURVE_COLUMNS = ['Position (mm)', 'Offset (mm)', 'Plane (deg)', 'Radius (mm)'];
 
 class Form {
-  constructor(root, {params, groups}) {
+  constructor(root, {params, groups, migration_fills: fills}) {
     this.params = params;
+    this.fills = fills;
     this.fields = new Map();
     root.replaceChildren(...groups.map(
       (group) => this.group(group, params.filter((p) => p.group === group))));
@@ -518,7 +519,7 @@ class SvgView {
 const autosave = {
   // The stored values if they pass the format check (see fits), else null. Values that fail
   // it are dropped, with a note.
-  restore(params) {
+  restore(params, fills) {
     let text;
     try {
       text = localStorage.getItem(STORE_KEY);
@@ -533,7 +534,7 @@ const autosave = {
     } catch {
       values = undefined;  // not JSON: unreadable, as below
     }
-    values = upgradeAutosave(params, values);
+    values = upgradeAutosave(params, fills, values);
     if (fits(params, values)) return values;
     $('note-unreadable').hidden = false;
     return null;
@@ -559,25 +560,26 @@ const autosave = {
 // file of that version (FR-13, design_io): a chain of upgrades, oldest first. A set is
 // upgraded only if it is exactly the parameters of its format (every one but those of the
 // inputs added since, and nothing else); it then goes through every upgrade from there on.
-// The key names and defaults come from params: the inputs of a group an upgrade adds, or, for
-// an input added to an existing group, the one name an upgrade lists. Any other values are
-// returned as they are, for fits to judge.
-//   Version 4 -> 5 adds the Tapers group: per tube its default tapered end, its outside
-//     diameter as stored (a number or the text typed) as the end diameter, and a length of 0.
-//   Version 5 -> 6 adds the Curves group: every key at its default (offsets 0, no bend).
-//   Version 6 -> 7 adds ss_wrap_radius, in the Rear triangle group, at its default (30).
+// The key names come from params and the values filled from fills (params.json's
+// migration_fills, the core's frozen table, the same one its migrations use, keyed by the
+// version that added the input): never from the defaults, which may change without reshaping
+// a saved design. The inputs of a group an upgrade adds, or, for an input added to an
+// existing group, the one name an upgrade lists. Any other values are returned as they are,
+// for fits to judge.
+//   Version 4 -> 5 adds the Tapers group: per tube its tapered end and a length of 0 (fills),
+//     and its outside diameter as stored (a number or the text typed) as the end diameter.
+//   Version 5 -> 6 adds the Curves group: every key as it was in version 6 (offsets 0, no bend).
+//   Version 6 -> 7 adds ss_wrap_radius, in the Rear triangle group (30).
 const UPGRADES = [
-  {adds: (p) => p.group === 'Tapers', fill: (p, values) => {
-    const tube = p.name.replace(/_taper_(end|od|length)$/, '');
-    if (p.name === `${tube}_taper_end`) return p.default;
-    if (p.name === `${tube}_taper_od`) return values[`${tube}_od`];
-    return 0;
+  {version: 5, adds: (p) => p.group === 'Tapers', fill: (p, values, fills) => {
+    if (p.name.endsWith('_taper_od')) return values[p.name.replace(/_taper_od$/, '_od')];
+    return fills[p.name];
   }},
-  {adds: (p) => p.group === 'Curves', fill: (p) => p.default},
-  {adds: (p) => p.name === 'ss_wrap_radius', fill: (p) => p.default},
+  {version: 6, adds: (p) => p.group === 'Curves', fill: (p, values, fills) => fills[p.name]},
+  {version: 7, adds: (p) => p.name === 'ss_wrap_radius', fill: (p, values, fills) => fills[p.name]},
 ];
 
-function upgradeAutosave(params, values) {
+function upgradeAutosave(params, fills, values) {
   if (typeof values !== 'object' || values === null || Array.isArray(values)) return values;
   for (let first = 0; first < UPGRADES.length; first++) {
     const newer = UPGRADES.slice(first).map((u) => u.adds);
@@ -587,9 +589,10 @@ function upgradeAutosave(params, values) {
       continue;
     }
     let upgraded = {...values};
-    for (const {adds, fill} of UPGRADES.slice(first)) {
+    for (const {version, adds, fill} of UPGRADES.slice(first)) {
       const added = params.filter(adds);
-      upgraded = {...upgraded, ...Object.fromEntries(added.map((p) => [p.name, fill(p, upgraded)]))};
+      upgraded = {...upgraded, ...Object.fromEntries(
+        added.map((p) => [p.name, fill(p, upgraded, fills[version])]))};
     }
     return upgraded;
   }
@@ -1250,7 +1253,7 @@ async function loadForm() {
       className: 'form-failed', textContent: `The form could not load: ${describe(error)}`}));
     return;
   }
-  const restored = autosave.restore(form.params);
+  const restored = autosave.restore(form.params, form.fills);
   if (restored) form.set(restored);
   autosave.save(form.values());
   sendUpdate();

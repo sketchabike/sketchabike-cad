@@ -16,7 +16,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from sabcad.outputs import write_checked
-from sabcad.params import PARAMS, TAPER_ENDS, Param, by_name
+from sabcad.params import MIGRATION_FILLS, PARAMS, TAPER_ENDS, Param, by_name
 
 # FR-13: 2 replaced cs_spacing_bb with cs_inset_bb (FR-5); 3 replaced ss_spacing_top with
 # ss_overlap, ss_top_style and ss_cap_angle (FR-5a); 4 added rear_dropout and front_dropout
@@ -79,36 +79,37 @@ def _migrate_v4(values):
     if not isinstance(values, dict):
         return values
     migrated = dict(values)
-    for tube, ends in TAPER_ENDS.items():
+    filled = dict(MIGRATION_FILLS[5])
+    for tube in TAPER_ENDS:  # the end diameter is the tube's own, not a frozen fill
         od = values.get(f"{tube}_od")
-        added = {f"{tube}_taper_end": ends[0][0], f"{tube}_taper_length": 0.0}
         if _finite_number(od):
-            added[f"{tube}_taper_od"] = od
-        for name, value in added.items():
-            migrated.setdefault(name, value)
+            filled[f"{tube}_taper_od"] = od
+    for name, value in filled.items():
+        migrated.setdefault(name, value)
     return migrated
 
 
 def _migrate_v5(values):
-    """A version-5 file's values as version 6: every bend input at its default, so every
-    tube is straight (FR-13). A key version 6 added is left as it is: from_json reports it."""
+    """A version-5 file's values as version 6: every bend input at the value it had in version 6
+    (MIGRATION_FILLS, never today's default), so every tube is straight (FR-13). A key
+    version 6 added is left as it is: from_json reports it."""
     if not isinstance(values, dict):
         return values
     migrated = dict(values)
-    for name in _BEND_KEYS:
-        migrated.setdefault(name, by_name(name).default)
+    for name, value in MIGRATION_FILLS[6].items():
+        migrated.setdefault(name, value)
     return migrated
 
 
 def _migrate_v6(values):
-    """A version-6 file's values as version 7: the seat stay wrap join radius at its default
-    (FR-13), which only a wrap-around top uses. A key version 7 added is left as it is:
+    """A version-6 file's values as version 7: the seat stay wrap join radius at its version-7
+    value (FR-13), which only a wrap-around top uses. A key version 7 added is left as it is:
     from_json reports it."""
     if not isinstance(values, dict):
         return values
     migrated = dict(values)
-    for name in _WRAP_KEYS:
-        migrated.setdefault(name, by_name(name).default)
+    for name, value in MIGRATION_FILLS[7].items():
+        migrated.setdefault(name, value)
     return migrated
 
 

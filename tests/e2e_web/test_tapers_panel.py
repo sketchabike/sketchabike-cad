@@ -27,6 +27,7 @@ from test_form import core_side_svg, dom_items, svg_items
 
 from sabcad.design_io import from_json, to_json
 from sabcad.params import PARAMS, defaults
+from straight import STRAIGHT_CURVES
 
 pytestmark = pytest.mark.web
 
@@ -134,7 +135,7 @@ def _v4_file(tmp_path):
               if "_taper_" not in k and "_bend" not in k and k != "ss_wrap_radius"}
     path = tmp_path / "old.sabcad.json"
     path.write_text(json.dumps({"format_version": 4, "values": values}), encoding="utf-8")
-    migrated = dict(defaults())
+    migrated = {**defaults(), **STRAIGHT_CURVES}  # the format-6 bend values, not today's
     for tube in TUBES:
         migrated[f"{tube}_taper_length"] = 0.0
         migrated[f"{tube}_taper_od"] = defaults()[f"{tube}_od"]

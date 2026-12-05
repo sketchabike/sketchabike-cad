@@ -20,7 +20,8 @@ import pytest
 from data.seat_stay_offset_cases import CASES, fingerprint_fresh
 from dropout_frames import STRAIGHT_STAYS
 
-from sabcad.params import by_name, defaults
+from sabcad.params import by_name
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.validate import check, validate
 
@@ -36,7 +37,7 @@ BASELINE = json.loads((Path(__file__).parent / "data" / "seat_stay_offset_baseli
 
 
 def vals(**changes):
-    return {**defaults(), "seat_tube_extension": EXTENSION, **changes}
+    return {**straight_defaults(), "seat_tube_extension": EXTENSION, **changes}
 
 
 def ok(**changes):

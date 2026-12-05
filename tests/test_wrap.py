@@ -19,7 +19,8 @@ from sabcad import design_io, params, tapers, wrap
 from sabcad.curves import bend_axes
 from sabcad.dropouts import TANG_DISTANCE
 from sabcad.drawing.sheet import make_pdf
-from sabcad.params import PARAMS, by_name, defaults
+from sabcad.params import PARAMS, by_name
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.stay_tops import STYLES
 from sabcad.tube_shape import Bend, centre_line
@@ -33,7 +34,7 @@ OFFSET = 60.0  # a seat_stay_offset the default wrap clears the top tube at
 
 
 def vals(**changes):
-    v = defaults()
+    v = straight_defaults()
     v.update(ss_top_style="wraparound", seat_stay_offset=OFFSET)
     v.update(changes)
     return v
@@ -108,7 +109,7 @@ def test_wrap_radius_input():
                                         (200.01, False)])
 def test_wrap_radius_range(radius, ok):
     """5.2: the radius is 10-200 whatever the style (a capped design's too)."""
-    v = dict(defaults(), ss_wrap_radius=radius)
+    v = dict(straight_defaults(), ss_wrap_radius=radius)
     assert (not [p for p in validate(v) if p.params == ("ss_wrap_radius",)]) == ok
 
 
@@ -196,7 +197,7 @@ def test_design_numbers_at_the_defaults():
     39.7 degrees, t = 10.8 mm for rho = 30, V's centre 17.9 mm from the axis against 14.3
     needed. They aim the stay at L; the stay aims at V, so the construction's own turn is
     about a degree larger (40.6), t 11.1 and V 18.1: within a degree and half a millimetre."""
-    v = dict(defaults(), ss_top_style="wraparound", seat_stay_offset=25.0)  # solve only
+    v = dict(straight_defaults(), ss_top_style="wraparound", seat_stay_offset=25.0)  # solve only
     nodes = solve(v).nodes
     a, top = nodes["ss_dropout_l"], nodes["ss_top_l"]
     theta_l = math.acos(dot(unit(sub(top, a)), FORWARD))
@@ -374,7 +375,7 @@ def test_taper_at_the_top_is_refused():
     assert check(vals(seat_stay_taper_end="top", seat_stay_taper_length=0.0))[0] is not None
     assert check(vals(seat_stay_taper_end="top", seat_stay_taper_od=16.0))[0] is not None
     # a capped stay may taper at its top end, as before
-    assert check(dict(defaults(), seat_stay_taper_end="top"))[0] is not None
+    assert check(dict(straight_defaults(), seat_stay_taper_end="top"))[0] is not None
 
 
 # ---- refusals ------------------------------------------------------------------------------
@@ -416,7 +417,7 @@ def test_join_radius_limit_follows_the_stay_od():
 def test_join_radius_ignored_by_other_styles():
     """A capped or butted design is not refused for a small join radius."""
     for style in ("capped", "butted"):
-        assert not validate(dict(defaults(), ss_top_style=style, ss_wrap_radius=10.0))
+        assert not validate(dict(straight_defaults(), ss_top_style=style, ss_wrap_radius=10.0))
 
 
 def _edge(accepted, lo, hi, tol=1e-5):
@@ -656,15 +657,15 @@ V6_KEYS = [p.name for p in PARAMS if p.name != "ss_wrap_radius"]
 
 
 def _v6(**changes):
-    values = {k: v for k, v in defaults().items() if k != "ss_wrap_radius"}
+    values = {k: v for k, v in straight_defaults().items() if k != "ss_wrap_radius"}
     values.update(changes)
     return values
 
 
 def test_format_is_7():
     assert design_io.FORMAT_VERSION == 7
-    assert json.loads(design_io.to_json(defaults()))["format_version"] == 7
-    assert json.loads(design_io.to_json(defaults()))["values"]["ss_wrap_radius"] == 30.0
+    assert json.loads(design_io.to_json(straight_defaults()))["format_version"] == 7
+    assert json.loads(design_io.to_json(straight_defaults()))["values"]["ss_wrap_radius"] == 30.0
 
 
 def test_v6_file_migrates_with_the_default_radius():
@@ -702,7 +703,7 @@ def test_v4_and_v5_files_migrate_through_to_7():
     via4 = design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
     via5 = design_io.from_json(json.dumps({"format_version": 5, "values": v5}))
     assert via4["ss_wrap_radius"] == via5["ss_wrap_radius"] == 30.0
-    assert via5 == defaults()
+    assert via5 == straight_defaults()
     assert via4["ss_wrap_radius"] == 30.0 and via4["seat_stay_bend1_offset"] == 0.0
     for old, values in ((4, v4), (5, v5)):  # the wrap key is unknown to the older files
         with pytest.raises(design_io.DesignError) as err:
@@ -727,7 +728,7 @@ def test_capped_and_butted_numbers_are_unchanged(key):
     and warnings recorded before wrap-around existed (tests/data/top_style_numbers.json)."""
     layout, style, shape = key.split("-")
     # The recording was made at a seat stay offset of 25, then the default: pinned.
-    v = dict(defaults(), layout=layout, ss_top_style=style, seat_stay_offset=25.0,
+    v = dict(straight_defaults(), layout=layout, ss_top_style=style, seat_stay_offset=25.0,
              ss_cap_angle=12.5 if style == "capped" else 0.0)
     if shape == "bent":
         v.update(seat_stay_bend1_offset=9.0, seat_stay_bend2_offset=-6.0)
@@ -742,7 +743,7 @@ def test_capped_and_butted_numbers_are_unchanged(key):
 def test_wrap_radius_changes_nothing_for_other_styles(style, layout):
     """The join radius belongs to the wrap only: a capped or butted design is the same frame
     and the same PDF bytes whatever it is."""
-    a = dict(defaults(), layout=layout, ss_top_style=style, ss_wrap_radius=30.0)
+    a = dict(straight_defaults(), layout=layout, ss_top_style=style, ss_wrap_radius=30.0)
     b = dict(a, ss_wrap_radius=150.0)
     fa, fb = solve(a), solve(b)
     assert fa == fb

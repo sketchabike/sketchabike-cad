@@ -10,7 +10,7 @@ import math
 import pytest
 
 from sabcad.model import DesignWarning
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.stay_tops import (
     TipCause,
     TipUndefined,
@@ -29,7 +29,7 @@ RECEIVER = {"diamond": "seat_tube", "hellenic": "top_tube"}  # the tube the stay
 
 def _frame(overlap: float = 8.0, layout: str = "diamond"):
     """The PRD-default frame with the stays placed for `overlap` (FR-5a)."""
-    values = dict(defaults(), layout=layout, ss_overlap=overlap)
+    values = dict(straight_defaults(), layout=layout, ss_overlap=overlap)
     frame, problems = check(values)
     assert problems == []
     return frame

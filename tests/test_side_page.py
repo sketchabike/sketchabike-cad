@@ -30,7 +30,7 @@ from sabcad.drawing.primitives import Arc, Circle, Line, Marked, Text, View, tex
 from sabcad.drawing.rear import TRUE_LABEL_GAP
 from sabcad.drawing.sheet import make_pdf, title_numbers
 from sabcad.outputs import check_pdf
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 
 PT = 72 / 25.4
@@ -60,7 +60,7 @@ PAGE_2_ONLY = ("B", "B Hellenic", "B wrap", "B butted")
 for _name, _changes in (("B", {}), ("B Hellenic", {"layout": "hellenic"}),
                         ("B wrap", {"ss_top_style": "wraparound"}),
                         ("B butted", {"ss_top_style": "butted"})):
-    CASES[_name] = dict(defaults(), design_name=_name, **B_BENDS, **_changes)
+    CASES[_name] = dict(straight_defaults(), design_name=_name, **B_BENDS, **_changes)
 
 
 def _render(values, name):
@@ -652,7 +652,7 @@ def test_outlines_at_od(name, tapered):
     end diameter/2, between the dropout node and the tube end; the HW cases are straight, so
     `tapered` puts the default stay tapers on them."""
     values = CASES[name]
-    stays = {k: v for k, v in defaults().items() if k.startswith(("seat_stay_taper",
+    stays = {k: v for k, v in straight_defaults().items() if k.startswith(("seat_stay_taper",
                                                                   "chainstay_taper"))}
     if tapered:
         values = dict(values, **stays)

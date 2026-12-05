@@ -25,7 +25,7 @@ from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.primitives import Circle, Line, text_width
 from sabcad.drawing.rear import rear_views
 from sabcad.outputs import check_pdf
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.validate import check
 from test_side_page import CASES as SIDE_CASES
@@ -80,7 +80,7 @@ STAY_TOPS = {"defaults": {},
              "capped +30 ss_overlap=2": {"ss_overlap": 2.0, "ss_cap_angle": 30.0},
              "capped -30": {"ss_cap_angle": -30.0},
              "butted ss_overlap=12": {"ss_top_style": "butted", "ss_overlap": 12.0}}
-STAY_TOP_CASES = {f"{layout} {name}": dict(defaults(), layout=layout,
+STAY_TOP_CASES = {f"{layout} {name}": dict(straight_defaults(), layout=layout,
                                            design_name=f"{layout} {name}", **changes)
                   for layout in ("diamond", "hellenic") for name, changes in STAY_TOPS.items()}
 CASES.update(STAY_TOP_CASES)
@@ -88,7 +88,7 @@ CASES.update(STAY_TOP_CASES)
 # the seat tube, so the mitre cuts the tip back short of it (tests/test_solids.py,
 # ORACLE_TIP_12_MINUS_30).
 MITRE_TIP = "diamond capped -30 ss_overlap=12"
-CASES[MITRE_TIP] = dict(defaults(), design_name=MITRE_TIP, ss_overlap=12.0, ss_cap_angle=-30.0)
+CASES[MITRE_TIP] = dict(straight_defaults(), design_name=MITRE_TIP, ss_overlap=12.0, ss_cap_angle=-30.0)
 STYLES = ("vertical_hanger", "vertical", "track", "plate")
 # FR-19: the dropout view is drawn for each rear style, and for a narrow stay angle.
 for _name, _changes in (
@@ -100,7 +100,7 @@ for _name, _changes in (
         # chainstay 520 long, 30 OD; seat stay 25 OD, offset 200: theta 36.971 degrees
         ("narrow theta", {"chainstay_length": 520.0, "seat_stay_offset": 200.0,
                           "chainstay_od": 30.0, "seat_stay_od": 25.0})):
-    CASES[_name] = dict(defaults(), design_name=_name, **_changes)
+    CASES[_name] = dict(straight_defaults(), design_name=_name, **_changes)
 NARROW = CASES["narrow theta"]
 DROPOUT_CASES = {name: CASES[name] for name in (
     "diamond hanger", "diamond vertical", "diamond track", "diamond plate",
@@ -669,12 +669,12 @@ def _group(view, tag):
 
 
 def _by_style(**changes):
-    return {s: dict(defaults(), rear_dropout=s, **changes) for s in STYLES}
+    return {s: dict(straight_defaults(), rear_dropout=s, **changes) for s in STYLES}
 
 
 def test_rear_views_order():
     """FR-19: the rear views are the dropout view first, then the two true-length views."""
-    v = defaults()
+    v = straight_defaults()
     assert [view.name for view in views_of(solve(v), v)] == [
         "dropout_side", "chainstay_true", "seat_stay_true"]
 
@@ -690,7 +690,7 @@ def test_dropout_view_groups(style):
 def test_unknown_rear_dropout_refused():
     """FR-11; errors never pass silently: the rear views refuse a style they do not
     know, naming rear_dropout."""
-    v = defaults()
+    v = straight_defaults()
     with pytest.raises(ValueError, match="rear_dropout"):
         views_of(solve(v), v, rear_dropout="horizontal")
 
@@ -712,8 +712,8 @@ def _theta(v):
 def test_stay_angle_literals():
     """FR-19: the stay angle at the defaults, from 5.3's literals, is 65.6 degrees."""
     from sabcad.drawing.rear import stay_angle
-    assert _theta(defaults()) == pytest.approx(65.6, abs=0.05)
-    assert stay_angle(solve(defaults())) == pytest.approx(_theta(defaults()), abs=0.01)
+    assert _theta(straight_defaults()) == pytest.approx(65.6, abs=0.05)
+    assert stay_angle(solve(straight_defaults())) == pytest.approx(_theta(straight_defaults()), abs=0.01)
 
 
 @pytest.mark.parametrize("name, label", [("diamond defaults", "65.6°"),
@@ -724,8 +724,8 @@ def test_stay_angle_label(name, label, style):
     """FR-19, FR-18: the stay angle's label is "65.6°" at the defaults, "58.3°" Hellenic
     and "37.0°" for the narrow case, the same for every rear style: no prefix, horizontal,
     read from page 3's content stream."""
-    base = {"diamond defaults": defaults(),
-            "hellenic defaults": dict(defaults(), layout="hellenic"),
+    base = {"diamond defaults": straight_defaults(),
+            "hellenic defaults": dict(straight_defaults(), layout="hellenic"),
             "narrow theta": NARROW}[name]
     values = dict(base, rear_dropout=style, design_name=f"{name} {style}")
     _, _, stream = _render(values, f"rear-theta-{name}-{style}")
@@ -749,7 +749,7 @@ def test_dropout_view_true_shape():
     radius 5.0, at the axle + (-12.5, -21.65)."""
     from sabcad.convex import edges
     from sabcad.dropouts import drawing_facets, dropout_shape, shape_polygons
-    v = defaults()
+    v = straight_defaults()
     frame = solve(v)
     shape = dropout_shape("rear", "vertical_hanger", "r", frame, old=v["rear_old"],
                           thickness=v["dropout_thickness"])
@@ -940,7 +940,7 @@ def test_page3_grows_by_the_view():
     (FR-20, 6 mm: 557 and 596 mm), and its width is the width of the dropout view and the two
     true-length views, their two 15 mm gaps and the margins, rounded up (within 1 mm)."""
     for layout, h in (("diamond", 557), ("hellenic", 596)):
-        v = dict(defaults(), layout=layout, design_name=layout)
+        v = dict(straight_defaults(), layout=layout, design_name=layout)
         frame, path, _ = _render(v, f"rear-grows-{layout}")
         widths = [b[2] - b[0] for b in (view.bbox() for view in views_of(frame, v))]
         assert len(widths) == 3
@@ -994,7 +994,7 @@ def test_dropout_outline_is_complete(name, changes):
     outside both stay bands appears in the drawn view (its midpoint is on a drawn line,
     within 0.005 mm)."""
     from sabcad import dropouts
-    v = dict(defaults(), **changes)
+    v = dict(straight_defaults(), **changes)
     frame = solve(v)
     style = v["rear_dropout"]
     shape = dropouts.dropout_shape("rear", style, "r", frame, old=v["rear_old"],

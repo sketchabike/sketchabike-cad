@@ -3,7 +3,7 @@
 
 """Solved frames shared by the dropout tests (PRD FR-11)."""
 
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 
 
@@ -14,7 +14,7 @@ STRAIGHT_STAYS = {"seat_stay_taper_length": 0.0, "chainstay_taper_length": 0.0}
 
 def values(**overrides):
     """The default inputs, with `overrides`."""
-    return {**defaults(), **overrides}
+    return {**straight_defaults(), **overrides}
 
 
 def frame(**overrides):

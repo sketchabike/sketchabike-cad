@@ -11,7 +11,7 @@ import pytest
 from sabcad import design_io, params, tapers
 from sabcad.dropouts import tube_end
 from sabcad.model import Tube
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.validate import check, validate
 
@@ -65,7 +65,7 @@ def test_straight_when_length_zero_or_equal_od():
     for length, taper_od in ((0.0, 12.5), (300.0, 16.0)):
         t = _tube(16.0, taper_od, length)
         assert tapers.od_at(t, 0) == 16.0 and tapers.od_at(t, 100) == 16.0
-    d = dict(defaults(), chainstay_taper_length=0.0)  # the chainstay tapers by default
+    d = dict(straight_defaults(), chainstay_taper_length=0.0)  # the chainstay tapers by default
     frame = solve(dict(d, seat_stay_taper_od=d["seat_stay_od"]))  # taper_od == od
     assert all(t.taper_node is None for t in frame.tubes)
     frame = solve(dict(d, seat_stay_taper_length=0.0))  # length 0
@@ -75,7 +75,7 @@ def test_straight_when_length_zero_or_equal_od():
 def test_offset_measured_from_tang():
     """PRD 5.2: a stay tapering at its dropout end tapers from where it physically ends
     (the tang end), so its end there has exactly taper_od."""
-    frame = solve(dict(defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=300.0))
+    frame = solve(dict(straight_defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=300.0))
     t = next(t for t in frame.tubes if t.name == "seat_stay_l")
     assert t.taper_node == "ss_dropout_l"
     assert t.taper_offset == math.dist(frame.nodes["ss_dropout_l"],
@@ -89,7 +89,7 @@ def test_offset_measured_from_tang():
 
 def test_taper_at_the_far_end_of_a_stay():
     """A stay tapered at its top: the dropout end is where it physically ends (the tang)."""
-    frame = solve(dict(defaults(), seat_stay_taper_end="top", seat_stay_taper_od=12.5,
+    frame = solve(dict(straight_defaults(), seat_stay_taper_end="top", seat_stay_taper_od=12.5,
                        seat_stay_taper_length=100.0))
     t = next(t for t in frame.tubes if t.name == "seat_stay_r")
     assert (t.taper_node, t.taper_offset) == ("ss_top_r", 0.0)
@@ -112,7 +112,7 @@ def test_taper_at_the_far_end_of_a_stay():
 def test_every_choice_names_its_node(tube, end, node):
     """PRD 5.2: each tapered-end choice is the node at that end of the tube."""
     base = tube.removesuffix("_l").removesuffix("_r")
-    frame = solve(dict(defaults(), **{f"{base}_taper_end": end, f"{base}_taper_od": 12.5,
+    frame = solve(dict(straight_defaults(), **{f"{base}_taper_end": end, f"{base}_taper_od": 12.5,
                                       f"{base}_taper_length": 50.0}))
     assert next(t for t in frame.tubes if t.name == tube).taper_node == node
 
@@ -148,7 +148,7 @@ def test_params_and_groups():
 def test_refusal_taper_too_long():
     """FR-5: a taper longer than the physical tube is refused, naming its length input
     (a short stay: no crash anywhere)."""
-    values = dict(defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=2000.0)
+    values = dict(straight_defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=2000.0)
     frame, problems = check(values)
     solved = solve(values)
     physical = tapers.physical_length(solved, next(t for t in solved.tubes
@@ -165,15 +165,15 @@ def test_refusal_taper_too_long():
 
 def test_no_taper_refusal_when_straight():
     """FR-5: a straight design is never refused for a taper, however short the stay."""
-    assert check(defaults())[1] == []
+    assert check(straight_defaults())[1] == []
 
 
 def test_refusal_bore_closed():
     """FR-5: a wall of half the end diameter or more closes the bore at the taper's end."""
-    low = dict(defaults(), chainstay_wall=4.0, chainstay_taper_od=8.0,
+    low = dict(straight_defaults(), chainstay_wall=4.0, chainstay_taper_od=8.0,
                chainstay_taper_length=100.0)
     assert [p.params for p in validate(low)] == [("chainstay_taper_od",)]  # range first
-    values = dict(defaults(), chainstay_wall=5.0, chainstay_taper_od=10.0,
+    values = dict(straight_defaults(), chainstay_wall=5.0, chainstay_taper_od=10.0,
                   chainstay_taper_length=100.0)
     assert [(p.params, p.message) for p in validate(values)] == [(
         ("chainstay_wall", "chainstay_taper_od"),
@@ -188,7 +188,7 @@ def test_v4_file_migrates_straight(layout):
     and saves as version 7 (which also gives it every bend key, straight, and the wrap
     radius)."""
     # V4_NUMBERS were recorded at a seat stay offset of 25, then the default: pinned.
-    values = dict(defaults(), layout=layout, chainstay_od=23.5, head_tube_od=40.0,
+    values = dict(straight_defaults(), layout=layout, chainstay_od=23.5, head_tube_od=40.0,
                   seat_stay_offset=25.0)
     v4 = {k: v for k, v in values.items()
           if "_taper_" not in k and "_bend" not in k and k != "ss_wrap_radius"}
@@ -212,7 +212,7 @@ def test_v4_file_migrates_straight(layout):
 
 def test_v4_file_with_taper_keys_is_refused():
     """FR-13: a version-4 file cannot carry the keys version 5 added."""
-    v4 = {k: v for k, v in defaults().items()
+    v4 = {k: v for k, v in straight_defaults().items()
           if "_taper_" not in k and "_bend" not in k and k != "ss_wrap_radius"}
     v4["seat_stay_taper_length"] = 10.0
     with pytest.raises(design_io.DesignError) as info:
@@ -223,16 +223,16 @@ def test_v4_file_with_taper_keys_is_refused():
 def test_v3_still_refused():
     """FR-13: a version-3 file is refused, as before, naming the current version, and
     nothing converts it."""
-    v3 = {k: v for k, v in defaults().items()
+    v3 = {k: v for k, v in straight_defaults().items()
           if "_taper_" not in k and k not in ("rear_dropout", "front_dropout")}
     with pytest.raises(design_io.DesignError) as info:
         design_io.from_json(json.dumps({"format_version": 3, "values": v3}))
-    missing = sorted(set(defaults()) - set(v3))
+    missing = sorted(set(straight_defaults()) - set(v3))
     assert info.value.problems == ["format_version: expected 7, got 3"] + [
         f"{k}: missing" for k in missing]
 
 
-PLATE_STAY = dict(defaults(), rear_dropout="plate", seat_stay_taper_od=12.5,
+PLATE_STAY = dict(straight_defaults(), rear_dropout="plate", seat_stay_taper_od=12.5,
                   seat_stay_taper_length=300.0)
 
 
@@ -252,7 +252,7 @@ def test_plate_stay_ends_at_its_node():
 
 def test_plate_front_blade_ends_at_its_node():
     """FR-11: the front dropout's style decides for the fork blades."""
-    values = dict(defaults(), front_dropout="plate", fork_blade_taper_od=20.0,
+    values = dict(straight_defaults(), front_dropout="plate", fork_blade_taper_od=20.0,
                   fork_blade_taper_length=100.0)
     t = next(t for t in solve(values).tubes if t.name == "fork_blade_l")
     assert t.taper_offset == 0.0
@@ -278,6 +278,6 @@ def test_plate_taper_as_long_as_the_stay_is_allowed():
 def test_no_refusal_for_a_straight_taper_length():
     """FR-5: a taper length longer than the tube is refused only for a real taper; with
     taper_od == od the tube is straight."""
-    d = defaults()
+    d = straight_defaults()
     values = dict(d, seat_stay_taper_od=d["seat_stay_od"], seat_stay_taper_length=2000.0)
     assert check(values)[1] == []

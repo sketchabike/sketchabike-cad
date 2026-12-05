@@ -30,7 +30,7 @@ from sabcad.drawing.rear import rear_views
 from sabcad.drawing.sheet import make_pdf, title_numbers
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import view_svg
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.validate import check
 from sabcad_3d.solids import frame_solid, part_solids, stl_bytes
@@ -99,7 +99,7 @@ def test_every_output_builds(name, tmp_path):
     """FR-5a, FR-12, FR-17, FR-35: a valid wrap design, the defaults with Wrap-around among
     them, makes the four-page PDF, a checked STL, the cut list and its CSV, and the side
     and rear views, with no error."""
-    values = dict(defaults(), **DESIGNS[name])
+    values = dict(straight_defaults(), **DESIGNS[name])
     frame, problems = check(values)
     assert problems == [] and frame.warnings == ()
     pdf = tmp_path / "wrap.pdf"
@@ -114,7 +114,7 @@ def test_every_output_builds(name, tmp_path):
 
 def test_no_tip_anywhere_for_a_wrap(tmp_path):
     """FR-5a: a wrap has no seat_stay_tip, so no view or page shows a TIP."""
-    values = dict(defaults(), **WRAP)
+    values = dict(straight_defaults(), **WRAP)
     frame = solve(values)
     assert "seat_stay_tip" not in frame.numbers
     pdf = tmp_path / "wrap.pdf"
@@ -212,11 +212,11 @@ CAPPED_DESIGNS = {
 DIGEST_SCRIPT = """
 import json, sys, tempfile
 from pathlib import Path
-from sabcad.params import defaults
 from sabcad.solve import solve
 from sabcad_3d.solids import stl_bytes
+from straight import straight_defaults
 from test_curve_3d import stl_digest
-values = dict(defaults(), **json.loads(sys.argv[1]))
+values = dict(straight_defaults(), **json.loads(sys.argv[1]))
 with tempfile.TemporaryDirectory() as folder:
     print(stl_digest(stl_bytes(solve(values), values, Path(folder))))
 """
@@ -242,7 +242,7 @@ def test_capped_and_butted_outputs_unchanged(name):
     """FR-5 straight invariance: with no wrap, the STL's facets, the side and rear views' SVG
     and the cut list's CSV are what they were before the wrap (recorded at the commit before
     it)."""
-    values = dict(defaults(), **CAPPED_DESIGNS[name])
+    values = dict(straight_defaults(), **CAPPED_DESIGNS[name])
     frame = solve(values)
     want = CAPPED[name]
     assert _fresh_stl_digest(CAPPED_DESIGNS[name]) == want["stl"]
@@ -307,7 +307,7 @@ def test_bend_table_with_stay_bends_lists_the_bend_then_the_wrap():
 def test_pdf_page_3_prints_the_wrap_rows(tmp_path):
     """FR-19, FR-21: page 3's table shows the joins and the ring, 180.0 and R14.3, on the
     page, and every number of a row is in the text."""
-    values = dict(defaults(), **WRAP)
+    values = dict(straight_defaults(), **WRAP)
     frame = solve(values)
     pdf = tmp_path / "w.pdf"
     pdf.write_bytes(make_pdf(frame, values, "2026-12-04"))
@@ -340,7 +340,7 @@ def test_cut_list_has_one_wrap_row_in_place_of_the_stays():
     assert (row.end_a, row.end_b) == ("square at tang", "square at tang")
     assert row.twist is None  # no mitres at either end
     assert row.size == "Ø16→12.5×0.8" or row.size.startswith("Ø16")
-    assert len(rows) == len(cut_list(solve(dict(defaults())), dict(defaults())))
+    assert len(rows) == len(cut_list(solve(dict(straight_defaults())), dict(straight_defaults())))
 
 
 def test_cut_list_wrap_row_bends_are_its_arcs():
@@ -377,7 +377,7 @@ def test_cut_list_plate_dropouts_end_square_at_the_node():
 
 def test_cut_list_page_prints_the_one_row(tmp_path):
     """FR-35: page 4 lists the wrap once."""
-    values = dict(defaults(), **WRAP)
+    values = dict(straight_defaults(), **WRAP)
     frame = solve(values)
     pdf = tmp_path / "w.pdf"
     pdf.write_bytes(make_pdf(frame, values, "2026-12-04"))
@@ -487,9 +487,9 @@ def test_above_the_top_tube_is_allowed_when_clear_and_refused_when_it_cuts_in():
     """Review focus 3: with the seat tube extended 80 mm, a top node 30 mm above its joint
     clears the top tube; 20 mm above, the ring cuts into it and the design is refused (and a
     refused design has no frame to draw)."""
-    frame, problems = check(dict(defaults(), **ABOVE))
+    frame, problems = check(dict(straight_defaults(), **ABOVE))
     assert frame is not None and problems == []
-    frame, problems = check(dict(defaults(), **dict(ABOVE, seat_stay_offset=-20.0)))
+    frame, problems = check(dict(straight_defaults(), **dict(ABOVE, seat_stay_offset=-20.0)))
     assert frame is None and any("top tube" in p.message for p in problems)
 
 

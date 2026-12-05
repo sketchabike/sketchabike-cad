@@ -481,7 +481,10 @@ def _dimension_lines(core: ET.Element) -> dict:
 # The linear dimensions of each tab whose labels are checked: the Side tab's ten and the seat stay
 # view's three (length, and the spacing at each end); the Chainstays tab's chainstay view's four
 # (with O.L.D.) and the chainstays' length; the Seat stays tab's length and length to tip (FR-5a).
-LINEAR_DIMENSIONS = {"side": 13, "chainstays": 5, "seatstays": 2}
+# The default design bends its stays at two points: the along view dimensions both stations
+# (FR-19a), two more, and the bend-plane view each bend's position and offset (FR-18), four more
+# (counted from the core's drawing of the default, by tag).
+LINEAR_DIMENSIONS = {"side": 13 + 2, "chainstays": 5 + 2 + 4, "seatstays": 2 + 4}
 
 
 @pytest.mark.parametrize("view", TABS)
@@ -489,14 +492,15 @@ def test_labels_grow_away_from_their_line(page, site, view):
     """FR-18 placement, FR-28: each linear dimension's label sits on the side its top faces,
     so at the whole-drawing view, enlarged to 9 px about its anchor on its baseline, it grows away from its own
     dimension line: from baseline to top it stays wholly on its side, never crossed by the
-    line. (The labels have no descenders, so nothing of them lies below the baseline.)"""
+    line. (The linear labels have no descenders, so nothing of them lies below the baseline; the
+    bend labels, "R300.0mm, turn 4.8", are not linear dimensions and are not checked here.)"""
     [(_, boxes, _, core)] = at_fit(page, site, tabs=(view,))
     lines = _dimension_lines(core)
     checked = 0
     for label in boxes:
-        assert not set(label["text"]) & set("gjpqy,;()[]{}|_@"), label["text"]
         if label["tag"] not in lines:
-            continue  # an angle label
+            continue  # an angle label or a bend label
+        assert not set(label["text"]) & set("gjpqy,;()[]{}|_@"), label["text"]
         A, B, u, _ = lines[label["tag"]]
         n = (-u[1], u[0])
         points = label["base"] + label["box"][2:]

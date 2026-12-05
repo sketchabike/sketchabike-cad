@@ -44,8 +44,9 @@ CROWDED = {
     "bends close, different offsets": dict(
         chainstay_bend1_pos=200.0, chainstay_bend1_offset=30.0, chainstay_bend1_radius=50.0,
         chainstay_bend2_pos=230.0, chainstay_bend2_offset=8.0, chainstay_bend2_radius=50.0),
+    # bend 2 is off, as it was before the default curved it
     "negative offset": dict(chainstay_bend1_pos=200.0, chainstay_bend1_offset=-20.0,
-                            chainstay_bend1_radius=300.0),
+                            chainstay_bend1_radius=300.0, chainstay_bend2_offset=0.0),
     "mixed signs": dict(
         chainstay_bend1_pos=200.0, chainstay_bend1_offset=20.0, chainstay_bend1_radius=250.0,
         chainstay_bend2_pos=330.0, chainstay_bend2_offset=-22.0, chainstay_bend2_radius=250.0),

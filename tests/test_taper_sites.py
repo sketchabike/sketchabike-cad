@@ -19,7 +19,7 @@ from dropout_frames import STRAIGHT_STAYS
 
 from sabcad import tapers
 from sabcad.dropouts import tang_radius, tube_band
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.stay_tops import length_to_tip, top_spacing
 from sabcad.validate import check, validate
@@ -37,7 +37,7 @@ def _straight(frame, name, od):
 
 def test_tang_uses_dropout_end_od():
     """FR-11: the tang radius follows the OD at the stay's dropout end, where it stops."""
-    values = dict(defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=300.0)
+    values = dict(straight_defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=300.0)
     frame = solve(values)
     kw = {"old": values["rear_old"], "thickness": values["dropout_thickness"]}
     tapered = tang_radius(frame, "seat_stay_l", **kw)
@@ -47,9 +47,9 @@ def test_tang_uses_dropout_end_od():
 
 def test_bb_inset_uses_bb_end_od():
     """FR-5: the chainstay's inset and overhang warning follow its OD at the BB end."""
-    tapered = dict(defaults(), chainstay_taper_end="bb", chainstay_taper_od=19.0,
+    tapered = dict(straight_defaults(), chainstay_taper_end="bb", chainstay_taper_od=19.0,
                    chainstay_taper_length=100.0, cs_inset_bb=-2.0)
-    straight = dict(defaults(), chainstay_od=19.0, cs_inset_bb=-2.0)
+    straight = dict(straight_defaults(), chainstay_od=19.0, cs_inset_bb=-2.0)
     a, problems = check(tapered)
     assert problems == []
     b, problems = check(straight)
@@ -58,7 +58,7 @@ def test_bb_inset_uses_bb_end_od():
     assert a.warnings == b.warnings and a.warnings
     # The dropout end is not the BB end: that taper leaves the BB-end OD, 16, to the inset.
     far = dict(tapered, chainstay_taper_end="dropout")
-    assert solve(far).numbers["cs_spacing_bb"] == solve(defaults() | {"cs_inset_bb": -2.0}
+    assert solve(far).numbers["cs_spacing_bb"] == solve(straight_defaults() | {"cs_inset_bb": -2.0}
                                                         ).numbers["cs_spacing_bb"]
 
 
@@ -66,7 +66,7 @@ def test_bb_inset_uses_bb_end_od():
 def test_stay_top_uses_top_end_od(layout):
     """FR-5, FR-5a: a seat stay tapered at its top, 16 to 14, has the cap reach, the overlap
     and the far-side checks of a straight 14 stay."""
-    base = dict(defaults(), layout=layout, ss_top_style="butted", ss_overlap=10.0)
+    base = dict(straight_defaults(), layout=layout, ss_top_style="butted", ss_overlap=10.0)
     tapered = dict(base, seat_stay_taper_end="top", seat_stay_taper_od=14.0,
                    seat_stay_taper_length=100.0)
     straight = dict(base, seat_stay_od=14.0)
@@ -96,7 +96,7 @@ def test_receiver_od_at_joint(layout):
     profile at the top node's place on its centre line, not its plain OD."""
     tube = RECEIVER[layout]
     end = {"seat_tube": "top", "top_tube": "seat"}[tube]
-    values = dict(defaults(), layout=layout, **{f"{tube}_taper_end": end,
+    values = dict(straight_defaults(), layout=layout, **{f"{tube}_taper_end": end,
                   f"{tube}_taper_od": 31.8, f"{tube}_taper_length": 400.0})
     frame, problems = check(values)
     assert problems == []
@@ -130,14 +130,14 @@ def _widths(poly):
 def test_dropout_rectangle_follows_profile():
     """FR-11: the hidden-line band is the profile polygon, 4 points when it is a rectangle
     or one trapezoid, 6 when the taper ends along the tube."""
-    straight = solve(dict(defaults(), **STRAIGHT_STAYS))
+    straight = solve(dict(straight_defaults(), **STRAIGHT_STAYS))
     assert len(tube_band(straight, "seat_stay_l", start="tang")) == 4
     assert _widths(tube_band(straight, "seat_stay_l", start="tang")) == pytest.approx(
         [16.0, 16.0])
 
     # The default seat stay tapers (PRD 5.2) over less than its length: 6 points, the end
     # diameter at the tang, then the stay's own diameter.
-    d = defaults()
+    d = straight_defaults()
     frame = solve(d)
     stay = next(t for t in frame.tubes if t.name == "seat_stay_l")
     assert d["seat_stay_taper_length"] < tapers.physical_length(frame, stay)
@@ -146,21 +146,21 @@ def test_dropout_rectangle_follows_profile():
     assert _widths(band) == pytest.approx(
         [d["seat_stay_taper_od"], d["seat_stay_od"], d["seat_stay_od"]])
 
-    short = solve(dict(defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=100.0))
+    short = solve(dict(straight_defaults(), seat_stay_taper_od=12.5, seat_stay_taper_length=100.0))
     band = tube_band(short, "seat_stay_l", start="tang")
     assert len(band) == 6
     assert _widths(band) == pytest.approx([12.5, 16.0, 16.0])
 
-    whole = solve(defaults())
+    whole = solve(straight_defaults())
     stay = next(t for t in whole.tubes if t.name == "seat_stay_l")
-    full = solve(dict(defaults(), seat_stay_taper_od=12.5,
+    full = solve(dict(straight_defaults(), seat_stay_taper_od=12.5,
                       seat_stay_taper_length=tapers.physical_length(whole, stay)))
     band = tube_band(full, "seat_stay_l", start="tang")
     assert len(band) == 4
     assert _widths(band) == pytest.approx([12.5, 16.0])
 
     # A taper at the top end (the far end of the band) puts the narrow width there.
-    top = solve(dict(defaults(), seat_stay_taper_end="top", seat_stay_taper_od=12.5,
+    top = solve(dict(straight_defaults(), seat_stay_taper_end="top", seat_stay_taper_od=12.5,
                      seat_stay_taper_length=100.0))
     band = tube_band(top, "seat_stay_l", start="tang")
     assert len(band) == 6
@@ -173,7 +173,7 @@ def test_band_is_convex_and_counter_clockwise():
     for values in (dict(seat_stay_taper_od=12.5, seat_stay_taper_length=100.0),
                    dict(seat_stay_taper_end="top", seat_stay_taper_od=12.5,
                         seat_stay_taper_length=100.0)):
-        band = tube_band(solve(dict(defaults(), **values)), "seat_stay_l", start="tang")
+        band = tube_band(solve(dict(straight_defaults(), **values)), "seat_stay_l", start="tang")
         turns = [(b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
                  for a, b, c in zip(band, band[1:] + band[:1], band[2:] + band[:2])]
         assert all(t > 0 for t in turns)
@@ -231,7 +231,7 @@ def test_bb_refusals_name_the_taper_diameter(overrides):
     """FR-5: a chainstay tapered at its BB end gives the joint its taper diameter, so each
     joint refusal names `chainstay_taper_od` in place of `chainstay_od`, in its inputs and
     in its text; a straight chainstay still names `chainstay_od`."""
-    values = dict(defaults(), chainstay_taper_end="bb", chainstay_taper_length=100.0,
+    values = dict(straight_defaults(), chainstay_taper_end="bb", chainstay_taper_length=100.0,
                   **overrides)
     problems = check(values)[1]
     assert len(problems) == 1
@@ -240,7 +240,7 @@ def test_bb_refusals_name_the_taper_diameter(overrides):
     assert "chainstay_taper_od" in problems[0].message
     assert "chainstay_od" not in problems[0].message
     straight = {k: v for k, v in overrides.items() if k != "chainstay_taper_od"}
-    other = check(dict(defaults(), chainstay_od=overrides["chainstay_taper_od"],
+    other = check(dict(straight_defaults(), chainstay_od=overrides["chainstay_taper_od"],
                        **straight))[1]
     assert len(other) == 1
     assert "chainstay_od" in other[0].params and "chainstay_taper_od" not in other[0].params

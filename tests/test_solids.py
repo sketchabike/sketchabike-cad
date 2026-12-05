@@ -22,7 +22,7 @@ from sabcad.dropouts import (PLATE_HEIGHT, PLATE_LENGTH, direction, hidden_limit
 from sabcad.layouts import LAYOUTS
 from sabcad.outputs import OutputError
 from sabcad import tapers
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.stay_tops import built_cap_angle, cap_offset
 from sabcad_3d import solids
@@ -340,7 +340,7 @@ def _model(layout, **changes):
     key = (layout, tuple(sorted(changes.items())))
     if key not in _MODELS:
 
-        values = dict(defaults(), layout=layout, **changes)
+        values = dict(straight_defaults(), layout=layout, **changes)
         frame = solve(values)
         _MODELS[key] = frame, values, part_solids(frame, values)
     return _MODELS[key]
@@ -666,7 +666,7 @@ def test_stay_receiver_is_the_layouts(monkeypatch):
     """FR-5a: the tube the seat stays join is defined once, by the layout
     (Layout.receiving_tube), for the solver, the warnings and the 3D model alike. The 3D
     stay receiver is the diamond's seat tube, and follows the layout when it is changed."""
-    frame, values = solve(defaults()), defaults()
+    frame, values = solve(straight_defaults()), straight_defaults()
     receivers = solids._receivers(frame, values)
     assert receivers["stay receiver"] == receivers["seat_tube"]
     monkeypatch.setattr(LAYOUTS["diamond"], "receiving_tube", "top_tube")
@@ -686,7 +686,7 @@ def test_one_check_for_style_and_cap():
     style = refusal(built_cap_angle, "fastback", 0.0)
     assert refusal(solids._stay_cap_angle, {"ss_top_style": "fastback",
                                             "ss_cap_angle": 0.0}) == style
-    v = defaults()
+    v = straight_defaults()
     assert refusal(lambda: rear_views(
         solve(v), rear_old=v["rear_old"], dropout_thickness=v["dropout_thickness"],
         ss_top_style="fastback", ss_cap_angle=0.0,

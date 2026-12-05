@@ -19,7 +19,7 @@ from dropout_frames import STRAIGHT_STAYS
 from sabcad.drawing.primitives import Line
 from sabcad.drawing.rear import rear_views
 from sabcad.drawing.side import side_view
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "straight_views.json"
@@ -39,7 +39,7 @@ def _rear(frame, v):
 
 
 def _views(values):
-    v = dict(defaults(), **values)
+    v = dict(straight_defaults(), **values)
     frame = solve(v)
     return [side_view(frame, bb_shell_od=v["bb_shell_od"]), *_rear(frame, v)]
 
@@ -65,7 +65,7 @@ def test_straight_outline_unchanged():
 def test_tapered_stay_outline_has_kink():
     """FR-18: each edge of a 16 -> 12.5 over 300 seat stay is two segments meeting 300 mm
     (true length) from the tube end (a plate dropout: the node), half-widths 6.25 and 8.0."""
-    values = dict(defaults(), rear_dropout="plate", seat_stay_taper_od=12.5,
+    values = dict(straight_defaults(), rear_dropout="plate", seat_stay_taper_od=12.5,
                   seat_stay_taper_length=300.0)
     frame = solve(values)
     side = side_view(frame, bb_shell_od=values["bb_shell_od"])
@@ -110,7 +110,7 @@ def test_degenerate_taper():
     """Review Focus 1: a taper as long as the tube, or a taper_od equal to od with a length,
     draws with no zero-length line in any outline, in the side view or the true
     views."""
-    base = defaults()
+    base = straight_defaults()
     cases = [
         # taper length = the physical length of the tube
         dict(seat_stay_taper_od=12.5, seat_stay_taper_length=_physical(base, "seat_stay_l")),
@@ -154,7 +154,7 @@ def test_flared_band_is_concave_and_split_convex():
     clipping cannot use whole; band_pieces gives two convex quadrilaterals whose union is
     the band."""
     from sabcad.dropouts import band_pieces, tube_band
-    frame = solve(dict(defaults(), **FLARED))
+    frame = solve(dict(straight_defaults(), **FLARED))
     band = tube_band(frame, "seat_stay_r", start="tang")
     assert len(band) == 6
 
@@ -188,7 +188,7 @@ def test_flared_stay_hides_the_dropout_outline_exactly(style):
     from sabcad import dropouts
     from sabcad.dropouts import tube_band
     changes = FLARED | {"rear_dropout": style}
-    v = dict(defaults(), **changes)
+    v = dict(straight_defaults(), **changes)
     frame = solve(v)
     bands = [tube_band(frame, f"{n}_r", start="tang") for n in ("chainstay", "seat_stay")]
     assert all(len(b) == 6 for b in bands)  # flared, ending along the stay
@@ -218,7 +218,7 @@ def test_flared_notch_is_not_hidden():
     band, so hidden_by with the band's convex pieces leaves a segment in it, and hides one
     inside the band."""
     from sabcad.dropouts import band_pieces, hidden_by, tube_band
-    band = tube_band(solve(dict(defaults(), **FLARED)), "seat_stay_r", start="tang")
+    band = tube_band(solve(dict(straight_defaults(), **FLARED)), "seat_stay_r", start="tang")
     notch = tuple(sum(band[k][i] for k in (0, 1, 2)) / 3 for i in (0, 1))
     assert not _inside(notch, band)
     probe = [((notch[0] - 0.01, notch[1]), (notch[0] + 0.01, notch[1]))]
@@ -234,7 +234,7 @@ def test_band_pieces_hide_a_segment_on_their_seam():
     segment along one polygon's edge as outside it)."""
     from sabcad.dropouts import band_pieces, hidden_by, tube_band
     for values in (FLARED, dict(seat_stay_taper_od=12.5, seat_stay_taper_length=100.0)):
-        band = tube_band(solve(dict(defaults(), **values)), "seat_stay_r", start="tang")
+        band = tube_band(solve(dict(straight_defaults(), **values)), "seat_stay_r", start="tang")
         covers = band_pieces(band)
         r1, l1 = band[1], band[4]  # the chord across the tube where the taper ends
         along = [(r1, l1), (r1, tuple((p + q) / 2 for p, q in zip(r1, l1))),
@@ -251,7 +251,7 @@ def test_flared_slot_clearance_uses_the_whole_band(monkeypatch):
     from sabcad import validate
     from sabcad.dropouts import tang_circle, tube_band
     from sabcad.convex import point_segment_distance
-    v = dict(defaults(), **FLARED)
+    v = dict(straight_defaults(), **FLARED)
     frame = solve(v)
     band = tube_band(frame, "seat_stay_l", start="tang")
     assert len(band) == 6
@@ -277,7 +277,7 @@ def test_straight_and_narrowing_slot_clearance_unchanged(monkeypatch):
     from sabcad.convex import point_segment_distance, segment_polygon_distance
     from sabcad.dropouts import tang_circle, tube_band
     for changes in ({}, dict(seat_stay_taper_od=12.5, seat_stay_taper_length=100.0)):
-        v = dict(defaults(), **changes)
+        v = dict(straight_defaults(), **changes)
         frame = solve(v)
         band = tube_band(frame, "seat_stay_l", start="tang")
         a, b = validate.slot_segment("rear", v["rear_dropout"], frame)
@@ -309,7 +309,7 @@ def test_pages_render_with_tapers(name, changes):
     from sabcad.drawing.sheet import make_pdf
     from test_side_page import check_breaks, label_quads
 
-    values = dict(defaults(), **{**TAPERED, **changes})
+    values = dict(straight_defaults(), **{**TAPERED, **changes})
     frame = solve(values)
     data = make_pdf(frame, values, "2026-12-04")
     streams = pdf_tools.content_streams(data)

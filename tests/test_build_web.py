@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 import sabcad
-from sabcad.params import GROUPS, PARAMS
+from sabcad.params import GROUPS, MIGRATION_FILLS, PARAMS
 
 ROOT = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("build_web", ROOT / "tools" / "build_web.py")
@@ -127,6 +127,14 @@ def test_params_json_matches_params(built):
         "choices": None, "choice_labels": None, "hint": None}
     layout = next(q for q in data["params"] if q["name"] == "layout")
     assert layout["choices"] == ["diamond", "hellenic"]
+
+
+def test_params_json_carries_the_migration_fills(built):
+    """FR-13: the page upgrades an old autosave from the core's frozen table, not from the
+    defaults: the same fills, keyed by the format that added them (JSON keys are text)."""
+    data = json.loads((built / "params.json").read_text())
+    assert data["migration_fills"] == {str(v): fills for v, fills in MIGRATION_FILLS.items()}
+    assert data["migration_fills"]["6"]["chainstay_bend1_offset"] == 0.0
 
 
 def test_params_json_carries_choice_labels(built):

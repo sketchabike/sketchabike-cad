@@ -10,7 +10,8 @@ import stat
 import pytest
 
 from sabcad import design_io
-from sabcad.params import PARAMS, by_name, defaults
+from sabcad.params import PARAMS, defaults
+from straight import STRAIGHT_CURVES
 
 
 def _doc(**changes):
@@ -320,14 +321,17 @@ def _v4(**changes):
 
 
 def test_v5_file_migrates_with_straight_bends():
-    """FR-13: a version-5 file gains all 24 bend keys at their defaults (offsets 0, so every
-    tube stays straight), keeps its own values, and saves as version 7."""
+    """FR-13: a version-5 file gains all 24 bend keys at their format-6 values (offsets 0, so
+    every tube stays straight, whatever the defaults are now), keeps its own values, and saves
+    as version 7."""
     assert len(BEND_KEYS) == 24
     v5 = _v5(seat_angle=72.5, chainstay_taper_length=100.0)
     loaded = design_io.from_json(json.dumps({"format_version": 5, "values": v5}))
     for p in PARAMS:
-        if p.name in BEND_KEYS or p.name == "ss_wrap_radius":
-            assert loaded[p.name] == p.default, p.name
+        if p.name in BEND_KEYS:
+            assert loaded[p.name] == STRAIGHT_CURVES[p.name], p.name
+        elif p.name == "ss_wrap_radius":
+            assert loaded[p.name] == 30.0
         else:
             assert loaded[p.name] == v5[p.name]
     assert all(loaded[k] == 0.0 for k in BEND_KEYS if k.endswith("_offset"))
@@ -340,7 +344,7 @@ def test_v4_file_migrates_through_5_to_6():
     v4 = _v4(chainstay_od=23.5)
     via4 = design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
     assert via4["chainstay_taper_od"] == 23.5 and via4["chainstay_taper_length"] == 0.0
-    assert all(via4[k] == by_name(k).default for k in BEND_KEYS)
+    assert {k: via4[k] for k in BEND_KEYS} == STRAIGHT_CURVES
     v5 = {k: v for k, v in via4.items() if k not in BEND_KEYS + ["ss_wrap_radius"]}
     assert via4 == design_io.from_json(json.dumps({"format_version": 5, "values": v5}))
 

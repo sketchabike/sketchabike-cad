@@ -12,7 +12,7 @@ from sabcad import dropouts
 from sabcad.bb_joint import INSET_PARAMS, chainstay_inset
 from sabcad.layouts import along
 from sabcad.model import Vec3
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import SolveError, solve
 
 PAIRED = ("cs_bb", "cs_dropout", "ss_top", "ss_dropout", "fork_crown", "fork_dropout")
@@ -117,14 +117,14 @@ def test_default_chainstay_spacing_at_bb():
     """FR-5, PRD 5.3/5.4: with the defaults (cs_inset_bb 0.5, cs_spacing_dropout 141) the
     derived spacing at the BB is about 40 mm (independent measurement: 40.0747), and the
     chainstay BB ends sit at y = +-spacing / 2."""
-    f = solve(defaults())
+    f = solve(straight_defaults())
     spacing = f.numbers["cs_spacing_bb"]
     assert spacing == pytest.approx(40.0747, abs=0.01)
     assert f.nodes["cs_bb_l"] == (0.0, spacing / 2, 0.0)
     assert f.nodes["cs_bb_r"] == (0.0, -spacing / 2, 0.0)
 
 
-@pytest.mark.parametrize("values", [HW1["values"], defaults()], ids=["HW-1", "defaults"])
+@pytest.mark.parametrize("values", [HW1["values"], straight_defaults()], ids=["HW-1", "defaults"])
 def test_derived_spacing_gives_the_inset(values):
     """PRD 5.4: the derived spacing is the one at which the chainstay's joint lies
     cs_inset_bb inside the shell face, to 1e-4 mm (bb_joint.chainstay_inset, checked
@@ -142,7 +142,7 @@ def test_unreachable_inset_is_a_solve_error():
     and the inputs that set the chainstays' splay, not a crash (validate.check turns it into
     a Problem)."""
     with pytest.raises(SolveError) as e:
-        solve(dict(defaults(), cs_inset_bb=30.0))
+        solve(dict(straight_defaults(), cs_inset_bb=30.0))
     assert e.value.params == INSET_PARAMS + ("chainstay_length", "bb_drop")
 
 
@@ -177,7 +177,7 @@ def test_top_spacing_from_overlap(overlap, spacing):
     the overlap on the seat tube: 28.6 + 16 - 2 x overlap. The default overlap 8.0 gives
     today's 28.6; 2 gives 40.6, 16 gives 12.6 and 14.3 gives 16.0 (reference values). The
     overlap is echoed among the numbers."""
-    f = solve(dict(defaults(), ss_overlap=overlap))
+    f = solve(dict(straight_defaults(), ss_overlap=overlap))
     assert f.numbers["ss_spacing_top"] == pytest.approx(spacing, abs=1e-9)
     assert f.numbers["ss_overlap"] == overlap
     assert f.nodes["ss_top_l"][1] == f.numbers["ss_spacing_top"] / 2
@@ -188,9 +188,9 @@ def test_hellenic_uses_top_tube():
     """FR-5a, PRD 5.4: the receiving tube is the top tube on a Hellenic, so its OD sets the
     spacing there: top tube 31.8 gives 31.8 + 16 - 2 x 8 = 31.8. On a diamond the seat tube
     receives, so the same top tube leaves the default 28.6."""
-    hellenic = solve(dict(defaults(), layout="hellenic", top_tube_od=31.8))
+    hellenic = solve(dict(straight_defaults(), layout="hellenic", top_tube_od=31.8))
     assert hellenic.numbers["ss_spacing_top"] == pytest.approx(31.8, abs=1e-9)
-    diamond = solve(dict(defaults(), top_tube_od=31.8))
+    diamond = solve(dict(straight_defaults(), top_tube_od=31.8))
     assert diamond.numbers["ss_spacing_top"] == pytest.approx(28.6, abs=1e-9)
 
 
@@ -198,10 +198,10 @@ def test_spacing_at_or_below_zero_drawn_crossed():
     """FR-5a: a derived spacing of zero or below is kept as it is, so the stays are drawn
     crossed: overlap 60 with the default tubes gives 28.6 + 16 - 120 = -75.4, and the left
     stay's top sits at y = -37.7, right of the mid-plane; overlap 22.3 gives exactly 0."""
-    f = solve(dict(defaults(), ss_overlap=60.0))
+    f = solve(dict(straight_defaults(), ss_overlap=60.0))
     assert f.numbers["ss_spacing_top"] == pytest.approx(-75.4, abs=1e-9)
     assert f.nodes["ss_top_l"][1] == pytest.approx(-37.7, abs=1e-9)
-    assert solve(dict(defaults(), ss_overlap=22.3)).numbers["ss_spacing_top"] == \
+    assert solve(dict(straight_defaults(), ss_overlap=22.3)).numbers["ss_spacing_top"] == \
         pytest.approx(0.0, abs=1e-9)
 
 
@@ -210,15 +210,15 @@ def test_seat_stay_tip_number():
     values): at the defaults, capped and square, the stay's true length, 486.4266 on a
     diamond and 581.2686 on a Hellenic; at overlap 2 with the cap at +30 degrees, 490.3887.
     A butted top ignores the cap angle."""
-    f = solve(defaults())
+    f = solve(straight_defaults())
     assert f.numbers["seat_stay_tip"] == pytest.approx(486.4266, abs=0.01)
     assert f.numbers["seat_stay_tip"] == pytest.approx(f.numbers["tube_length:seat_stay_l"],
                                                        abs=1e-9)
-    hellenic = solve(dict(defaults(), layout="hellenic"))
+    hellenic = solve(dict(straight_defaults(), layout="hellenic"))
     assert hellenic.numbers["seat_stay_tip"] == pytest.approx(581.2686, abs=0.01)
-    tilted = solve(dict(defaults(), ss_overlap=2.0, ss_cap_angle=30.0))
+    tilted = solve(dict(straight_defaults(), ss_overlap=2.0, ss_cap_angle=30.0))
     assert tilted.numbers["seat_stay_tip"] == pytest.approx(490.3887, abs=0.01)
-    butted = solve(dict(defaults(), ss_overlap=2.0, ss_cap_angle=30.0, ss_top_style="butted"))
+    butted = solve(dict(straight_defaults(), ss_overlap=2.0, ss_cap_angle=30.0, ss_top_style="butted"))
     assert butted.numbers["seat_stay_tip"] == pytest.approx(
         butted.numbers["tube_length:seat_stay_l"], abs=1e-9)
 
@@ -233,7 +233,7 @@ def test_tip_input_faults_propagate(changes, name):
     them into a SolveError (a problem with the design): the ValueError propagates, loudly,
     still naming the input."""
     with pytest.raises(ValueError, match=name) as e:
-        solve(dict(defaults(), **changes))
+        solve(dict(straight_defaults(), **changes))
     assert e.type is ValueError
 
 

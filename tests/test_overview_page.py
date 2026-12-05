@@ -47,7 +47,7 @@ from sabcad.drawing.rear import second_row
 from sabcad.drawing.sheet import STAY_NOTE, make_pdf, title_numbers
 from sabcad.drawing.side import side_view
 from sabcad.outputs import check_pdf
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.pdf.page import (
     MARGIN,
     MIN_TITLE_HEIGHT,
@@ -76,8 +76,8 @@ DRAWING = ("Centre", "SteeringAxis", "Outline", "Axle", "Dim")  # side view grou
 # The side page's cases (both layouts, the published frames, range ends), the defaults, and
 # a design with all three warnings, whose title block band is four rows taller (FR-21).
 CASES = dict(SIDE_CASES)
-CASES["default diamond"] = dict(defaults(), layout="diamond")
-CASES["default hellenic"] = dict(defaults(), layout="hellenic")
+CASES["default diamond"] = dict(straight_defaults(), layout="diamond")
+CASES["default hellenic"] = dict(straight_defaults(), layout="hellenic")
 CASES["three warnings"] = dict(THREE_WARNINGS, design_name="Three warnings")
 
 
@@ -432,7 +432,7 @@ def test_long_name_shortened_on_page_1_only():
     """FR-17: in the sheet, a long design name is shortened with "…" on page 1, which stays
     297 x 210 mm, and shown in full on the 1:1 pages 2 and 3 (Poppler reads each page)."""
     name = "A very long design name for a frame " * 4
-    values = dict(defaults(), design_name=name)
+    values = dict(straight_defaults(), design_name=name)
     path = OUT / "overview-long-name.pdf"
     OUT.mkdir(parents=True, exist_ok=True)
     path.write_bytes(make_pdf(solve(values), values, TODAY))

@@ -28,7 +28,7 @@ from sabcad.drawing.primitives import (
 from sabcad.drawing.compose import tab_views
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views, view_svg
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.pdf.writer import DASHES_MM, WIDTHS_MM
 from sabcad.solve import solve
 from sabcad.validate import check
@@ -211,7 +211,7 @@ def _r(v):
 def test_side_view_matches_pdf_items():
     """FR-28: every line, circle and text of the PDF drawing is on screen, text at its
     angle."""
-    frame, _ = check(defaults())
+    frame, _ = check(straight_defaults())
     view = side_view(frame, bb_shell_od=38)
     want = Counter()
     for i in _flat(view.items):

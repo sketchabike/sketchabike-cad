@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import sabcad  # noqa: E402
-from sabcad.params import GROUPS, PARAMS  # noqa: E402
+from sabcad.params import GROUPS, MIGRATION_FILLS, PARAMS  # noqa: E402
 
 WEB = ROOT / "web"
 LOCK = "engine.lock.json"
@@ -219,6 +219,9 @@ def _params_json() -> dict:
             for p in PARAMS
         ],
         "groups": list(GROUPS),
+        # FR-13: the table the core's migrations fill from; the page's upgrade of an old
+        # autosave reads it too, so the two never differ (JSON keys are text).
+        "migration_fills": {str(v): fills for v, fills in MIGRATION_FILLS.items()},
     }
 
 

@@ -14,10 +14,13 @@ import xml.etree.ElementTree as ET
 import pytest
 from conftest import core_text, expect_downloads, field, open_ready, retype, screenshot, wait_text
 from playwright.sync_api import expect
+from test_files import load
 from test_form import core_seatstays_svg, dom_items, svg_items
 
+from sabcad.design_io import to_json
 from sabcad.numbers import warnings_text
 from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.validate import check
 
 pytestmark = pytest.mark.web
@@ -48,18 +51,23 @@ def expect_live(page, values: dict) -> None:
     assert dom_items(page.locator("#view-seatstays svg")) == svg_items(core_seatstays_svg(values))
 
 
-def test_butted_warnings_show_and_clear(page, site):
-    """FR-5a, FR-30: choosing Butted and typing 12 in the overlap shows warning (a) in the
-    amber note, word for word, and the drawings stay live; the numbers are the core's,
-    with "Seat stay spacing at top (mm): 20.6". Typing 15 makes the stays cross by 1.40 mm:
-    warnings (a) and (b) both show, in that order. Reset to defaults clears the note."""
+def test_butted_warnings_show_and_clear(page, site, tmp_path):
+    """FR-5a, FR-30: on a design with straight stays (the default's bent seat stays pinch at an
+    overlap of 15, which is refused), choosing Butted and typing 12 in the overlap shows
+    warning (a) in the amber note, word for word, and the drawings stay live; the numbers are
+    the core's, with "Seat stay spacing at top (mm): 20.6". Typing 15 makes the stays cross by
+    1.40 mm: warnings (a) and (b) both show, in that order. Reset to defaults clears the note."""
     page.set_viewport_size({"width": 1280, "height": 800})
     open_ready(page, site)
+    straight = tmp_path / "straight.sabcad.json"
+    straight.write_text(to_json(straight_defaults()), encoding="utf-8")
+    load(page, straight)
+    wait_text(page, "#numbers", core_text(straight_defaults()))
     note = page.locator("#warnings")
     expect(note).to_be_hidden()
     page.get_by_role("tab", name="Seat stays").click()
 
-    eight = {**defaults(), "ss_top_style": "butted"}
+    eight = {**straight_defaults(), "ss_top_style": "butted"}
     field(page, STYLE).select_option(label="Butted")
     wait_text(page, "#numbers", core_text(eight))
     wait_text(page, "#warnings", butted(8))

@@ -13,7 +13,7 @@ import pytest
 
 from sabcad.curves import bend_axes
 from sabcad.dropouts import TANG_DISTANCE
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.validate import check, dropout_problems, first_arc_start
 
@@ -28,7 +28,7 @@ def arc_start(base, pos, **extra):
     """Distance from the left tube's dropout node to where its first arc starts, for one
     bend at `pos` with OFFSET and RADIUS: |dropout to vertex| - R tan(turn / 2)."""
     case = CASES[base]
-    values = dict(defaults(), **{f"{base}_bend1_pos": pos, f"{base}_bend1_offset": OFFSET,
+    values = dict(straight_defaults(), **{f"{base}_bend1_pos": pos, f"{base}_bend1_offset": OFFSET,
                                  f"{base}_bend1_plane": case["plane"],
                                  f"{base}_bend1_radius": RADIUS}, **extra)
     frame = solve(values)
@@ -116,7 +116,7 @@ def test_with_two_bends_the_first_one_is_named():
     tang = TANG_DISTANCE["chainstay"]
     pos = pos_for("chainstay", tang - 10.0)  # well inside, whatever the next bend does to it
     assert pos >= 20.0
-    values = dict(defaults(), chainstay_bend1_pos=pos, chainstay_bend1_offset=OFFSET,
+    values = dict(straight_defaults(), chainstay_bend1_pos=pos, chainstay_bend1_offset=OFFSET,
                   chainstay_bend1_plane=0.0, chainstay_bend1_radius=RADIUS,
                   chainstay_bend2_pos=250.0, chainstay_bend2_offset=-10.0,
                   chainstay_bend2_plane=0.0, chainstay_bend2_radius=RADIUS)
@@ -130,7 +130,7 @@ def test_a_tube_that_trips_f2_and_f3_gets_only_f2():
     """FR-5: the dropout rules are F1, then F2, then F3, one problem per tube: a chainstay
     whose slot runs into it (F2, BB drop 210 on a 250 mm chainstay) and whose first
     arc starts on the tang (F3) is refused for the slot only."""
-    values = dict(defaults(), chainstay_length=250, bb_drop=210, chainstay_taper_length=0.0,
+    values = dict(straight_defaults(), chainstay_length=250, bb_drop=210, chainstay_taper_length=0.0,
                   seat_stay_taper_length=0.0, chainstay_bend1_pos=25.0,
                   chainstay_bend1_offset=20.0, chainstay_bend1_radius=40.0)
     frame = solve(values)

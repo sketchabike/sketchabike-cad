@@ -20,7 +20,7 @@ from dropout_frames import STRAIGHT_STAYS
 from test_curve_drawing import ALL, CS, CS2, SS, _group, make, side_of
 from test_solids import _box, _volume
 
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.tube_shape import Bend, centre_line
 from sabcad_3d.solids import FN, part_solids, stl_bytes, tube_solid
@@ -68,7 +68,7 @@ def test_straight_stl_unchanged(name, tmp_path):
     before bent tubes (a straight tube keeps its cylinder and cone path)."""
     digest, changes = STRAIGHT_STL_SHA256[name]
     # Recorded at a seat stay offset of 25, then the default: pinned.
-    values = dict(defaults(), seat_stay_offset=25.0, **changes)
+    values = dict(straight_defaults(), seat_stay_offset=25.0, **changes)
     assert stl_digest(stl_bytes(solve(values), values, tmp_path)) == digest
 
 
@@ -193,7 +193,7 @@ def test_stl_extents_equal_the_drawings(name):
 def test_all_bent_design_exports_a_checked_stl(tmp_path):
     """FR-12: a design with every tube bent twice renders to an STL that passes check_stl,
     with each left tube and its mirror of one volume."""
-    values = dict(defaults(), **ALL, **{
+    values = dict(straight_defaults(), **ALL, **{
         "fork_blade_bend2_pos": 150.0, "fork_blade_bend2_offset": -8.0,
         "fork_blade_bend2_plane": 90.0, "fork_blade_bend2_radius": 150.0,
         "seat_stay_bend2_pos": 400.0, "seat_stay_bend2_offset": -10.0,

@@ -13,7 +13,7 @@ import pytest
 
 from sabcad.dropouts import (TANG_DISTANCE, hidden_limit, plate_mid, tang_radius,
                                tube_end)
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.stay_tops import cap_normal
 from sabcad.tapers import od_at_node
@@ -48,7 +48,7 @@ def tube(frame, name):
 
 
 def vals(**changes):
-    return dict(defaults(), **changes)
+    return dict(straight_defaults(), **changes)
 
 
 def single_bend_legs(frame, name, pos, offset, plane_dir):

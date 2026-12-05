@@ -15,14 +15,15 @@ import pytest
 from sabcad import tapers
 from sabcad.curves import bend_axes, path_of
 from sabcad.dropouts import TANG_DISTANCE
-from sabcad.params import GROUPS, PARAMS, defaults
+from sabcad.params import GROUPS, PARAMS
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.stay_tops import length_to_tip
 from sabcad.validate import check
 
 BASELINE = json.loads((Path(__file__).parent / "data" / "straight_numbers.json").read_text())
 
-# tube -> (label, default positions, default plane)
+# tube -> (label, the positions of the straight design these tests are built on, default plane)
 BENDABLE = {
     "chainstay": ("Chainstay", (150.0, 250.0), 0.0),
     "seat_stay": ("Seat stay", (250.0, 400.0), 0.0),
@@ -31,7 +32,7 @@ BENDABLE = {
 
 
 def vals(**changes):
-    v = defaults()
+    v = straight_defaults()
     v.update(changes)
     return v
 
@@ -89,15 +90,23 @@ def test_bend_inputs():
     assert GROUPS[-2:] == ("Tapers", "Curves")
     curves = [p for p in PARAMS if p.group == "Curves"]
     assert PARAMS[-24:] == tuple(curves) and len(curves) == 24
+    # The defaults curve the stays and the fork blade (PRD 5.2): tube -> per bend point
+    # (position, offset, radius).
+    defaults_of = {
+        "chainstay": ((200.0, 20.0, 300.0), (330.0, 22.0, 300.0)),
+        "seat_stay": ((250.0, 16.0, 300.0), (380.0, 10.0, 300.0)),
+        "fork_blade": ((150.0, -22.0, 250.0), (150.0, 0.0, 150.0)),
+    }
     expected = []
-    for t, (label, positions, plane) in BENDABLE.items():
+    for t, (label, _, plane) in BENDABLE.items():
         for k in (1, 2):
             pre = f"{t}_bend{k}"
+            pos, offset, radius = defaults_of[t][k - 1]
             expected += [
-                (f"{pre}_pos", f"{label} bend {k} position", "mm", positions[k - 1], 20, 1000),
-                (f"{pre}_offset", f"{label} bend {k} offset", "mm", 0.0, -80, 80),
+                (f"{pre}_pos", f"{label} bend {k} position", "mm", pos, 20, 1000),
+                (f"{pre}_offset", f"{label} bend {k} offset", "mm", offset, -80, 80),
                 (f"{pre}_plane", f"{label} bend {k} plane", "deg", plane, 0, 180),
-                (f"{pre}_radius", f"{label} bend {k} radius", "mm", 150.0, 20, 1000),
+                (f"{pre}_radius", f"{label} bend {k} radius", "mm", radius, 20, 1000),
             ]
     got = [(p.name, p.label, p.unit, p.default, p.minimum, p.maximum) for p in curves]
     assert got == expected

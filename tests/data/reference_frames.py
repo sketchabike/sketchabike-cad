@@ -29,12 +29,12 @@ from published manufacturer charts": Merckx AMX-1 54, Time Alpe d'Huez S, Trek X
 
 import math
 
-from sabcad.params import defaults
+from straight import straight_defaults
 
 
 def _values(**overrides):
     # Published geometry is of straight-tubed frames; the default stays taper (PRD 5.2)
-    values = dict(defaults(), seat_stay_taper_length=0.0, chainstay_taper_length=0.0)
+    values = dict(straight_defaults(), seat_stay_taper_length=0.0, chainstay_taper_length=0.0)
     values.update({k: float(v) for k, v in overrides.items()})
     return values
 

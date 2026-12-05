@@ -20,7 +20,7 @@ from dropout_frames import STRAIGHT_STAYS
 from test_solids import _box, _volume
 
 from sabcad import tapers
-from sabcad.params import defaults
+from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad_3d import solids
 from sabcad_3d.solids import FN, frame_solid, part_solids, stl_bytes, tube_solid
@@ -76,7 +76,7 @@ def test_straight_stl_unchanged():
     count it had before tubes followed their tapers."""
     # The default stays taper (PRD 5.2). The volume and count were recorded at a seat stay
     # offset of 25, then the default: pinned.
-    values = dict(defaults(), seat_stay_offset=25.0, **STRAIGHT_STAYS)
+    values = dict(straight_defaults(), seat_stay_offset=25.0, **STRAIGHT_STAYS)
     data = stl_bytes(solve(values), values, Path("."))
     tris = _triangles(data)
     assert len(tris) == DEFAULT_STL_TRIANGLES
@@ -89,7 +89,7 @@ def test_default_stl_follows_the_stay_tapers():
     cylinder shell over the taper length (computed here from the default inputs); the stays'
     dropout plates change with the smaller tang (their volumes, from part_solids); the other
     parts are the same."""
-    d = dict(defaults(), seat_stay_offset=25.0)  # DEFAULT_STL_VOLUME was recorded at 25
+    d = dict(straight_defaults(), seat_stay_offset=25.0)  # DEFAULT_STL_VOLUME was recorded at 25
     straight = dict(d, **STRAIGHT_STAYS)
     tube_delta = 0.0
     for name, count in (("seat_stay", 2), ("chainstay", 2)):
@@ -129,7 +129,7 @@ def test_flare_receiver_mitre():
     material only within the cone (lengthened to clear the joint), the down tube's mitred
     end touches the cone's surface without entering it, and the volume the mitre removes
     lies between those of a straight 44 and a straight 56 receiver."""
-    values = dict(defaults(), head_tube_od=44.0, head_tube_taper_od=56.0,
+    values = dict(straight_defaults(), head_tube_od=44.0, head_tube_taper_od=56.0,
                   head_tube_taper_length=100.0)
     flared = solve(values)
     assert [t.taper_node for t in flared.tubes if t.name == "head_tube"] == ["head_tube_bottom"]
@@ -168,7 +168,7 @@ def test_flare_receiver_mitre():
 def test_degenerate_taper_3d():
     """Review Focus 1: a taper_od equal to od builds the straight tube, exactly; a taper as
     long as the tube is a single cone with no zero-length piece; both export a checked STL."""
-    values = dict(defaults(), **STRAIGHT_STAYS)
+    values = dict(straight_defaults(), **STRAIGHT_STAYS)
     straight = solve(values)
     same = solve(dict(values, seat_stay_taper_od=16.0, seat_stay_taper_length=120.0))
     assert _volume(part_solids(same, values)["seat_stay_l"]) == \
@@ -204,7 +204,7 @@ def test_every_tube_tapers_and_builds():
     """Every tube, tapered at each of its ends in turn at half its length, builds a frame
     that exports a checked STL, and each tapered tube's solid is smaller than its
     straight-at-OD solid when the taper narrows it."""
-    base = defaults() | STRAIGHT_STAYS | {"rear_dropout": "plate", "front_dropout": "plate"}
+    base = straight_defaults() | STRAIGHT_STAYS | {"rear_dropout": "plate", "front_dropout": "plate"}
     frame0 = solve(base)
     names = sorted({t.name.removesuffix("_l").removesuffix("_r") for t in frame0.tubes})
     assert len(names) == 8
@@ -224,7 +224,7 @@ def test_every_tube_tapers_and_builds():
 
 def test_crown_follows_blade_od_at_crown_end():
     """The crown is as wide as the blade spacing plus the blade's OD at the crown end."""
-    values = dict(defaults(), fork_blade_taper_end="crown", fork_blade_taper_od=30.0,
+    values = dict(straight_defaults(), fork_blade_taper_end="crown", fork_blade_taper_od=30.0,
                   fork_blade_taper_length=100.0)
     frame = solve(values)
     wide = part_solids(frame, values)["crown"]
