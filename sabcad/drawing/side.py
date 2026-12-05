@@ -25,6 +25,7 @@ Axle<Name>, Dim<Name>, so the PDF can be checked item by item.
 """
 
 import math
+from dataclasses import replace
 
 from sabcad.drawing.dims import (
     AXLE_CROSS,
@@ -77,6 +78,16 @@ OUTER_GAP = 30.0  # stack, reach and wheelbase: this far outside everything else
 
 # Which tube the seat stays end on, per layout (PRD 5.4).
 STAY_TOP_ON = {"diamond": "seat_tube", "hellenic": "top_tube"}
+
+# The tire's arcs are broken behind every label as the screen enlarges it (FR-28, FR-18a): a
+# label shows at least 9 px tall, so at the Side tab's whole-drawing view it is 9 / k mm tall,
+# k the view's px per mm. k depends on the whole tab (the seat stay view beside this one), which
+# is built after this view, so a floor stands in for it, as BEND_FIT_SCALE does in rear.py: the
+# Side tab's k is 0.395 to 0.46 for the designs of tests/fit.py (the lowest, B Hellenic, is
+# 0.395), and 0.35 is below that, so the labels are never smaller than assumed here. The gap
+# on paper is wider than it needs to be, which is fine for a reference line.
+TIRE_FIT_SCALE = 0.35
+TIRE_LABEL_SIZE = 9.0 / TIRE_FIT_SCALE
 
 
 def _xz(node) -> Point:
@@ -591,7 +602,8 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
         return View("side", drawn)
     # The tire is a reference: added last, so it moves no dimension and breaks no dimension
     # line; its arcs are broken behind every label, as a dimension line is (FR-18).
-    labels = [t for item in drawn for t in _texts(item)]
+    labels = [replace(t, size=max(t.size, TIRE_LABEL_SIZE)) for item in drawn
+              for t in _texts(item)]
     arcs = [piece for arc in tire_side(frame, tire) for piece in break_arc(arc, labels)]
     return View("side", drawn + [Marked("RefTire", arcs)])
 

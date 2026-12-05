@@ -5,10 +5,12 @@
 view (PRD FR-28; the estimate of tests/fit.py, the browser tests being the gate)."""
 
 import pytest
+from test_strip_label import clearance
 from fit import (B_BENDS, CASES, enlarged, frame_of, label_overlaps, margin_of, near_lines,
                  px_per_mm, texts)
 
 from sabcad.drawing.along import chainstay_along, seat_stay_along
+from sabcad.drawing.primitives import Circle, Marked, Text, View
 from sabcad.drawing.compose import TAB_GAP, tab_views
 from sabcad.drawing.rear import rear_views, second_row
 from sabcad.drawing.side import side_view
@@ -84,3 +86,46 @@ def test_tab_labels_inside_the_view_at_fit(name, tab):
         for x, y in enlarged(t, k):
             assert x0 - m - 1e-6 <= x <= x1 + m + 1e-6, (tab, t.text)
             assert y0 - m - 1e-6 <= y <= y1 + m + 1e-6, (tab, t.text)
+
+
+def _tire_segments(view):
+    """Every segment of the tire's lines (groups RefTire and RefTireSection) of `view`."""
+    from fit import _segments
+
+    out = []
+    for item in view.items:
+        if isinstance(item, Marked):
+            if item.tag.startswith("RefTire"):
+                out += _segments(item.items)
+            else:
+                out += _tire_segments(item)
+    return out
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+def test_side_labels_clear_of_the_tire_lines_at_fit(name):
+    """FR-28, FR-18a: at the Side tab's whole view every label, enlarged to 9 px, is at least
+    2 screen px from every line of the tire (the arcs, and the section in the seat stay view)."""
+    view = tab_views(*solved(name))["side"]
+    k = px_per_mm(view)
+    segments = _tire_segments(view)
+    assert segments
+    near = [(t.text, round(clearance(enlarged(t, k), s) * k, 2)) for t in texts(view)
+            for s in segments if clearance(enlarged(t, k), s) * k < 2.0]
+    assert near == []
+
+
+def test_the_along_labels_gate_counts_the_tire_section_as_an_obstacle():
+    """FR-28: near_lines, the gate of every along-view label, takes the tire section's circle as
+    a line: a label put on it is reported, one far from it is not."""
+    values = {**defaults(), "rear_tire_width": 130.0}
+    view = tab_views(frame_of(values), values)["side"]
+    along = next(m for m in view.items if isinstance(m, Marked) and m.tag == "seatstayalong")
+    circle = next(i for m in along.items if isinstance(m, Marked) and m.tag == "RefTireSection"
+                  for i in m.items if isinstance(i, Circle))
+    k = px_per_mm(view)
+    on_it = Text((circle.centre[0] + circle.r, circle.centre[1]), "x")
+    far = Text((circle.centre[0] + circle.r + 500.0, circle.centre[1] + 500.0), "y")
+    probe = View("side", [Marked("seatstayalong", [Marked("RefTireSection", [circle]),
+                                                    Marked("Dim", [on_it, far])])])
+    assert {n[0] for n in near_lines(probe, k, r"^seatstayalong$")} == {"x"}

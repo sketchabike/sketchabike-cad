@@ -453,12 +453,14 @@ def test_ref_style_in_the_pdf_and_the_svg_is_018_mm_and_continuous():
     stream = pdf_tools.content_streams(make_pdf(frame, values, TODAY))[1]
     assert re.search(r"/RefTire BMC\n0\.5102 w \[\] 0 d\n", stream)
     paths = [p for p in pdf_tools.stroked_paths(stream) if p[0] and p[0][-1].startswith("RefTire")]
-    assert len(paths) == 4  # page 2: the two arcs and the two sections
+    # page 2: the two arcs, each in as many pieces as the labels leave, and the two sections
+    assert len([p for p in paths if p[0][-1] == "RefTireSection"]) == 2
+    assert len([p for p in paths if p[0][-1] == "RefTire"]) >= 2
     assert all(p[1] == pytest.approx(0.18 * 72 / 25.4, abs=1e-4) for p in paths)
     svg = view_svg(tab_views(frame, values)["side"])
     group = re.search(r'<g data-tag="RefTire">(.*?)</g>', svg).group(1)
     elements = re.findall(r"<polyline [^>]*/>", group)
-    assert len(elements) == 2
+    assert len(elements) >= 2
     assert all('stroke-width="0.18"' in e and "dasharray" not in e for e in elements)
     circle = re.search(r'<g data-tag="RefTireSection"><circle [^>]*/></g>', svg).group(0)
     assert 'stroke-width="0.18"' in circle and "dasharray" not in circle

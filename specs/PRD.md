@@ -949,7 +949,7 @@ IDs are stable; every test names the requirement it covers.
   view draws its two circles, radius R and R - w, as two `ref` arcs about the rear axle, only in
   the sector ahead of the axle between the chainstay's chord direction (axle to its BB end node)
   and the seat stay's (axle to its top end node), the sector that holds the seat tube and the BB;
-  nothing is drawn outside the rear triangle's sector. Like a dimension line, an arc is broken where it would pass behind a dimension's label, leaving the label's box BREAK_CLEAR clear (FR-18); the arcs are added after the dimensions are placed, so they move none of them. A tire wider than
+  nothing is drawn outside the rear triangle's sector. Like a dimension line, an arc is broken where it would pass behind a dimension's label, leaving the label's box BREAK_CLEAR clear (FR-18), and the label is taken as the screen enlarges it (FR-28): 9 px tall at a whole-drawing scale of 0.35 px/mm, below the 0.395 to 0.46 the Side tab has for the designs of the label tests, so no label on screen is smaller than the break assumes (`TIRE_FIT_SCALE` in `sabcad.drawing.side`; the gap on paper is wider than it needs to be, which suits a reference line). At the Side tab's whole-drawing view no label is nearer than 2 screen px to a line of the tire, the arcs and the along views' section circles alike **[P]**; the arcs are added after the dimensions are placed, so they move none of them. A tire wider than
   the wheel radius has no inner arc. The tire is never dimensioned, has no dashed outline or
   legend, is not in the STL or the 3D view, and never refuses or warns.
 - FR-19. Page 3, rear triangle details (1:1): the dropout side view, a true-length view of one

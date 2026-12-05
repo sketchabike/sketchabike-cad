@@ -463,6 +463,34 @@ def test_every_strip_label_clear_of_every_line(page, site, changes):
     assert sorted(set(near)) == []
 
 
+@pytest.mark.parametrize("changes", AT_FIT.values(), ids=AT_FIT.keys())
+def test_every_label_clear_of_the_tire_lines(page, site, changes):
+    """FR-18a, FR-28: at the whole-drawing view of the default 1280 x 720 window, with the labels
+    enlarged to 9 px, no label of the Side tab, and no label of the Chainstays tab, has its ink
+    box nearer than 2 screen px to a rendered line of the tire: the side view's arcs and the
+    section circles of the along views. The tire widths 20, 60 (the default) and 130 are among
+    the cases (tests/fit.py), and so is every other design the label tests run."""
+    near, counts = [], {}
+    for key, boxes, svg, _ in at_fit(page, site, changes, tabs=("side", "chainstays")):
+        lines = evaluate_settled(svg, SEGMENTS)
+        px_per_mm = evaluate_settled(svg, LABELS)[0]["pxPerMm"]
+        tire = [(tags, points) for tags, points in lines if any(t.startswith("RefTire")
+                                                                for t in tags)]
+        counts[key] = {t for tags, _ in tire for t in tags if t.startswith("RefTire")}
+        for label in boxes:
+            if not set(label["text"]) & set("gjpqy,;()[]{}|_@"):
+                label = dict(label, box=[*label["base"], *label["box"][2:]])
+            for tags, points in tire:
+                for a, b in zip(points, points[1:]):
+                    gap = clearance(label["box"], (a, b)) * px_per_mm
+                    if gap < CLEAR_PX:
+                        near.append((key, label["text"], tags[-1], round(gap, 2)))
+    # the lines were there to be tested: the arcs and the section on Side, the section on
+    # Chainstays
+    assert counts == {"side": {"RefTire", "RefTireSection"}, "chainstays": {"RefTireSection"}}
+    assert sorted(set(near)) == []
+
+
 def _dimension_lines(core: ET.Element) -> dict:
     """{Dim tag: (A, B, u, feature side)} for every linear dimension in the core's SVG."""
     out = {}
