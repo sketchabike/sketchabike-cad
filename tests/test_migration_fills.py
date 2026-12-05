@@ -87,6 +87,21 @@ def test_format_4_design_migrates_straight_too():
     assert loaded["chainstay_taper_length"] == 0.0
 
 
+FORMAT_5_TUBES = ("top_tube", "down_tube", "seat_tube", "chainstay", "seat_stay", "fork_blade",
+                  "steerer", "head_tube")
+
+
+def test_format_4_design_gains_exactly_the_format_5_taper_keys():
+    """FR-13: a version-4 file gains the 16 frozen fills and one end diameter per tube of
+    format 5, and nothing else, whatever tubes the tables hold today."""
+    v4 = {k: v for k, v in _v5().items() if "_taper_" not in k}
+    gained = set(design_io._migrate_v4(v4)) - set(v4)
+    expected = {f"{t}_taper_{what}" for t in FORMAT_5_TUBES
+                for what in ("end", "od", "length")}
+    assert gained == expected
+    assert len(expected) == 24 and set(MIGRATION_FILLS[5]) <= expected
+
+
 def test_format_6_design_with_explicit_zeros_is_unchanged():
     v6 = dict(_v5(), **FROZEN_CURVES)
     assert _migrated(6, v6) == dict(v6, ss_wrap_radius=30.0)

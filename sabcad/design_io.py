@@ -16,7 +16,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from sabcad.outputs import write_checked
-from sabcad.params import MIGRATION_FILLS, PARAMS, TAPER_ENDS, Param, by_name
+from sabcad.params import MIGRATION_FILLS, PARAMS, Param, by_name
 
 # FR-13: 2 replaced cs_spacing_bb with cs_inset_bb (FR-5); 3 replaced ss_spacing_top with
 # ss_overlap, ss_top_style and ss_cap_angle (FR-5a); 4 added rear_dropout and front_dropout
@@ -80,7 +80,8 @@ def _migrate_v4(values):
         return values
     migrated = dict(values)
     filled = dict(MIGRATION_FILLS[5])
-    for tube in TAPER_ENDS:  # the end diameter is the tube's own, not a frozen fill
+    # the end diameter is the tube's own, not a frozen fill; the tubes are the frozen table's
+    for tube in [n.removesuffix("_taper_end") for n in filled if n.endswith("_taper_end")]:
         od = values.get(f"{tube}_od")
         if _finite_number(od):
             filled[f"{tube}_taper_od"] = od
