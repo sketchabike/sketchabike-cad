@@ -953,7 +953,10 @@ IDs are stable; every test names the requirement it covers.
   screen (FR-28) grows away from the strip and its ticks; FR-18 gives the clearances)
   with a bend-plane view below it for each plane its
   bends are in (x along the chord from the dropout node, y across it; each bend's position and
-  offset dimensioned, its radius and turn stated); a stay that does not bend keeps its view
+  offset dimensioned, and its radius and turn stated in one label beside the bend point, on
+  the side away from the chord: "R<ρ>mm, turn <θ>°", or "R<ρ>mm, straight on" for a bend
+  with no arc; one label for each bend, never a stacked list, so that no two labels collide
+  once enlarged on screen (FR-28)); a stay that does not bend keeps its view
   exactly. A bend table is added, a row for each bend point of each bent chainstay, seat stay
   and fork blade: tube, point, position (mm along the chord), arc start and end (mm along
   the tube from the dropout node), offset, plane, radius, turn, and the tube's developed and

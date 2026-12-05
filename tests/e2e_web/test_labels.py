@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/: pdf_tool
 import pdf_tools
 from conftest import (core_text, download, field, open_ready, retype, screenshot, serve_bridge,
                       wait_text)
+from fit import BENT, WRAPS
 from playwright.sync_api import expect
 from test_form import VIEWBOX, core_rear_svg, core_side_svg
 from test_rear_page import STAY_TOPS
@@ -303,13 +304,6 @@ def whole_view_boxes(page, site, view: str, changes: dict | None = None) -> tupl
     core = core_rear_svg(values) if view == "rear" else core_side_svg(values)
     return svg.evaluate(BOXES), svg, ET.fromstring(core)
 
-
-BENT = dict(chainstay_bend1_offset=20.0, seat_stay_bend1_offset=12.0, seat_stay_bend1_plane=90.0,
-            fork_blade_bend1_pos=150.0, fork_blade_bend1_offset=15.0)
-
-WRAPS = {"wrap": dict(ss_top_style="wraparound"),
-         "wrap above top tube": dict(ss_top_style="wraparound", seat_tube_extension=80.0,
-                                     seat_stay_offset=-30.0)}
 
 # Each drawing at the whole-drawing view; the Rear one with each of page 3's seat stay tops (FR-5a), on both
 # layouts (tests/test_rear_page.py, STAY_TOPS), and with each rear dropout style (FR-11).

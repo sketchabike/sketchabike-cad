@@ -522,7 +522,8 @@ def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
     curve in that plane, x along the chord from the dropout node and y across it, the chord
     as a reference; each bend of the plane with its position along the chord and its offset
     dimensioned (below and left of the curve, STACK_STEP apart) and its radius and turn
-    stated under the view. A bend in another plane is not true in this one, so it is only
+    stated in one label beside its bend point, away from the chord (labels on one side stacked
+    STACK_STEP apart). A bend in another plane is not true in this one, so it is only
     drawn. A stay with bends in one plane has one view."""
     from sabcad.tapers import outline_profile, radii_along
     a, b = frame.nodes[t.end], frame.nodes[t.start]
@@ -560,22 +561,22 @@ def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
                  Marked(f"Note{tag}Plane{suffix}",
                         [Text((0.0, ymax + BEND_DIM_GAP / 2), f"Plane {plane:.0f}°")])]
         here = [(k, bend) for k, bend in bends if bend.plane == plane]
-        lowest = ymin
         for j, (k, bend) in enumerate(here):
             line = ymin - BEND_DIM_GAP - j * STACK_STEP
-            lowest = line
             block.append(Marked(f"Dim{tag}BendPos{k}", linear_dim(
                 (0.0, 0.0), (bend.pos, 0.0), line, mm_label(bend.pos), direction=(1, 0),
                 gap=TRUE_LABEL_GAP)))
             block.append(Marked(f"Dim{tag}BendOffset{k}", linear_dim(
                 (0.0, 0.0), (bend.pos, bend.offset), BEND_DIM_GAP + j * STACK_STEP,
                 mm_label(bend.offset), direction=(0, 1), gap=TRUE_LABEL_GAP)))
-        legend = []
-        for j, (k, _) in enumerate(here):
+        legend, stacked = [], {1: 0, -1: 0}  # the labels stacked so far above and below
+        for k, bend in here:
             row = rows[k]
             turn = "straight on" if row.turn is None else f"turn {row.turn:.1f}°"
-            legend.append(Text((0.0, lowest - 2 * BEND_DIM_GAP - j * 6.0),
-                               f"Bend {k}: R{row.radius:.1f}mm, {turn}"))
+            side = 1 if bend.offset >= 0 else -1  # beside the bend's own point, away from the chord
+            reach = side * (body.r + BEND_DIM_GAP / 2 + stacked[side] * STACK_STEP)
+            stacked[side] += 1
+            legend.append(Text((bend.pos, bend.offset + reach), f"R{row.radius:.1f}mm, {turn}"))
         block.append(Marked(f"Note{tag}Bend{suffix}", legend))
         blocks.append(block)
     return blocks

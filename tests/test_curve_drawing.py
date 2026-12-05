@@ -360,7 +360,7 @@ def test_bend_plane_view():
     """FR-19: the bend-plane view shows the curve in its bend plane, x along the chord from
     the dropout node and y across it: the centre line reaches the offset (less the arc's
     corner cut), and each bend has its position and offset dimensioned and its radius and
-    turn stated."""
+    turn stated in one label (tests/test_bend_labels.py)."""
     frame, values = make(**CS)
     view = views_of(frame, values)["chainstay_true"]
     (pos, s0, s1, off, plane, rad, turn), = expected_rows(frame, "chainstay_l")
@@ -374,8 +374,7 @@ def test_bend_plane_view():
     assert (min(p[0] for p in pts), max(p[0] for p in pts)) == pytest.approx((0.0, chord), abs=1e-6)
     labels = [t.text for t in texts(view)]
     assert f"{pos:.1f}mm" in labels and f"{off:.1f}mm" in labels
-    legend = [t for t in labels if t.startswith("Bend 1")]
-    assert legend == [f"Bend 1: R{rad:.1f}mm, turn {turn:.1f}°"]
+    assert labels.count(f"R{rad:.1f}mm, turn {turn:.1f}°") == 1
 
 
 def test_two_planes_two_bend_plane_views():
@@ -386,7 +385,7 @@ def test_two_planes_two_bend_plane_views():
     names = {g.tag for g in view.items}
     assert {"CentreChainstayBend1", "CentreChainstayBend2"} <= names
     labels = [t.text for t in texts(view)]
-    assert sum(t.startswith("Bend ") for t in labels) == 2
+    assert sum(t.startswith("R") and ", turn " in t for t in labels) == 2
 
 
 # --- labels stay clear (FR-18, FR-21) ----------------------------------------------------------
