@@ -35,7 +35,7 @@ def imports(text: str) -> list[str]:
 
 def test_three_files_match_version():
     """FR-29: the vendored files are exactly the ones VERSION lists, each with the sha256 it
-    records, and the licence is three.js's MIT licence."""
+    records, and the license is three.js's MIT license."""
     version = (THREE / "VERSION").read_text(encoding="utf-8")
     pinned = {name: digest for digest, name, _ in PINNED.findall(version)}
     assert set(pinned) == FILES

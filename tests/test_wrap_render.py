@@ -172,8 +172,8 @@ def test_ring_is_at_the_large_diameter():
     frame, values = make(**WRAP)
     h = hand(frame, values)
     vertices, _ = part_solids(frame, values)["seat_stay_l"].mesh()
-    centre = frame.nodes["ss_top"]
-    reach = max(_dot(_sub(v, centre), h["forward"]) for v in vertices)
+    center = frame.nodes["ss_top"]
+    reach = max(_dot(_sub(v, center), h["forward"]) for v in vertices)
     assert reach == pytest.approx(h["s"] / 2 + 8.0, abs=0.05)
 
 
@@ -329,7 +329,7 @@ def _row(frame, values, label):
 
 def test_cut_list_has_one_wrap_row_in_place_of_the_stays():
     """FR-35, review focus 5: one row, Qty 1, replaces the two seat stays' row (Qty 2); its
-    centre-to-centre length is the whole wrap's developed length (by hand), its cut length
+    center-to-center length is the whole wrap's developed length (by hand), its cut length
     that less a tang at each end, and End A and End B are both dropout ends."""
     frame, values = make(**WRAP)
     h = hand(frame, values)
@@ -340,7 +340,7 @@ def test_cut_list_has_one_wrap_row_in_place_of_the_stays():
     assert row.cc == pytest.approx(h["total"])
     assert row.cut == pytest.approx(h["total"] - 2 * TANG)
     assert (row.end_a, row.end_b) == ("square at tang", "square at tang")
-    assert row.twist is None  # no mitres at either end
+    assert row.twist is None  # no miters at either end
     assert row.size == "Ø16→12.5×0.8" or row.size.startswith("Ø16")
     assert len(rows) == len(cut_list(solve(dict(straight_defaults())), dict(straight_defaults())))
 
@@ -406,9 +406,9 @@ def test_side_view_shows_the_wrap_to_the_front_of_the_seat_tube():
     frame, values = make(**WRAP)
     h = hand(frame, values)
     points = _outline_points(_group(side_of(frame, values), "OutlineSeatStay"))
-    centre = frame.nodes["ss_top"]
+    center = frame.nodes["ss_top"]
     fx, fz = h["forward"][0], h["forward"][2]
-    reach = max((x - centre[0]) * fx + (y - centre[2]) * fz for x, y in points)
+    reach = max((x - center[0]) * fx + (y - center[2]) * fz for x, y in points)
     assert reach == pytest.approx(h["s"] / 2 + 8.0, abs=0.05)
     axle = frame.nodes["rear_axle"]
     assert min(math.dist(p, (axle[0], axle[2])) for p in points) < 9.0
@@ -460,7 +460,7 @@ def test_bend_plane_views_show_the_joins_and_the_ring():
     assert f"Join: R30.0mm, turn {math.degrees(h['theta']):.1f}°" in notes
     assert "Ring: R14.3mm, turn 180.0°" in notes
     tags = {i.tag for i in view.items}
-    assert {"CentreSeatStayJoin", "OutlineSeatStayJoin", "CentreSeatStayRing",
+    assert {"CenterSeatStayJoin", "OutlineSeatStayJoin", "CenterSeatStayRing",
             "OutlineSeatStayRing"} <= tags
 
 

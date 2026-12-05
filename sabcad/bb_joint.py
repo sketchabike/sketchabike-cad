@@ -4,11 +4,11 @@
 """The chainstay joint on the BB shell (PRD 5.4, FR-5).
 
 The inset is how far a chainstay's joint on the shell lies inside the shell's face plane;
-negative is an overhang. The chainstay centre spacing at the BB that gives a requested inset is
+negative is an overhang. The chainstay center spacing at the BB that gives a requested inset is
 found by bisection.
 
 Geometry (PRD 5.1, 5.4): x forward, y left, z up; the shell's axis runs along y through the BB.
-The left chainstay's centre line runs from (bb.x, bb.y + s/2, bb.z) to (rear_axle.x,
+The left chainstay's center line runs from (bb.x, bb.y + s/2, bb.z) to (rear_axle.x,
 rear_axle.y + cs_spacing_dropout/2, rear_axle.z); the right one is its mirror image about the
 frame's mid-plane through the BB, so the left one is measured. Each straight line of the
 chainstay's outer surface is walked from the BB end toward the dropout; its joint point is
@@ -41,7 +41,7 @@ _INVERSE_GOLDEN = (math.sqrt(5) - 1) / 2
 
 def chainstay_inset(spacing: float, *, bb: Vec3, rear_axle: Vec3, cs_spacing_dropout: float,
                     chainstay_od: float, bb_shell_od: float, bb_shell_width: float) -> float:
-    """The chainstay's inset at the shell face (mm) for a centre spacing at the BB of
+    """The chainstay's inset at the shell face (mm) for a center spacing at the BB of
     `spacing`: positive inside the face, negative overhanging it. Accurate to 1e-4 mm.
 
     Raises SolveError when the joint is not defined: a chainstay at least as wide as the
@@ -58,7 +58,7 @@ def chainstay_inset(spacing: float, *, bb: Vec3, rear_axle: Vec3, cs_spacing_dro
 
 def spacing_for_inset(inset: float, *, bb: Vec3, rear_axle: Vec3, cs_spacing_dropout: float,
                       chainstay_od: float, bb_shell_od: float, bb_shell_width: float) -> float:
-    """The chainstay centre spacing at the BB (mm, to 1e-6) that gives `inset`.
+    """The chainstay center spacing at the BB (mm, to 1e-6) that gives `inset`.
 
     Searched over [chainstay_od, 2 * bb_shell_width]; at the lower end the chainstays touch.
     Raises SolveError when that range is empty (chainstay_od and bb_shell_width), when

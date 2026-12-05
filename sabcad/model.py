@@ -22,7 +22,7 @@ class SolveError(ValueError):
 
 @dataclass(frozen=True)
 class Tube:
-    """A tube along its centre line from node `start` to node `end`, straight unless it
+    """A tube along its center line from node `start` to node `end`, straight unless it
     tapers: from `taper_od` at its tapered end, linearly over `taper_length`, to `od`
     (sabcad.tapers). `taper_node` is the node at the tapered end, None when straight;
     `taper_offset` is the distance along the axis from that node to where the tube

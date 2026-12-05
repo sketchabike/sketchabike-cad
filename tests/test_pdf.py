@@ -476,7 +476,7 @@ def test_ruler_is_100mm(tmp_path):
 
 
 def test_ruler_zero_label_at_ruler_start(tmp_path):
-    """FR-20: the ruler's "0" label is centred under the ruler's start, as a reader
+    """FR-20: the ruler's "0" label is centered under the ruler's start, as a reader
     (pdftotext -bbox) places it."""
     page = layout_page([_box_view(1000, 600)], _title())
     path = _write(tmp_path, [page])
@@ -505,17 +505,17 @@ def test_drawn_lengths_exact(tmp_path):
     """FR-22: a drawn line keeps its model length within 0.01 mm."""
     a, b = (12.3456, 7.891), (512.3456, 307.891)
     length_mm = math.dist(a, b)
-    page = layout_page([View("v", [Line(a, b, "centre")])], _title())
+    page = layout_page([View("v", [Line(a, b, "center")])], _title())
     [stream] = _streams(_write(tmp_path, [page]).read_bytes())
     lengths = [math.hypot(x2 - x1, y2 - y1) / PT for x1, y1, x2, y2 in _segments(stream)]
     assert any(abs(n - length_mm) <= 0.01 for n in lengths)
 
 
 def test_line_weights_and_dash(tmp_path):
-    """FR-21: outline 0.35, centre 0.25 dash-dot, dim 0.18 mm, all in pt."""
+    """FR-21: outline 0.35, center 0.25 dash-dot, dim 0.18 mm, all in pt."""
     items = [
         Line((0, 0), (100, 0), "outline"),
-        Line((0, 10), (100, 10), "centre"),
+        Line((0, 10), (100, 10), "center"),
         Line((0, 20), (100, 20), "dim"),
     ]
     page = layout_page([View("v", items)], _title())
@@ -578,12 +578,12 @@ def test_text_anchor_matches_reader(tmp_path):
     boxes = {w: (x0, x1) for w, x0, _, x1, _ in pdf_tools.word_boxes(_write(tmp_path, [page]))}
     mid = sum(boxes[word]) / 2 / PT
     end = boxes["Wheelbase"][1] / PT
-    # Both anchors were at the same model x, so the reader's centre and end agree.
+    # Both anchors were at the same model x, so the reader's center and end agree.
     assert mid == pytest.approx(end, abs=0.05)
 
 
 def test_latin1_anchor_matches_reader(tmp_path):
-    """FR-20, FR-21: centred labels centre correctly with Latin-1
+    """FR-20, FR-21: centered labels center correctly with Latin-1
     glyphs too: our widths for U+00A1..U+00FF (soft hyphen aside) agree with Poppler's,
     and the degree sign is 400/1000 em as in the Helvetica AFM."""
     from sabcad.drawing.primitives import text_width
@@ -601,7 +601,7 @@ def test_latin1_anchor_matches_reader(tmp_path):
 def test_winansi_glyphs_survive_and_match_reader(tmp_path):
     """FR-20, FR-17: WinAnsi's glyphs beyond Latin-1 (the euro, typographic quotes and
     dashes, and "…", which marks a shortened design name) reach the reader as written, and
-    our widths for them agree with Poppler's: a centred run of them centres correctly."""
+    our widths for them agree with Poppler's: a centered run of them centers correctly."""
     from sabcad.drawing.primitives import text_width
     assert text_width("…", size=10) == pytest.approx(10.0)  # 1000/1000 em in the AFM
     word = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ"
@@ -633,10 +633,10 @@ def test_arc_and_circle_segments(tmp_path):
     assert len(curves) == 2
     # FR-21 layout puts the view's bbox corner (-r, -r) at (MARGIN, MARGIN + MIN_TITLE_HEIGHT).
     origin = (MARGIN + r, MARGIN + MIN_TITLE_HEIGHT + r)
-    centres = [origin, (origin[0] + 700, origin[1])]
+    centers = [origin, (origin[0] + 700, origin[1])]
     max_chord = 2 * r * math.sin(math.radians(0.5))
-    for pts, centre in zip(curves, centres):
-        assert all(abs(math.dist(p, centre) - r) <= 0.001 for p in pts)
+    for pts, center in zip(curves, centers):
+        assert all(abs(math.dist(p, center) - r) <= 0.001 for p in pts)
         steps = [math.dist(a, b) for a, b in zip(pts, pts[1:])]
         assert max(steps) <= max_chord + 1e-3
         assert r - math.sqrt(r * r - (max(steps) / 2) ** 2) <= 0.01  # sagitta
@@ -699,7 +699,7 @@ def test_renders():
         "side",
         [
             Polyline([(0, 0), (600, 0), (600, 400), (0, 400)], "outline", closed=True),
-            Line((0, 200), (600, 200), "centre"),
+            Line((0, 200), (600, 200), "center"),
             Line((0, -10), (600, -10), "dim"),
             Circle((150, 150), 40, "outline"),
             Arc((450, 150), 60, 30, 150, "dim"),
@@ -794,10 +794,10 @@ def _note_block(**changes) -> TitleBlock:
 
 
 def test_pages_2_and_3_carry_stay_note(tmp_path):
-    """FR-20: pages 2 and 3 of the sheet carry the note that the stays are drawn centre to
-    centre to the axle, as Poppler reads it (rejoined across its wrapped rows); page 1
+    """FR-20: pages 2 and 3 of the sheet carry the note that the stays are drawn center to
+    center to the axle, as Poppler reads it (rejoined across its wrapped rows); page 1
     does not. Its wording is the one in the spec."""
-    assert STAY_NOTE == ("Stays are drawn centre to centre to the axle; cut them to fit the "
+    assert STAY_NOTE == ("Stays are drawn center to center to the axle; cut them to fit the "
                          "dropout (see the dropout view, page 3).")
     path = _sheet(tmp_path, straight_defaults(), "default")
     streams = pdf_tools.content_streams(path.read_bytes())
@@ -870,7 +870,7 @@ def test_empty_note_raises():
 
 def test_note_is_plain(tmp_path):
     """FR-20: the note is plain text like the number rows, not the warnings' style: the
-    same size, anchor and angle, no marked group, and the page has no colour operators
+    same size, anchor and angle, no marked group, and the page has no color operators
     at all (the PDF is black on white)."""
     title = _note_block(warnings=("A warning.",), notes=(STAY_NOTE,))
     items = title_block_items(title, MARGIN, MARGIN, 400.0)

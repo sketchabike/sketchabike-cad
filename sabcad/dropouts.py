@@ -3,7 +3,7 @@
 
 """Dropout plates, one definition for page 3 and the 3D model (PRD FR-11).
 
-One plate per side at each axle, centred on the axle in x and z, `dropout_thickness`
+One plate per side at each axle, centered on the axle in x and z, `dropout_thickness`
 thick along y. The plates' inner faces sit at y = +-O.L.D./2 (`rear_old` at the rear,
 `front_old` at the front), so the gap between them is the O.L.D.; each plate extends
 outward by its thickness. The left plate is at +y; the right plate mirrors it.
@@ -42,7 +42,7 @@ def plate_mid(old: float, thickness: float) -> float:
     return (inner + outer) / 2
 
 
-# The tang constants. Each [A] constant is assumed, a visualisation-grade guess not checked on
+# The tang constants. Each [A] constant is assumed, a visualization-grade guess not checked on
 # the bench (PRD FR-11, [A]); the others are the design's own choices.
 HANGER_EYE = 25.0  # mm from the axle to the hanger eye; assumed (PRD FR-11, [A])
 HANGER_DEG = -30.0  # the eye's direction from straight down, + forward; assumed (FR-11, [A])
@@ -84,7 +84,7 @@ DROPOUT_STYLES = {
 
 @dataclass(frozen=True)
 class Disc:
-    centre: Point
+    center: Point
     r: float
 
 
@@ -163,7 +163,7 @@ def tang_radius(frame: Frame, tube: str, *, old: float, thickness: float) -> flo
 
 
 def tang_circle(frame: Frame, tube: str, *, old: float, thickness: float) -> Disc:
-    """The tang's disc in the side plane: centred on the side projection of `tube_end`."""
+    """The tang's disc in the side plane: centered on the side projection of `tube_end`."""
     end = tube_end(frame, tube)
     return Disc((end[0], end[2]), tang_radius(frame, tube, old=old, thickness=thickness))
 
@@ -176,7 +176,7 @@ def _style(end: str, style: str) -> Style:
 
 
 def slot_segment(end: str, style: str, frame: Frame) -> tuple[Point, Point]:
-    """The slot's closed-end centre (the axle, moved travel/2 back along the slot), and that
+    """The slot's closed-end center (the axle, moved travel/2 back along the slot), and that
     + SLOT_RUN along the slot."""
     s = _style(end, style)
     dx, dz = direction(s.slot_deg)
@@ -194,10 +194,10 @@ def dropout_shape(end: str, style: str, side: str, frame: Frame, *, old: float,
         raise ValueError(f"Unknown side {side!r}.")
     closed, far = slot_segment(end, style, frame)
     dx, dz = direction(s.slot_deg)
-    centres = [closed]
+    centers = [closed]
     if s.travel:
-        centres.append((closed[0] + s.travel * dx, closed[1] + s.travel * dz))
-    body = tuple(Disc(c, s.boss_r) for c in centres)
+        centers.append((closed[0] + s.travel * dx, closed[1] + s.travel * dz))
+    body = tuple(Disc(c, s.boss_r) for c in centers)
     pieces = [body]
     for key in TANG_TUBES[end]:
         pieces.append(body + (tang_circle(frame, f"{key}_{side}", old=old,
@@ -214,8 +214,8 @@ def dropout_shape(end: str, style: str, side: str, frame: Frame, *, old: float,
 
 
 def _polygon(discs: Hull, facets: int) -> list[Point]:
-    points = [(d.centre[0] + d.r * math.cos(2 * math.pi * i / facets),
-               d.centre[1] + d.r * math.sin(2 * math.pi * i / facets))
+    points = [(d.center[0] + d.r * math.cos(2 * math.pi * i / facets),
+               d.center[1] + d.r * math.sin(2 * math.pi * i / facets))
               for d in discs for i in range(facets)]
     return hull(points)
 

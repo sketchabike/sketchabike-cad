@@ -23,7 +23,7 @@ from sabcad.params import PARAMS, by_name
 from straight import straight_defaults
 from sabcad.solve import solve
 from sabcad.stay_tops import STYLES
-from sabcad.tube_shape import Bend, centre_line
+from sabcad.tube_shape import Bend, center_line
 from sabcad.validate import check, validate
 
 DATA = Path(__file__).parent / "data"
@@ -81,8 +81,8 @@ def samples(path, step=0.05):
     return [path.point_at(path.length * i / n) for i in range(n + 1)]
 
 
-def centre_by_hand(offset=OFFSET, seat_tube_length=540.0, extension=20.0):
-    """The ring's centre: the seat tube's top-tube joint (extension below the top), moved
+def center_by_hand(offset=OFFSET, seat_tube_length=540.0, extension=20.0):
+    """The ring's center: the seat tube's top-tube joint (extension below the top), moved
     `offset` down the tube."""
     return mul(UP, seat_tube_length - extension - offset)
 
@@ -91,7 +91,7 @@ def centre_by_hand(offset=OFFSET, seat_tube_length=540.0, extension=20.0):
 
 
 def test_style_choice_and_label():
-    """5.2: the style input gains the choice `wraparound`, labelled "Wrap-around"."""
+    """5.2: the style input gains the choice `wraparound`, labeled "Wrap-around"."""
     p = by_name("ss_top_style")
     assert STYLES == ("capped", "butted", "wraparound")
     assert p.choices == STYLES and p.choice_labels == ("Capped", "Butted", "Wrap-around")
@@ -122,18 +122,18 @@ def test_ring_is_a_semicircle_about_the_seat_tube_axis():
     left node through the front to the right one."""
     geo, _ = geometry()
     s = 28.6  # seat tube OD + seat stay OD - 2 overlap = 28.6 + 16 - 16
-    centre = centre_by_hand()
-    assert geo.centre == pytest.approx(centre, abs=1e-9)
+    center = center_by_hand()
+    assert geo.center == pytest.approx(center, abs=1e-9)
     ring_start = geo.left_length
     for k in range(0, 181, 3):
         phi = math.radians(k)
         p = geo.path.point_at(ring_start + geo.ring.length * k / 180)
-        rel = sub(p, centre)
+        rel = sub(p, center)
         assert dot(rel, UP) == pytest.approx(0.0, abs=1e-9)  # in the plane square to the axis
         along = dot(p, UP)
         assert math.dist(p, mul(UP, along)) == pytest.approx(s / 2, abs=1e-9)
         # at angle phi round from the left node (+y) through the front: by hand
-        want = add(centre, add(mul((0.0, 1.0, 0.0), s / 2 * math.cos(phi)),
+        want = add(center, add(mul((0.0, 1.0, 0.0), s / 2 * math.cos(phi)),
                                mul(FORWARD, s / 2 * math.sin(phi))))
         assert p == pytest.approx(want, abs=1e-9)
     assert geo.ring.length == pytest.approx(math.pi * s / 2)
@@ -148,7 +148,7 @@ def test_ring_ends_at_the_top_nodes():
     assert start == pytest.approx(nodes["ss_top_l"], abs=1e-9)
     assert end == pytest.approx(nodes["ss_top_r"], abs=1e-9)
     middle = geo.path.point_at(geo.left_length + geo.ring.length / 2)
-    assert middle == pytest.approx(add(centre_by_hand(), mul(FORWARD, 14.3)), abs=1e-9)
+    assert middle == pytest.approx(add(center_by_hand(), mul(FORWARD, 14.3)), abs=1e-9)
 
 
 # ---- the path: the join --------------------------------------------------------------------
@@ -177,13 +177,13 @@ def test_join_tangent_length_by_hand():
 
 def test_join_is_planar_and_tangent_to_both_sides():
     """A join is planar (its start, its end and the corner span the plane of the leg and
-    `forward`), its centre is rho from the start along the inward normal and rho from the end."""
+    `forward`), its center is rho from the start along the inward normal and rho from the end."""
     geo, v = geometry()
     join = geo.left_join
     leg = unit(sub(join.start, solve(v).nodes["ss_dropout_l"]))
     assert join.start_dir == pytest.approx(leg, abs=1e-9)
-    assert math.dist(join.centre, join.start) == pytest.approx(30.0, abs=1e-9)
-    assert math.dist(join.centre, solve(v).nodes["ss_top_l"]) == pytest.approx(30.0, abs=1e-9)
+    assert math.dist(join.center, join.start) == pytest.approx(30.0, abs=1e-9)
+    assert math.dist(join.center, solve(v).nodes["ss_top_l"]) == pytest.approx(30.0, abs=1e-9)
     normal = unit((leg[1] * FORWARD[2] - leg[2] * FORWARD[1],
                    leg[2] * FORWARD[0] - leg[0] * FORWARD[2],
                    leg[0] * FORWARD[1] - leg[1] * FORWARD[0]))
@@ -194,9 +194,9 @@ def test_join_is_planar_and_tangent_to_both_sides():
 
 def test_design_numbers_at_the_defaults():
     """The design's feasibility figures at the defaults (offset 25): the turn into the ring
-    39.7 degrees, t = 10.8 mm for rho = 30, V's centre 17.9 mm from the axis against 14.3
+    39.7 degrees, t = 10.8 mm for rho = 30, V's center 17.9 mm from the axis against 14.3
     needed. They aim the stay at L; the stay aims at V, so the construction's own turn is
-    about a degree larger (40.6), t 11.1 and V 18.1: within a degree and half a millimetre."""
+    about a degree larger (40.6), t 11.1 and V 18.1: within a degree and half a millimeter."""
     v = dict(straight_defaults(), ss_top_style="wraparound", seat_stay_offset=25.0)  # solve only
     nodes = solve(v).nodes
     a, top = nodes["ss_dropout_l"], nodes["ss_top_l"]
@@ -207,7 +207,7 @@ def test_design_numbers_at_the_defaults():
     geo = wrap.wrap_geometry(nodes, v)
     assert math.degrees(geo.turn) == pytest.approx(39.7, abs=1.0)
     assert geo.tangent == pytest.approx(10.8, abs=0.5)
-    # V's centre from the axis: sqrt((s/2)^2 + t^2), the corner being t from L along forward
+    # V's center from the axis: sqrt((s/2)^2 + t^2), the corner being t from L along forward
     from_axis = math.dist(geo.corner, mul(UP, dot(geo.corner, UP)))
     assert from_axis == pytest.approx(math.hypot(14.3, geo.tangent), abs=1e-9)
     assert from_axis > 14.3 + 8 - v["ss_overlap"]  # needed: R_st + r_ss - overlap
@@ -257,7 +257,7 @@ def test_path_is_g1_everywhere(changes):
 
 
 def test_path_is_symmetric_and_ends_at_the_dropouts():
-    """The path runs dropout node to dropout node, and mirrors in the centre plane."""
+    """The path runs dropout node to dropout node, and mirrors in the center plane."""
     geo, v = geometry()
     nodes = solve(v).nodes
     path = geo.path
@@ -285,7 +285,7 @@ def test_developed_length_is_the_pieces_summed_by_hand():
 
 def test_developed_length_with_bends_below_the_join():
     """Review focus 1: with bends, the path is the bent stay to V (built here by curves'
-    own centre line from the dropout node to V, with the bends' axes), then the join, the
+    own center line from the dropout node to V, with the bends' axes), then the join, the
     ring and the mirror: the length is that stay less t, plus rho theta, doubled, plus
     pi s / 2."""
     changes = {"seat_stay_bend1_offset": 12.0, "seat_stay_bend2_offset": -9.0}
@@ -296,7 +296,7 @@ def test_developed_length_with_bends_below_the_join():
     out, up = bend_axes(a, corner, side=1)
     bends = [Bend(v["seat_stay_bend1_pos"], 12.0, 0.0, 150.0),
              Bend(v["seat_stay_bend2_pos"], -9.0, 0.0, 150.0)]
-    stay = centre_line(a, corner, bends, out, up)
+    stay = center_line(a, corner, bends, out, up)
     want = 2 * (stay.length - geo.tangent + 30.0 * geo.turn) + math.pi * 28.6 / 2
     assert geo.path.length == pytest.approx(want, abs=1e-9)
     assert frame.numbers["tube_length:seat_stay_l"] == pytest.approx(want, abs=1e-9)
@@ -576,7 +576,7 @@ def test_join_must_fit_before_the_dropout_tang():
 
 
 def test_ring_needs_a_radius():
-    """FR-5: V's centre is measured against R_st + r_ss - overlap = s / 2; with s at or below 0
+    """FR-5: V's center is measured against R_st + r_ss - overlap = s / 2; with s at or below 0
     the ring has no radius and the corner no place. ss_overlap 22.29 (s = 0.02) is
     accepted; 22.30 (s = 0), refused, naming the style input first."""
     # s = 28.6 + 16 - 2 overlap
@@ -590,18 +590,18 @@ def test_ring_needs_a_radius():
 
 
 def test_corner_clearance_of_the_seat_tube_limit():
-    """FR-5: V's centre closer to the seat tube's axis than R_st + r_ss - overlap is refused. At
-    these inputs it cannot happen (V's centre is sqrt((s/2)^2 + t^2), never less than s/2 =
+    """FR-5: V's center closer to the seat tube's axis than R_st + r_ss - overlap is refused. At
+    these inputs it cannot happen (V's center is sqrt((s/2)^2 + t^2), never less than s/2 =
     R_st + r_ss - overlap), so the limit is tested against a fatter seat tube in the checked frame:
-    the needed distance equals V's centre, 2 (centre + overlap - r_ss) = the seat tube's OD."""
+    the needed distance equals V's center, 2 (center + overlap - r_ss) = the seat tube's OD."""
     from dataclasses import replace
 
     from sabcad.validate import _wrap_problems
     v = vals()
     frame = solve(v)
     geo = wrap.wrap_geometry(frame.nodes, v)
-    centre = math.hypot(14.3, geo.tangent)
-    limit_od = 2 * (centre + v["ss_overlap"] - 8.0)
+    center = math.hypot(14.3, geo.tangent)
+    limit_od = 2 * (center + v["ss_overlap"] - 8.0)
 
     def corner_problems(od):
         tubes = tuple(replace(t, od=od) if t.name == "seat_tube" else t for t in frame.tubes)

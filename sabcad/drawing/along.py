@@ -4,7 +4,7 @@
 """The stays drawn along themselves (PRD FR-19a): a stay pair's view square onto its own plane,
 so the stays' lengths and spacings are true, drawn beside the side view.
 
-A pair mirrors itself across the centre plane, so its two chords are coplanar. The plane holds
+A pair mirrors itself across the center plane, so its two chords are coplanar. The plane holds
 the pair's side-view stay line and the y axis. With A the dropout node and d = (dx, 0, dz) the
 unit side-view direction of the line to the pair's far node, a model point P is drawn at
 
@@ -131,13 +131,13 @@ def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
         body = _tube_body(frame, t, point(nodes[t.start]), point(nodes[t.end]),
                           project=project, origin=origin)
         suffix = "Wrap" if wrap else t.name[-1].upper()
-        items.append(Marked(f"Centre{tag}Along{suffix}", body.centre_items()))
+        items.append(Marked(f"Center{tag}Along{suffix}", body.center_items()))
         items.append(Marked(f"Outline{tag}Along{suffix}", _outline(body, start=shell)))
     items += added
     items += _dimensions(frame, left, tag, point, d2, n, items, spans, foot)
     if tire is not None:
-        centre, radius = tire_section(a3, (dx, 0.0, dz), tire)
-        items.append(Marked("RefTireSection", [Circle(point(centre), radius, "ref")]))
+        center, radius = tire_section(a3, (dx, 0.0, dz), tire)
+        items.append(Marked("RefTireSection", [Circle(point(center), radius, "ref")]))
     offset = clear_offset(items, side.items, n)
     return View(name, [translate(i, offset * n[0], offset * n[1]) for i in items])
 
@@ -250,10 +250,10 @@ def _segments(items) -> list[tuple[Point, Point]]:
                 pts = list(it.points) + ([it.points[0]] if it.closed else [])
                 out += zip(pts, pts[1:])
             case Circle():
-                pts = arc_points(it.centre, it.r, 0.0, 360.0)
+                pts = arc_points(it.center, it.r, 0.0, 360.0)
                 out += zip(pts, pts[1:])
             case Arc():
-                pts = arc_points(it.centre, it.r, it.start_deg, it.end_deg)
+                pts = arc_points(it.center, it.r, it.start_deg, it.end_deg)
                 out += zip(pts, pts[1:])
             case Text():
                 box = text_box(it)

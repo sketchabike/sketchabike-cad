@@ -3,8 +3,8 @@
 
 """The rear tire as the drawings show it (PRD 5.2, FR-19, FR-19a).
 
-The tire is a torus about the rear axle (axis along y): tube radius w/2, its centre circle of
-radius R - w/2 in the bike's centre plane, R = rear_wheel_radius and w = rear_tire_width. It is a
+The tire is a torus about the rear axle (axis along y): tube radius w/2, its center circle of
+radius R - w/2 in the bike's center plane, R = rear_wheel_radius and w = rear_tire_width. It is a
 reference only: drawn, never dimensioned, never in the STL, never refused or warned.
 """
 
@@ -42,9 +42,9 @@ def tire_side(frame: Frame, values: dict) -> list[Arc]:
 
 def tire_section(axle: Vec3, d: tuple[float, float, float],
                  values: dict) -> tuple[Vec3, float]:
-    """The tire's section in a stay pair's common plane: its centre, a model point, and its
+    """The tire's section in a stay pair's common plane: its center, a model point, and its
     radius. The plane holds the rear axle line and the pair's side-view direction `d` (a unit
-    vector (dx, 0, dz)); the torus meets it in two circles of radius w/2, centred R - w/2 either
+    vector (dx, 0, dz)); the torus meets it in two circles of radius w/2, centered R - w/2 either
     side of the axle along d, and the one ahead of the axle, towards the stays' far end, is
     the one the stays meet. `axle` is the pair's left dropout node: its x and z are the axle's."""
     radius, width = values["rear_wheel_radius"], values["rear_tire_width"]

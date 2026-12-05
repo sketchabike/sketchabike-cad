@@ -1,10 +1,10 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Bent tubes in a solved frame (PRD 5.2, 5.3): from the bend inputs to each tube's centre line.
+"""Bent tubes in a solved frame (PRD 5.2, 5.3): from the bend inputs to each tube's center line.
 
 A chainstay, seat stay or fork blade bends at up to two points, one input set for both sides,
-mirrored. The centre line (`sabcad.tube_shape`) runs from the tube's dropout node (`Tube.end`)
+mirrored. The center line (`sabcad.tube_shape`) runs from the tube's dropout node (`Tube.end`)
 to its far node (`Tube.start`); a bend's `pos` is measured from the dropout node. The tube
 carries its bends in `Tube.bends` (those with a non-zero offset, in input order); its path is
 `path_of`. Pure geometry: no engine.
@@ -13,7 +13,7 @@ carries its bends in `Tube.bends` (those with a non-zero offset, in input order)
 import math
 
 from sabcad.model import Tube, Vec3
-from sabcad.tube_shape import Bend, Path, centre_line
+from sabcad.tube_shape import Bend, Path, center_line
 
 MIN_END = 20.0  # mm: a bend point is at least this far from either end of the chord (FR-5)
 ARC_STEP = math.radians(1.0)  # an arc is a polyline of at most this turn per segment
@@ -53,11 +53,11 @@ def bend_axes(a: Vec3, b: Vec3, *, side: int, rake: Vec3 | None = None) -> tuple
     dropout node) to `b`; `side` is +1 for the left tube (+y), -1 for the right.
 
     A stay (`rake` None): `out` is horizontal and perpendicular to the chord, pointing away
-    from the centre plane (the left stay's points left); `up` is chord x out, turned to have a
+    from the center plane (the left stay's points left); `up` is chord x out, turned to have a
     positive z.
     A fork blade (`rake` the unit direction perpendicular to the steering axis, forward): `up`
     is the part of `rake` perpendicular to the chord, so it points away from the steering axis
-    in the fork's plane; `out` is perpendicular to the chord and `up`, away from the centre
+    in the fork's plane; `out` is perpendicular to the chord and `up`, away from the center
     plane."""
     length = math.dist(a, b)
     c = tuple((q - p) / length for p, q in zip(a, b))
@@ -85,7 +85,7 @@ def _cross(u: Vec3, v: Vec3) -> Vec3:
 
 
 def path_of(nodes: dict, tube: Tube) -> Path:
-    """The tube's centre line, from its dropout node (`tube.end`) to its far node
+    """The tube's center line, from its dropout node (`tube.end`) to its far node
     (`tube.start`). BendError if its bends do not fit. A wrap-around seat stay (`wrap_radius`)
     is one tube, so its path is the whole wrap, from its dropout node to the other one
     (sabcad.wrap.tube_path); WrapError if the wrap does not fit."""
@@ -94,7 +94,7 @@ def path_of(nodes: dict, tube: Tube) -> Path:
         return tube_path(nodes, tube)
     a, b = nodes[tube.end], nodes[tube.start]
     if not tube.bends:
-        return centre_line(a, b, [], (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+        return center_line(a, b, [], (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
     chord = math.dist(a, b)
     for i, bend in enumerate(tube.bends):
         if bend.pos > chord - MIN_END + 1e-9:
@@ -104,7 +104,7 @@ def path_of(nodes: dict, tube: Tube) -> Path:
     rake = _rake(nodes) if base_of(tube.name) == "fork_blade" else None
     out, up = bend_axes(a, b, side=side, rake=rake)
     try:
-        return centre_line(a, b, list(tube.bends), out, up)
+        return center_line(a, b, list(tube.bends), out, up)
     except ValueError as err:
         raise BendError(str(err).removesuffix(".")) from None
 

@@ -37,7 +37,7 @@ from test_stay_tops import RECEIVER, _oracle_tip
 PT = 72 / 25.4
 TODAY = "2026-12-01"
 OUT = Path(__file__).resolve().parent.parent / "tmp" / "test-output"
-WIDTH_PT = {"outline": 0.35 * PT, "centre": 0.25 * PT, "dim": 0.18 * PT}  # FR-21
+WIDTH_PT = {"outline": 0.35 * PT, "center": 0.25 * PT, "dim": 0.18 * PT}  # FR-21
 
 # Page-1 cases plus range ends (PRD 5.2) that change the rear page's shape: narrow and
 # wide spacings, the narrowest and widest O.L.D., the thickest dropout, the widest shell, a seat stay
@@ -84,11 +84,11 @@ STAY_TOP_CASES = {f"{layout} {name}": dict(straight_defaults(), layout=layout,
                                            design_name=f"{layout} {name}", **changes)
                   for layout in ("diamond", "hellenic") for name, changes in STAY_TOPS.items()}
 CASES.update(STAY_TOP_CASES)
-# FR-5a, FR-18: a tip on the mitre. At overlap 12 the -30 degree cap's far corner is inside
-# the seat tube, so the mitre cuts the tip back short of it (tests/test_solids.py,
+# FR-5a, FR-18: a tip on the miter. At overlap 12 the -30 degree cap's far corner is inside
+# the seat tube, so the miter cuts the tip back short of it (tests/test_solids.py,
 # ORACLE_TIP_12_MINUS_30).
-MITRE_TIP = "diamond capped -30 ss_overlap=12"
-CASES[MITRE_TIP] = dict(straight_defaults(), design_name=MITRE_TIP, ss_overlap=12.0, ss_cap_angle=-30.0)
+MITER_TIP = "diamond capped -30 ss_overlap=12"
+CASES[MITER_TIP] = dict(straight_defaults(), design_name=MITER_TIP, ss_overlap=12.0, ss_cap_angle=-30.0)
 STYLES = ("vertical_hanger", "vertical", "track", "plate")
 # FR-19: the dropout view is drawn for each rear style, and for a narrow stay angle.
 for _name, _changes in (
@@ -133,9 +133,9 @@ def _tagged(stream, tag):
     return [p for p in pdf_tools.stroked_paths(stream) if tag in p[0]]
 
 
-def _centre(stream, tag):
+def _center(stream, tag):
     [(_, width, _, pts)] = _tagged(stream, tag)
-    assert width == pytest.approx(WIDTH_PT["centre"], abs=1e-3), tag
+    assert width == pytest.approx(WIDTH_PT["center"], abs=1e-3), tag
     return pts[0], pts[-1]
 
 
@@ -150,7 +150,7 @@ def _rise_deg(ends):
 
 
 def _top_spacing(v):
-    """The seat stays' centre spacing at the top, by FR-5a's definition: the receiving
+    """The seat stays' center spacing at the top, by FR-5a's definition: the receiving
     tube's OD (seat tube on a diamond, top tube on a Hellenic) + seat_stay_od - 2
     ss_overlap."""
     tube = "seat_tube_od" if v["layout"] == "diamond" else "top_tube_od"
@@ -194,10 +194,10 @@ def test_true_lengths(hw, fixture, request):
     view lies in the stay's own vertical plane (not foreshortened)."""
     _, _, stream = request.getfixturevalue(fixture)
     for tag, length, rise in (
-            ("CentreChainstayTrue", hw["chainstay_length_3d"], hw["nodes"]["rear_axle"][1]),
-            ("CentreSeatStayTrue", hw["seat_stay_length_3d"],
+            ("CenterChainstayTrue", hw["chainstay_length_3d"], hw["nodes"]["rear_axle"][1]),
+            ("CenterSeatStayTrue", hw["seat_stay_length_3d"],
              hw["seat_stay_junction"][1] - hw["nodes"]["rear_axle"][1])):
-        ends = _centre(stream, tag)
+        ends = _center(stream, tag)
         assert _length(ends) == pytest.approx(length, abs=0.01), tag
         assert abs(ends[1][1] - ends[0][1]) == pytest.approx(rise, abs=0.01), tag
 
@@ -211,15 +211,15 @@ def test_true_length_angles(hw, fixture, request):
     text = pdf_tools.text(path, page=3)
     labels = dim_labels(stream)
     cs, ss = _hand_stays(hw)
-    for name, tag, stay, length in (("Chainstay", "CentreChainstayTrue", cs,
+    for name, tag, stay, length in (("Chainstay", "CenterChainstayTrue", cs,
                                      hw["chainstay_length_3d"]),
-                                    ("SeatStay", "CentreSeatStayTrue", ss,
+                                    ("SeatStay", "CenterSeatStayTrue", ss,
                                      hw["seat_stay_length_3d"])):
         angle = _hand_angle(stay)
         assert labels[f"Dim{name}True"] == f"{length:.1f}mm", name
         assert labels[f"Dim{name}Angle"] == f"{angle:.1f}°", name
         assert f"{angle:.1f}°" in text, name  # horizontal: a reader reads it whole
-        assert _rise_deg(_centre(stream, tag)) == pytest.approx(angle, abs=0.01), tag
+        assert _rise_deg(_center(stream, tag)) == pytest.approx(angle, abs=0.01), tag
     assert labels["DimChainstayAngle"] == "9.5°"  # HW-1/2: atan(70 / hypot(414.126, 40.5))
 
 
@@ -238,10 +238,10 @@ def _oracle(values, frame):
 
 
 def _seat_stay_axis(stream):
-    """The seat stay's drawn true-length centre line: its dropout end, its top end (the
+    """The seat stay's drawn true-length center line: its dropout end, its top end (the
     higher: seat stays rise to their top), its unit direction u and its left normal n, which
     points up."""
-    dropout, top = sorted(_centre(stream, "CentreSeatStayTrue"), key=lambda p: p[1])
+    dropout, top = sorted(_center(stream, "CenterSeatStayTrue"), key=lambda p: p[1])
     length = math.dist(dropout, top)
     u = ((top[0] - dropout[0]) / length, (top[1] - dropout[1]) / length)
     return dropout, top, u, (-u[1], u[0])
@@ -258,13 +258,13 @@ def test_seat_stay_tip_dimensioned(name):
     """FR-5a, FR-18, FR-19: the seat stay's true-length view dimensions its length to tip,
     from the dropout end to the farthest point of its top end, in every style. The label is
     "TIP <value>mm" for the tip from an independent sampling of the stay's end (the oracle
-    in tests/test_stay_tops.py, on the solved nodes), while the centre-to-centre length
+    in tests/test_stay_tops.py, on the solved nodes), while the center-to-center length
     beside it stays bare, "<value>mm" (FR-18 label text); the dimension line, parallel to
     the stay, runs from square to the dropout end to square to the tip's place along the
-    stay: the oracle's length, within 0.01 mm. It is stacked on the centre-to-centre length's side, at
+    stay: the oracle's length, within 0.01 mm. It is stacked on the center-to-center length's side, at
     least 20 mm from it, the shorter one innermost, so that neither's extension line crosses
     the other's dimension line (FR-18: dimensions clear of each other). At overlap 17.3 the
-    mitre cuts the tip back, short of the stay's length; at a square end clear of the tube
+    miter cuts the tip back, short of the stay's length; at a square end clear of the tube
     the two are equal."""
     values = CASES[name]
     frame, _, stream = _render(values, "rear-" + name)
@@ -294,7 +294,7 @@ def test_seat_stay_tip_dimensioned(name):
 
 def test_tip_label_at_the_defaults():
     """FR-18 label text, FR-5a: with the PRD defaults (capped, square, clear of the seat
-    tube) the seat stay's length to tip equals its centre-to-centre length, 486.4266 mm
+    tube) the seat stay's length to tip equals its center-to-center length, 486.4266 mm
     (tests/test_stay_tops.py), so page 3 shows both, stacked: "TIP 486.4mm" and the bare
     "486.4mm", each one text run in page 3's content stream."""
     _, _, stream = _render(STAY_TOP_CASES["diamond defaults"], "rear-diamond defaults")
@@ -307,10 +307,10 @@ def test_seat_stay_top_end(name):
     """FR-5a, FR-19: the seat stay's true-length view draws its top end as built. Capped,
     the outline ends on the cap line through the top node, turned the cap angle a from
     square toward level (PRD 6.3, 3D conventions): from square at the dropout end, its upper
-    edge is (OD/2) tan a shorter than the centre line and its lower edge as much longer,
+    edge is (OD/2) tan a shorter than the center line and its lower edge as much longer,
     the cap drawn between their ends (0.01 mm). Butted, both edges end square at the node.
-    Capped, the angle is labelled "<a>°" and measured from square: for a non-zero angle, an
-    arc centred on the top node sweeps |a| (0.01°) from a line square to the stay to one
+    Capped, the angle is labeled "<a>°" and measured from square: for a non-zero angle, an
+    arc centered on the top node sweeps |a| (0.01°) from a line square to the stay to one
     along the cap; at 0° there is no arc. Butted, no cap angle is shown. The default stay
     tapers (PRD 5.2), so this is the straight twin; the tapered one is below."""
     values = dict(CASES[name], **STRAIGHT_STAYS)
@@ -359,7 +359,7 @@ def test_seat_stay_top_end_tapered(name):
     profile: the end diameter from the dropout node to the tube end (the tang distance
     along), then linearly to the stay's own diameter over the taper length, then that. The
     top end is as for a straight stay: the upper edge ends (OD/2) tan a short of the
-    centre line's length and the lower edge as much past it (capped; butted, a = 0)."""
+    center line's length and the lower edge as much past it (capped; butted, a = 0)."""
     from sabcad.dropouts import TANG_DISTANCE
     values = CASES[name]
     _, _, stream = _render(values, "rear-" + name)
@@ -395,7 +395,7 @@ def test_seat_stay_top_end_tapered(name):
 # upper, -1 the lower: the seat stays rise, so the view's normal points up, and their length
 # dimensions are above them): at the corner that reaches farther (+30: the lower one; -30:
 # the upper one), on the dimension's side for a square end (capped at 0, butted), and on the
-# farther corner's edge, short of it, when the tip is on the mitre.
+# farther corner's edge, short of it, when the tip is on the miter.
 TIP_STARTS = {"diamond capped +30 ss_overlap=2": ("far corner", -1),
               "hellenic capped +30 ss_overlap=2": ("far corner", -1),
               "diamond capped -30": ("far corner", 1), "hellenic capped -30": ("far corner", 1),
@@ -403,7 +403,7 @@ TIP_STARTS = {"diamond capped +30 ss_overlap=2": ("far corner", -1),
               "hellenic defaults": ("dimension's side", 1),
               "diamond butted ss_overlap=12": ("dimension's side", 1),
               "hellenic butted ss_overlap=12": ("dimension's side", 1),
-              MITRE_TIP: ("mitre", 1)}
+              MITER_TIP: ("miter", 1)}
 EXT_GAP = 1.5  # an extension line starts this far from the point it measures (dims.EXT_GAP)
 
 
@@ -428,11 +428,11 @@ def test_seat_stay_tip_extension_line(name):
     drawn: on the stay's edge on the side of the corner that reaches farther, at the tip's
     place along the axis. With the cap at +30 that is the lower corner, at -30 the upper one
     (each read from the drawn outline); for a square end, capped at 0 or butted, the edge on
-    the dimension's side at the node; at overlap 12 and -30, where the tip is on the mitre
+    the dimension's side at the node; at overlap 12 and -30, where the tip is on the miter
     (the independent oracle), the upper edge more than 0.1 mm short of its corner. Each
     starts 1.5 mm (EXT_GAP) from that point, square to the stay, toward the dimension. The
-    extension lines at the dropout end, and both of the centre-to-centre length's, start on
-    the centre line."""
+    extension lines at the dropout end, and both of the center-to-center length's, start on
+    the center line."""
     values = CASES[name]
     frame, _, stream = _render(values, "rear-" + name)
     dropout, top, u, n = _seat_stay_axis(stream)
@@ -456,17 +456,17 @@ def test_seat_stay_tip_extension_line(name):
     else:
         assert reach[edge] > reach[-edge] + 0.1  # the corner reaching farther
         along = reach[edge]
-        if where == "mitre":
+        if where == "miter":
             along = _oracle(values, frame)
             assert along < reach[edge] - 0.1
     tip = _extension_starts(stream, "DimSeatStayTip", u, n, dropout, offsets["DimSeatStayTip"])
     assert sorted(tip) == pytest.approx([0, along], abs=0.01)
     assert [tip[k] for k in sorted(tip)] == pytest.approx(
         [toward * EXT_GAP, edge * r + toward * EXT_GAP], abs=0.01)
-    centre = _extension_starts(stream, "DimSeatStayTrue", u, n, dropout,
+    center = _extension_starts(stream, "DimSeatStayTrue", u, n, dropout,
                                offsets["DimSeatStayTrue"])
-    assert sorted(centre) == pytest.approx([0, length], abs=0.01)
-    assert list(centre.values()) == pytest.approx([toward * EXT_GAP] * 2, abs=0.01)
+    assert sorted(center) == pytest.approx([0, length], abs=0.01)
+    assert list(center.values()) == pytest.approx([toward * EXT_GAP] * 2, abs=0.01)
 
 
 def test_butted_ignores_cap_angle():
@@ -514,13 +514,13 @@ def test_rear_labels(hw1):
 
 @pytest.mark.parametrize("name", list(CASES))
 def test_rear_scale(name):
-    """FR-22: every stay centre line on page 3 is drawn at its model length within
+    """FR-22: every stay center line on page 3 is drawn at its model length within
     0.01 mm: the true-length views at the 3D length (tube_length:chainstay_l,
     tube_length:seat_stay_l)."""
     frame, _, stream = _render(CASES[name], "rear-" + name)
-    for tag, key in (("CentreChainstayTrue", "tube_length:chainstay_l"),
-                     ("CentreSeatStayTrue", "tube_length:seat_stay_l")):
-        assert _length(_centre(stream, tag)) == pytest.approx(frame.numbers[key], abs=0.01), tag
+    for tag, key in (("CenterChainstayTrue", "tube_length:chainstay_l"),
+                     ("CenterSeatStayTrue", "tube_length:seat_stay_l")):
+        assert _length(_center(stream, tag)) == pytest.approx(frame.numbers[key], abs=0.01), tag
 
 
 def test_cases_valid():
@@ -556,9 +556,9 @@ def test_ruler_and_title_every_page(hw1):
 
 
 def test_rear_line_weights(hw1):
-    """FR-21: on page 3, outlines 0.35 mm, centre lines 0.25 mm, dimensions 0.18 mm."""
+    """FR-21: on page 3, outlines 0.35 mm, center lines 0.25 mm, dimensions 0.18 mm."""
     _, _, stream = hw1
-    groups = {"Dim": "dim", "Axle": "dim", "Centre": "centre", "Outline": "outline"}
+    groups = {"Dim": "dim", "Axle": "dim", "Center": "center", "Outline": "outline"}
     seen = set()
     for tags, width, _, _ in pdf_tools.stroked_paths(stream):
         for prefix, style in groups.items():
@@ -572,15 +572,15 @@ def test_rear_line_weights(hw1):
 
 
 def _bodies(stream, values):
-    """Page-2 tube bodies (drawn centre line +- OD/2), BB shell and dropout plates."""
+    """Page-2 tube bodies (drawn center line +- OD/2), BB shell and dropout plates."""
     od = {"Chainstay": values["chainstay_od"], "SeatStay": values["seat_stay_od"]}
     quads = []
     for tags, _, _, pts in pdf_tools.stroked_paths(stream):
-        tag = next((t for t in tags if t.startswith("Centre")), None)
+        tag = next((t for t in tags if t.startswith("Center")), None)
         if tag:
             (ax, ay), (bx, by) = pts[0], pts[-1]
             d = math.dist(pts[0], pts[-1])
-            r = next(r for k, r in od.items() if tag.startswith("Centre" + k)) / 2
+            r = next(r for k, r in od.items() if tag.startswith("Center" + k)) / 2
             nx, ny = -(by - ay) / d * r, (bx - ax) / d * r
             quads.append([(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny),
                           (ax - nx, ay - ny)])
@@ -650,7 +650,7 @@ def test_rear_lines_break_behind_labels(name):
 
 # --- FR-19 the dropout view ----------------------------------------------------------------
 
-DROPOUT_TAGS = ["OutlineDropoutSide", "CentreChainstaySide", "CentreSeatStaySide",
+DROPOUT_TAGS = ["OutlineDropoutSide", "CenterChainstaySide", "CenterSeatStaySide",
                 "OutlineChainstaySide", "OutlineSeatStaySide", "AxleDropoutSide", "DimStayAngle"]
 STAY_REACH = 80.0  # FR-19: the stays are drawn 80 mm out
 
@@ -768,7 +768,7 @@ def test_dropout_view_true_shape():
     ax, _, az = frame.nodes["rear_axle"]
     [eye] = circles
     assert eye.r == pytest.approx(5.0, abs=0.005)
-    assert eye.centre == pytest.approx((ax - 12.5, az - 21.65), abs=0.005)
+    assert eye.center == pytest.approx((ax - 12.5, az - 21.65), abs=0.005)
 
 
 def _stub_facts(frame, tube, plate):
@@ -870,7 +870,7 @@ def _pt(p):
 @pytest.mark.parametrize("stays", ["tapered", "straight"])
 @pytest.mark.parametrize("style", STYLES)
 def test_stay_stubs(style, stays):
-    """FR-19: each stay's centre line runs 80 mm from the axle along its projected
+    """FR-19: each stay's center line runs 80 mm from the axle along its projected
     direction (the right stays', on the drive side); its edges start at the projected tube
     end (with `plate`, the axle) with a square line across, and run to the same reach. Their
     spacing is the stay's diameter there: the OD straight, and for the default (tapered)
@@ -881,10 +881,10 @@ def test_stay_stubs(style, stays):
     for name, tag in (("chainstay", "Chainstay"), ("seat_stay", "SeatStay")):
         axle, u, begin, reach, r = _stub_facts(frame, f"{name}_r", style == "plate")
         assert reach == STAY_REACH
-        [centre] = _group(view, f"Centre{tag}Side")
-        assert centre.style == "centre"
-        assert centre.a == pytest.approx(axle, abs=1e-9)
-        assert centre.b == pytest.approx((axle[0] + 80 * u[0], axle[1] + 80 * u[1]), abs=1e-9)
+        [center] = _group(view, f"Center{tag}Side")
+        assert center.style == "center"
+        assert center.a == pytest.approx(axle, abs=1e-9)
+        assert center.b == pytest.approx((axle[0] + 80 * u[0], axle[1] + 80 * u[1]), abs=1e-9)
         n = (-u[1], u[0])
         if stays == "tapered":
             half = dict(zip((begin, reach), _stub_half_widths(frame, v, f"{name}_r",
@@ -906,7 +906,7 @@ def test_stay_stubs(style, stays):
 @pytest.mark.parametrize("style", STYLES)
 def test_short_stay_stub_stops_at_its_node(style):
     """FR-19 (a stay shorter than the 80 mm stub, but long enough for FR-5): the
-    chainstay's centre line and edges end at its far node's projection, never past it, and
+    chainstay's center line and edges end at its far node's projection, never past it, and
     every edge has positive length."""
     import dropout_frames
     # straight: the default chainstay taper (250 mm) is longer than this 36 mm chainstay
@@ -919,8 +919,8 @@ def test_short_stay_stub_stops_at_its_node(style):
     axle, far = frame.nodes[t.end], frame.nodes[t.start]
     run = math.hypot(far[0] - axle[0], far[2] - axle[2])
     assert run < STAY_REACH
-    [centre] = _group(view, "CentreChainstaySide")
-    assert centre.b == pytest.approx((far[0], far[2]), abs=1e-9)
+    [center] = _group(view, "CenterChainstaySide")
+    assert center.b == pytest.approx((far[0], far[2]), abs=1e-9)
     edges = _group(view, "OutlineChainstaySide")
     assert all(math.dist(e.a, e.b) > 0 for e in edges)
     along = ((far[0] - axle[0]) / run, (far[2] - axle[2]) / run)
@@ -979,8 +979,8 @@ def test_dropout_view_extremes_never_crash():
         for circle in (i for i in outline if isinstance(i, Circle)):
             for name in ("chainstay_r", "seat_stay_r"):
                 band = tube_band(frame, name, start=start)
-                assert not inside(circle.centre, band), (v["rear_dropout"], name)
-                assert min(point_segment_distance(circle.centre, a, b)
+                assert not inside(circle.center, band), (v["rear_dropout"], name)
+                assert min(point_segment_distance(circle.center, a, b)
                            for a, b in zip(band, band[1:] + band[:1])) > circle.r, name
     assert seen == set(STYLES)
 

@@ -129,7 +129,7 @@ def rim_top_clearance(values):
 @pytest.mark.parametrize("style, angle", [("capped", 0.0), ("capped", 25.0),
                                           ("capped", -25.0), ("butted", 0.0),
                                           ("butted", 25.0)])
-def test_top_end_refusal_is_one_millimetre_from_the_stay_solid(style, angle):
+def test_top_end_refusal_is_one_millimeter_from_the_stay_solid(style, angle):
     """Capped (with the cap's full extent) and butted stays: the offset at which the stay's
     highest point is exactly 1 mm below the seat tube's top end (found on the hand oracle) is
     accepted a hair beyond it and refused a hair short of it, naming seat_stay_offset and the
@@ -173,12 +173,12 @@ def test_wraparound_top_end_limit_is_the_ring_tube():
 # ---- a wrap-around above the top tube -------------------------------------------------------
 
 def ring_gap_to_top_tube(offset):
-    """Hand oracle: the least surface gap between the wrap's ring (centre L, radius s/2, square
-    to the seat tube) and the top tube, by dense sampling of the ring against the tube's centre
+    """Hand oracle: the least surface gap between the wrap's ring (center L, radius s/2, square
+    to the seat tube) and the top tube, by dense sampling of the ring against the tube's center
     line (joint to head tube), less both radii."""
     v = vals(ss_top_style="wraparound", seat_stay_offset=offset)
     nodes = solve(v).nodes
-    centre = nodes["ss_top"]
+    center = nodes["ss_top"]
     s = v["seat_tube_od"] + v["seat_stay_od"] - 2 * v["ss_overlap"]
     forward = (math.sin(SEAT), 0.0, math.cos(SEAT))
     a, b = nodes["st_tt"], nodes["tt_ht"]
@@ -187,7 +187,7 @@ def ring_gap_to_top_tube(offset):
     for i in range(0, 1801):  # the ring's half, left to right through the front
         phi = math.radians(90 - i * 0.1)
         p = tuple(c + s / 2 * (math.cos(phi) * y + math.sin(phi) * f)
-                  for c, y, f in zip(centre, (0, 1, 0), forward))
+                  for c, y, f in zip(center, (0, 1, 0), forward))
         t = max(0.0, min(1.0, dot(tuple(x - q for x, q in zip(p, a)), ab) / dot(ab, ab)))
         d = math.dist(p, tuple(q + t * w for q, w in zip(a, ab)))
         best = min(best, d)
@@ -214,7 +214,7 @@ def test_a_wrap_above_the_top_tube_that_hits_it_is_refused():
 def stay_gap_to_bb_shell(offset):
     """Hand oracle: the least surface gap between a straight seat stay (radius 8, left side,
     from its top node to its dropout node) and the BB shell, a cylinder along y of the shell's
-    OD and width centred on the BB, by dense sampling: the distance to the finite cylinder at
+    OD and width centered on the BB, by dense sampling: the distance to the finite cylinder at
     each point, less the stay's radius."""
     v = vals(seat_stay_offset=offset, **STRAIGHT_STAYS)
     nodes = solve(v).nodes
@@ -230,7 +230,7 @@ def stay_gap_to_bb_shell(offset):
 
 
 @pytest.mark.parametrize("style", ["capped", "butted"])
-def test_bb_refusal_is_one_millimetre_from_the_shell(style):
+def test_bb_refusal_is_one_millimeter_from_the_shell(style):
     """The offset at which the stay's solid is exactly 1 mm from the BB shell's outer surface
     (found on the hand oracle) is accepted a hair short of it and refused a hair beyond it,
     naming the shell's inputs."""
@@ -264,7 +264,7 @@ def test_an_offset_past_300_that_clears_everything_is_accepted():
         tuple((780.0 - 400.0) * c for c in UP), abs=1e-9)
 
 
-def test_offset_beyond_the_seat_tube_is_still_refused_with_a_negative_neighbour():
+def test_offset_beyond_the_seat_tube_is_still_refused_with_a_negative_neighbor():
     """The existing refusal (offset beyond the seat tube's BB-to-joint length) is unchanged,
     and does not fire for a negative offset (the sign of `offset > ctc` is right): the 1 degree
     near-parallel refusal is checked beside it below."""
@@ -274,7 +274,7 @@ def test_offset_beyond_the_seat_tube_is_still_refused_with_a_negative_neighbour(
 
 
 def test_near_parallel_refusal_still_applies_above_the_joint():
-    """A stay within 1 degree of the seat tube's direction has no mitre (FR-5a). On a long seat
+    """A stay within 1 degree of the seat tube's direction has no miter (FR-5a). On a long seat
     tube with the stays' top and dropout spacings close and the rear axle put on the seat tube's
     line (z = bb_drop gives x = -bb_drop / tan(seat angle), so the chainstay is the distance
     from the BB to that point), the stay's angle to the axis is by hand under 1 degree; with its

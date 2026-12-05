@@ -74,7 +74,7 @@ def core_seatstays_svg(values: dict) -> str:
     return core_tab_svg(values, "seatstays")
 
 
-# --- comparing drawings by what they draw (browsers re-serialise SVG markup) ------------------
+# --- comparing drawings by what they draw (browsers re-serialize SVG markup) ------------------
 
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 
@@ -140,7 +140,7 @@ def _expected_field(p) -> dict:
 
 def test_form_matches_params(page, site):
     """FR-27, FR-15b, FR-11: the form is generated from PARAMS. Every input is there, in
-    the same groups and order, all groups open but Tapers and Curves, labelled "label (unit)" (a hint is not
+    the same groups and order, all groups open but Tapers and Curves, labeled "label (unit)" (a hint is not
     part of the label),
     with the range and 0.01 step shown in the tooltip, and the hint, if any, on the
     tooltip's next line; numbers to two decimals, the design name as text, and each choice
@@ -220,7 +220,7 @@ def test_choice_labels_shown_in_full(page, site, context_options):
 def test_defaults_numbers_match_core(page, site):
     """FR-28: once the engine is ready, the numbers under the drawing are the core's numbers
     text for the defaults, verbatim: the same labels and values in the same order, one
-    per line. There are no problems, and the drawing is not greyed."""
+    per line. There are no problems, and the drawing is not grayed."""
     open_ready(page, site)
     assert page.locator("#numbers").text_content() == core_text(defaults())
     expect(page.locator("#problems")).to_be_hidden()
@@ -233,7 +233,7 @@ def test_defaults_numbers_match_core(page, site):
 def test_typing_updates_numbers_and_drawing(page, site):
     """FR-27, FR-28: typing 74.50 into Seat tube angle updates the numbers to the core's for
     those values, and the Side tab shows the core's side view SVG for them, compared element
-    by element (name, attributes rounded to 0.001, text), since browsers re-serialise SVG."""
+    by element (name, attributes rounded to 0.001, text), since browsers re-serialize SVG."""
     open_ready(page, site)
     values = {**defaults(), "seat_angle": 74.5}
     retype(field(page, SEAT_ANGLE), "74.50")
@@ -244,7 +244,7 @@ def test_typing_updates_numbers_and_drawing(page, site):
 
 def test_invalid_shows_problems_and_disables_downloads(page, site):
     """FR-28, FR-5, FR-30: Head tube angle 95 shows the core's problem text in red above the
-    numbers, the last valid drawing stays but greyed (.stale), and PDF, STL and Save are
+    numbers, the last valid drawing stays but grayed (.stale), and PDF, STL and Save are
     disabled. A valid value again clears all three."""
     open_ready(page, site)
     expect_downloads(page, enabled=True)
@@ -510,7 +510,7 @@ def test_zoom_and_pan_need_a_rendered_view(page, site):
 
 def expect_page_error(page, console, detail: str) -> None:
     """ "Internal error" shows with `detail` under Details, and the frame's state is as it
-    was: valid, not greyed, the downloads enabled. The error is in the console too, with its
+    was: valid, not grayed, the downloads enabled. The error is in the console too, with its
     stack, as the page logs it."""
     error = page.locator("#internal-error")
     expect(error).to_be_visible()
@@ -568,20 +568,20 @@ def _px(text: str) -> list[float]:
 
 def test_line_weights(page, site):
     """FR-28 (with FR-21's line widths): on screen each line is 4 px per mm of its PDF width,
-    and the centre line's dashes are scaled alike, with non-scaling strokes, so they stay the
+    and the center line's dashes are scaled alike, with non-scaling strokes, so they stay the
     same when zoomed. The SVG itself keeps the PDF's mm values."""
     open_ready(page, site)
     svg = page.locator("#view-side svg")
-    outline_mm, centre = _num(WIDTHS_MM["outline"]), DASHES_MM["centre"]
+    outline_mm, center = _num(WIDTHS_MM["outline"]), DASHES_MM["center"]
 
     def check_look():
-        outline, centre_line = page.evaluate(LINE_LOOK, [svg.element_handle(), outline_mm])
+        outline, center_line = page.evaluate(LINE_LOOK, [svg.element_handle(), outline_mm])
         assert outline["width"] == outline_mm
-        assert outline["effect"] == centre_line["effect"] == "non-scaling-stroke"
+        assert outline["effect"] == center_line["effect"] == "non-scaling-stroke"
         assert _px(outline["shownWidth"]) == pytest.approx([WIDTHS_MM["outline"] * 4])
-        assert centre_line["dashes"] == " ".join(_num(d) for d in centre)
-        assert _px(centre_line["shownDashes"]) == pytest.approx([d * 4 for d in centre])
-        assert _px(centre_line["shownWidth"]) == pytest.approx([WIDTHS_MM["centre"] * 4])
+        assert center_line["dashes"] == " ".join(_num(d) for d in center)
+        assert _px(center_line["shownDashes"]) == pytest.approx([d * 4 for d in center])
+        assert _px(center_line["shownWidth"]) == pytest.approx([WIDTHS_MM["center"] * 4])
 
     check_look()
     fit = svg.evaluate(VIEWBOX)
@@ -643,7 +643,7 @@ FAULTS = """    if req["values"].get("design_name") == "boom":
 
 
 def expect_internal_error(page, detail: str) -> None:
-    """ "Internal error" shows, its Details toggle holds `detail`, the drawing is greyed and the
+    """ "Internal error" shows, its Details toggle holds `detail`, the drawing is grayed and the
     downloads are disabled."""
     error = page.locator("#internal-error")
     expect(error).to_be_visible()
@@ -668,7 +668,7 @@ MALFORMED = "The engine's update reply is malformed"
 def test_internal_error_shown(page, site, name, detail):
     """FR-32: errors are never swallowed. A traceback from the bridge, and an update reply the
     page cannot show, each show as "Internal error" with a Details toggle holding the cause;
-    the drawing is greyed and the downloads are disabled. The next good update clears it.
+    the drawing is grayed and the downloads are disabled. The next good update clears it.
     Malformed replies: one without its problems and drawings; one with problems and warnings
     both (FR-5: only a valid frame has warnings, so they would be dropped unseen); and a
     failed update that carries warnings or problems besides its error (the bridge's failed

@@ -160,7 +160,7 @@ def test_version_1_refused():
 
 
 def test_version_2_refused():
-    """FR-13, FR-5a: a version-2 file (the seat stays' centre spacing at the top as an
+    """FR-13, FR-5a: a version-2 file (the seat stays' center spacing at the top as an
     input; no overlap, top style or cap angle) is refused with the message naming the
     version, and is never read with the default overlap. A current file carrying the old
     input reports it as an unknown key."""

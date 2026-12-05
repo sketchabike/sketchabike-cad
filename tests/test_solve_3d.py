@@ -246,7 +246,7 @@ def test_unknown_layout():
 
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
 def test_seat_tube_extension_equals_length(layout):
-    """PRD 5.3: st_tt on the BB (zero centre-to-centre) is a SolveError, not a crash."""
+    """PRD 5.3: st_tt on the BB (zero center-to-center) is a SolveError, not a crash."""
     values = dict(HW1["values"], layout=layout, seat_tube_extension=540.0)
     with pytest.raises(SolveError) as e:
         solve(values)

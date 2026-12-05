@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Copyright and licence lines (PRD section 3, "Licence").
+"""Copyright and license lines (PRD section 3, "License").
 
 Every source file written for this project starts with two lines, in its file type's comment
 form: `Copyright (C) 2026 Reagen Ward`, then `SPDX-License-Identifier: GPL-2.0-or-later`.
@@ -26,7 +26,7 @@ DEPLOY_NAMES = re.compile(r"(Caddyfile[^/]*|[^/]*Containerfile|Dockerfile)$")
 
 # Not source written for this project, or unable to hold a comment: third-party files (with
 # their own notices), JSON, Markdown and the other documents, images, generated files (the
-# lock of the Python environment) and the licence text itself.
+# lock of the Python environment) and the license text itself.
 NOT_SOURCE_FOLDERS = ("web/vendor/",)
 NOT_SOURCE_SUFFIXES = {".json", ".csv", ".md", ".png", ".pdf", ".lock"}
 NOT_SOURCE_NAMES = {"LICENSE", ".gitignore"}
@@ -72,7 +72,7 @@ def lacking(name: str, form: tuple[str, str]) -> list[str]:
 
 
 def test_every_repository_file_is_classified():
-    """PRD 3, "Licence": every file of the repository, tracked or new and not ignored, is
+    """PRD 3, "License": every file of the repository, tracked or new and not ignored, is
     either a source file of a known type or one that carries no lines (vendored, JSON,
     documents, generated), so no new kind of source file escapes the check. The source files
     include each kind the PRD names."""
@@ -93,8 +93,8 @@ def test_every_repository_file_is_classified():
         assert kind in sources
 
 
-def test_source_files_start_with_licence_lines():
-    """PRD 3, "Licence": every source file written for this project starts with
+def test_source_files_start_with_license_lines():
+    """PRD 3, "License": every source file written for this project starts with
     `Copyright (C) 2026 Reagen Ward`, then `SPDX-License-Identifier: GPL-2.0-or-later`, in
     its comment form. The failure names every file that lacks either line."""
     missing = {}
@@ -103,7 +103,7 @@ def test_source_files_start_with_licence_lines():
         if form and (lines := lacking(name, form)):
             missing[name] = lines
     assert not missing, "\n".join(
-        [f"{len(missing)} source files lack a licence line:"]
+        [f"{len(missing)} source files lack a license line:"]
         + [f"{name}: lacks {' and '.join(repr(line) for line in lines)}"
            for name, lines in missing.items()])
 

@@ -10,14 +10,14 @@ views of sabcad.drawing.along, on page 2):
   -> drawing x, y, as on page 2: the front is to the right), first on the page (FR-19). The
   right plate's outline from sabcad.dropouts (material, slot, and the hanger eye as a
   circle), hidden where a stay's band covers it, as the stay is nearer the viewer; each
-  stay's projected centre line from the axle and its edges, from the tube end (square) to
-  STAY_REACH out; the axle mark; and one dimension, the stay angle between the two centre
+  stay's projected center line from the axle and its edges, from the tube end (square) to
+  STAY_REACH out; the axle mark; and one dimension, the stay angle between the two center
   lines. `plate` shows its 40 x 30 mm rectangle, with the stays drawn from the axle.
 - chainstay_true / seat_stay_true: the left stay in its own plane, the vertical plane
   that contains the stay (and so the vertical through its rear end). Drawing coordinates:
   x = horizontal distance from the stay's rear (dropout) end, measured along the stay's
   top-down direction; y = model z. The drawn length is therefore the true 3D length and
-  the drawn slope the stay's angle to horizontal. Each view has the centre line, both
+  the drawn slope the stay's angle to horizontal. Each view has the center line, both
   outline edges, an axle mark at the dropout end, the length dimension "<L>mm" and the
   angle to horizontal "<A>°", measured at the dropout end from a horizontal ray pointing
   forward. The seat stay's view also shows its top end as built (FR-5a,
@@ -25,13 +25,13 @@ views of sabcad.drawing.along, on page 2):
   - capped: the outline ends on the cap line, the cap plane's trace through the top node,
     turned the cap angle from square toward level; butted: square at the node;
   - its length to tip, the dropout end to the tip's place along the stay, "TIP <T>mm", stacked
-    STACK_STEP from the centre-to-centre length, the shorter one innermost; its extension
+    STACK_STEP from the center-to-center length, the shorter one innermost; its extension
     line at the tip starts on the stay's edge, at the farther corner's side (FR-18);
   - capped, the cap angle "<a>°" measured from square, on the side away from the lengths:
     a line square to the stay and the cap line, an arc between them (none at 0°) and the
     label beside the square line. Butted has no cap angle.
 
-Every group is a marked-content sequence (Centre*, Outline*, Axle*, Dim*), as on page 2.
+Every group is a marked-content sequence (Center*, Outline*, Axle*, Dim*), as on page 2.
 In each view, dimension and extension lines are broken where they would pass behind
 another dimension's label (FR-18, dims.break_dim_lines).
 """
@@ -89,7 +89,7 @@ from sabcad.model import Frame
 from sabcad.stay_tops import built_cap_angle, cap_offset
 from sabcad.tube_shape import Arc as ArcPiece
 from sabcad.tube_shape import Line as LinePiece
-from sabcad.tube_shape import Path as CentrePath
+from sabcad.tube_shape import Path as CenterPath
 from sabcad.wrap import tube_wrap
 
 # Stacked parallel dimension lines this far apart (FR-18): their labels, enlarged on
@@ -177,7 +177,7 @@ def rear_views(frame: Frame, *, rear_old: float, dropout_thickness: float,
 def second_row(frame: Frame) -> tuple[str, ...]:
     """The names of the views that go in a second row under the others, on page 3 and the Rear
     tab: with a wrap-around seat stay, its developed strip, which is the whole wrap's length
-    (a metre or more), and the bend table that goes with it. None otherwise, so no other
+    (a meter or more), and the bend table that goes with it. None otherwise, so no other
     design's layout changes."""
     if any(t.wrap_radius for t in frame.tubes):
         return ("seat_stay_true", "bend_table")
@@ -229,7 +229,7 @@ class _Stub(NamedTuple):
 def _stub(frame: Frame, tube: str, plate: bool) -> _Stub:
     t = next(t for t in frame.tubes if t.name == tube)
     axle, far = _side(frame.nodes[t.end]), _side(frame.nodes[t.start])
-    if t.bends or t.wrap_radius:  # drawn along its centre line, as far as STAY_REACH of the drawing
+    if t.bends or t.wrap_radius:  # drawn along its center line, as far as STAY_REACH of the drawing
         body = _stay_body(frame, t, axle, far)
         begin = 0.0 if plate else math.dist(frame.nodes[t.end], tube_end(frame, tube))
         reach = body.distance_at(STAY_REACH)
@@ -250,7 +250,7 @@ def _stub(frame: Frame, tube: str, plate: bool) -> _Stub:
 def _stay_body(frame: Frame, tube, rear: Point, other: Point, curved: bool = True) -> _Body:
     """The stay drawn from its dropout end `rear` to its other end `other`, with its
     profile (the tubes run from the other end to the dropout end). A bent stay is drawn along
-    its centre line in the side plane (from its dropout node), unless not `curved`: then
+    its center line in the side plane (from its dropout node), unless not `curved`: then
     straight, as long as it is, `rear` to `other`."""
     body = _tube_body(frame, tube, other, rear, curved=curved)
     if body.curved:
@@ -283,7 +283,7 @@ def _dropout_side(frame: Frame, style: str, old: float, thickness: float) -> Vie
         # The first cut-out is the slot; the others are the hanger's eye hole, drawn as a
         # circle so that no polygon edge meets it.
         segments = outline_segments(pieces, cutouts[:1])
-        circles = [Circle(hole[0].centre, HANGER_HOLE_D / 2, "outline")
+        circles = [Circle(hole[0].center, HANGER_HOLE_D / 2, "outline")
                    for hole in shape.cutouts[1:]]
     covers = []  # each convex
     for name in stubs:
@@ -296,9 +296,9 @@ def _dropout_side(frame: Frame, style: str, old: float, thickness: float) -> Vie
     items: list = [Marked("OutlineDropoutSide", outline)]
     for name, tag in (("chainstay", "Chainstay"), ("seat_stay", "SeatStay")):
         stub = stubs[name]
-        centre = (Polyline(stub.body.centre_points(0.0, stub.reach), "centre")
-                  if stub.body.curved else Line(axle, _at(axle, stub.u, stub.reach), "centre"))
-        items.append(Marked(f"Centre{tag}Side", [centre]))
+        center = (Polyline(stub.body.center_points(0.0, stub.reach), "center")
+                  if stub.body.curved else Line(axle, _at(axle, stub.u, stub.reach), "center"))
+        items.append(Marked(f"Center{tag}Side", [center]))
     for name, tag in (("chainstay", "Chainstay"), ("seat_stay", "SeatStay")):
         items.append(Marked(f"Outline{tag}Side", _stub_edges(stubs[name])))
     items.append(Marked("AxleDropoutSide", axle_mark(axle)))
@@ -309,7 +309,7 @@ def _dropout_side(frame: Frame, style: str, old: float, thickness: float) -> Vie
 def bent_covers(frame: Frame, tube: str, *, start: str) -> list[list[Point]]:
     """The convex counter-clockwise pieces that cover a bent stay's side-plane band, from
     `start` ("tang": the tube's end, or "node": the dropout node) to its far node: a
-    quadrilateral between each two samples of its centre line, as wide as the tube there.
+    quadrilateral between each two samples of its center line, as wide as the tube there.
     Each runs SEAM_OVERLAP past its ends along its edges, so that a segment lying across
     where two meet is inside one of them (as sabcad.dropouts.band_pieces does)."""
     from sabcad.dropouts import SEAM_OVERLAP
@@ -339,9 +339,9 @@ def _stub_edges(stub: _Stub) -> list:
 
 
 def _stay_angle_dim(frame: Frame, stubs: dict, axle: Point) -> list:
-    """The arc of STAY_ANGLE_RADIUS between the stays' centre lines at the axle, and the
+    """The arc of STAY_ANGLE_RADIUS between the stays' center lines at the axle, and the
     angle's label, horizontal, beyond the arc (FR-18, no prefix). A stay too short to reach
-    the arc has its centre line continued, as a dimension ray, RAY_PAST beyond it."""
+    the arc has its center line continued, as a dimension ray, RAY_PAST beyond it."""
     angle = stay_angle(frame)
     low, high = sorted((_stay_deg(frame, "chainstay_l", "cs_dropout_l", "cs_bb_l"),
                         _stay_deg(frame, "seat_stay_l", "ss_dropout_l", "ss_top_l")))
@@ -351,7 +351,7 @@ def _stay_angle_dim(frame: Frame, stubs: dict, axle: Point) -> list:
     for stub in stubs.values():
         end = STAY_ANGLE_RADIUS + RAY_PAST
         if stub.body.curved:  # the ray goes on from where the drawn stub ends
-            tip = stub.body.centre_points(0.0, stub.reach)
+            tip = stub.body.center_points(0.0, stub.reach)
             shown = math.dist(axle, tip[-1])
             if shown < end:
                 d = _unit2(tip[-2], tip[-1])
@@ -377,7 +377,7 @@ def _apart(p: list[Point], q: list[Point]) -> bool:
 
 def _stay_view(frame: Frame, tube: str, tag: str, top: _Top | None = None) -> View:
     """The true-length view of the stay `tube`: a straight stay in its own vertical plane
-    (`_true_view`); a bent one as its developed strip (the straightened centre line, a tick
+    (`_true_view`); a bent one as its developed strip (the straightened center line, a tick
     at the start and end of each arc), with its bend-plane views below it."""
     t = next(t for t in frame.tubes if t.name == tube)
     name = f"{tube.removesuffix('_l')}_true"
@@ -444,9 +444,9 @@ def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
         body = _Curved.of(path, project, t.od / 2, scaled, origin=origin).reversed()
         pts = [p for side in (1, -1) for _, p in body.edge_points(side)]
         ymin, ymax = min(0.0, *(y for _, y in pts)), max(0.0, *(y for _, y in pts))
-        block = [Marked(f"Centre{tag}Bend{suffix}", body.centre_items()),
-                 Marked(f"Centre{tag}BendChord{suffix}",
-                        [Line((0.0, 0.0), (chord, 0.0), "centre")]),
+        block = [Marked(f"Center{tag}Bend{suffix}", body.center_items()),
+                 Marked(f"Center{tag}BendChord{suffix}",
+                        [Line((0.0, 0.0), (chord, 0.0), "center")]),
                  Marked(f"Outline{tag}Bend{suffix}", _outline(body)),
                  Marked(f"Note{tag}Plane{suffix}",
                         [Text((0.0, ymax + BEND_DIM_GAP / 2), f"Plane {plane:.0f}°")])]
@@ -501,10 +501,10 @@ def _pieces(items) -> list[tuple[Point, Point]]:
         elif isinstance(it, Polyline):
             out += list(zip(it.points, it.points[1:]))
         elif isinstance(it, Arc):
-            pts = arc_points(it.centre, it.r, it.start_deg, it.end_deg)
+            pts = arc_points(it.center, it.r, it.start_deg, it.end_deg)
             out += list(zip(pts, pts[1:]))
         elif isinstance(it, Circle):
-            pts = arc_points(it.centre, it.r, 0, 360)
+            pts = arc_points(it.center, it.r, 0, 360)
             out += list(zip(pts, pts[1:]))
     return out
 
@@ -572,11 +572,11 @@ def _dot3(u, v) -> float:
 
 
 def _view_block(tag: str, name: str, body, heading: str, legend: str, extra: list) -> list:
-    """The items of one view of a wrap's arcs: its centre line and outline, its heading above
+    """The items of one view of a wrap's arcs: its center line and outline, its heading above
     and its legend of radius and turn below, and `extra` (dimensions)."""
     pts = [p for side in (1, -1) for _, p in body.edge_points(side)]
     ymin, ymax = min(y for _, y in pts), max(y for _, y in pts)
-    return [Marked(f"Centre{tag}{name}", body.centre_items()),
+    return [Marked(f"Center{tag}{name}", body.center_items()),
             Marked(f"Outline{tag}{name}", _outline(body)),
             Marked(f"Note{tag}{name}Plane", [Text((0.0, ymax + BEND_DIM_GAP / 2), heading)]),
             *extra,
@@ -591,7 +591,7 @@ def _join_block(frame: Frame, t, tag: str, wrap, row) -> list:
     pieces = [LinePiece(tuple(p - before * d for p, d in zip(join.start, leg)), join.start,
                         before)] if before > 1e-9 else []
     tail = tuple(p + JOIN_STUB * d for p, d in zip(join.end, wrap.forward))
-    path = CentrePath((*pieces, join, LinePiece(join.end, tail, JOIN_STUB)))
+    path = CenterPath((*pieces, join, LinePiece(join.end, tail, JOIN_STUB)))
 
     def project(v):
         return (_dot3(v, leg), _dot3(v, join.inward))
@@ -611,8 +611,8 @@ def _ring_block(frame: Frame, t, tag: str, wrap, row) -> list:
     def project(v):
         return (_dot3(v, wrap.forward), v[1])
 
-    body = _Curved.of(CentrePath((wrap.ring,)), project, t.od / 2, None,
-                      origin=project(wrap.centre)).reversed()
+    body = _Curved.of(CenterPath((wrap.ring,)), project, t.od / 2, None,
+                      origin=project(wrap.center)).reversed()
     span = 2 * wrap.radius
     dim = Marked(f"Dim{tag}RingSpan", linear_dim(
         (0.0, -span / 2), (0.0, span / 2), BEND_DIM_GAP, mm_label(span), direction=(0, 1),
@@ -669,7 +669,7 @@ def _true_items(frame: Frame, tube: str, tag: str, top: _Top | None = None,
     else:
         outline = _top_end(body, top.cap or 0.0)
         lengths = _stay_lengths(body, top, offset, tag, kind)
-    items: list = [Marked(f"Centre{tag}{kind}", [Line(rear, other, "centre")]),
+    items: list = [Marked(f"Center{tag}{kind}", [Line(rear, other, "center")]),
                    Marked(f"Outline{tag}{kind}", outline),
                    Marked(f"Axle{tag}{kind}", axle_mark(rear)),
                    *lengths]
@@ -714,19 +714,19 @@ def _top_end(body: _Body, cap: float) -> list:
 
 
 def _stay_lengths(body: _Body, top: _Top, offset: float, tag: str, kind: str = "True") -> list:
-    """The stay's centre-to-centre length and its length to tip (FR-5a), both measured
+    """The stay's center-to-center length and its length to tip (FR-5a), both measured
     along the stay from its dropout end: the first `offset` from the stay, the second
     LABEL_ROOM further out, or the other way round when the tip is the shorter, so that
     neither's extension line crosses the other's dimension line. Equal (within float noise,
-    1e-9 mm), the centre-to-centre length is innermost. The centre-to-centre length reads
+    1e-9 mm), the center-to-center length is innermost. The center-to-center length reads
     "<L>mm", the length to tip "TIP <T>mm": stacked, a bare number would be ambiguous
     (FR-18). The prefix is in capitals, without descenders, so the label enlarged on screen
     grows away from its line (FR-28).
 
     Extension lines start at what they measure (FR-18): the dropout end and the top node on
-    the centre line; the tip on the stay's edge on the side of the corner that reaches
+    the center line; the tip on the stay's edge on the side of the corner that reaches
     farther (the lower edge, -n, for a positive cap angle), at the tip's place along the
-    axis. That is the corner itself unless the tip is on the mitre, which is not drawn. A
+    axis. That is the corner itself unless the tip is on the miter, which is not drawn. A
     square end (cap angle 0, or butted) has it on the dimension's side."""
     rear, cap = body.a, top.cap or 0.0
     edge = -math.copysign(1.0, cap) if abs(cap) > ZERO_ANGLE else math.copysign(1.0, offset)
@@ -742,7 +742,7 @@ def _stay_lengths(body: _Body, top: _Top, offset: float, tag: str, kind: str = "
 
 
 def _cap_height(body: _Body, cap: float) -> float:
-    """How far from the stay's centre line the cap angle's rays reach: along the cap, RAY_PAST
+    """How far from the stay's center line the cap angle's rays reach: along the cap, RAY_PAST
     beyond the arc, CAP_REACH beyond where the cap meets the stay's edge."""
     return body.r_at(body.length) / math.cos(math.radians(cap)) + CAP_REACH + RAY_PAST
 

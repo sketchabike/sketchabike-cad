@@ -1,9 +1,9 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Tube centre lines with bend points (pure geometry, no engine).
+"""Tube center lines with bend points (pure geometry, no engine).
 
-A tube's centre line runs from `a` (the dropout end) to `b` as straight legs joined by
+A tube's center line runs from `a` (the dropout end) to `b` as straight legs joined by
 tangent arcs. Up to two bend points sit at `pos` mm from `a` along the chord, displaced by
 `offset` mm in the direction `cos(plane) out + sin(plane) up` (`out` and `up` are unit
 vectors perpendicular to the chord). The path is the polyline a, P1, P2, b; each interior
@@ -63,13 +63,13 @@ class Line:
 
 @dataclass(frozen=True)
 class Arc:
-    centre: Vec3
+    center: Vec3
     start: Vec3
     end: Vec3
     radius: float
     angle: float        # turn in radians
     start_dir: Vec3     # unit tangent at `start`
-    inward: Vec3        # unit vector from `start` to the centre (perpendicular to `start_dir`)
+    inward: Vec3        # unit vector from `start` to the center (perpendicular to `start_dir`)
 
     @property
     def length(self) -> float:
@@ -77,7 +77,7 @@ class Arc:
 
     def point_at(self, s: float) -> Vec3:
         phi = s / self.radius
-        return _add(self.centre, _add(_mul(self.inward, -self.radius * math.cos(phi)),
+        return _add(self.center, _add(_mul(self.inward, -self.radius * math.cos(phi)),
                                       _mul(self.start_dir, self.radius * math.sin(phi))))
 
     def tangent_at(self, s: float) -> Vec3:
@@ -122,7 +122,7 @@ def _line(start: Vec3, end: Vec3) -> Line:
     return Line(start, end, math.dist(start, end))
 
 
-def centre_line(a: Vec3, b: Vec3, bends: list[Bend], out: Vec3, up: Vec3) -> Path:
+def center_line(a: Vec3, b: Vec3, bends: list[Bend], out: Vec3, up: Vec3) -> Path:
     """The path from `a` (dropout end) to `b`; ValueError if its arcs do not fit."""
     chord = math.dist(a, b)
     axis = _unit(_sub(b, a))

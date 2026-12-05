@@ -136,17 +136,17 @@ def _segments(items) -> list[tuple]:
         elif isinstance(it, Polyline):
             out += list(zip(it.points, it.points[1:]))
         elif isinstance(it, (Arc, Circle)):
-            pts = (arc_points(it.centre, it.r, it.start_deg, it.end_deg) if isinstance(it, Arc)
-                   else arc_points(it.centre, it.r, 0, 360))
+            pts = (arc_points(it.center, it.r, it.start_deg, it.end_deg) if isinstance(it, Arc)
+                   else arc_points(it.center, it.r, 0, 360))
             out += list(zip(pts, pts[1:]))
     return out
 
 
-def _labelled(items, tags=()):
+def _labeled(items, tags=()):
     """(the tags of the groups about it, outermost first, the Text) for every Text of `items`."""
     for it in items:
         if isinstance(it, Marked):
-            yield from _labelled(it.items, (*tags, it.tag))
+            yield from _labeled(it.items, (*tags, it.tag))
         elif isinstance(it, Text):
             yield tags, it
 
@@ -156,7 +156,7 @@ def near_lines(view: View, k: float, within: str) -> list[tuple[str, str, float]
     matches the regex `within` that, enlarged at `k` px/mm, is nearer than 2 screen px to a line
     or arc of the view. A label without descenders has its ink from the baseline up."""
     lines, near = _segments(view.items), []
-    for tags, t in _labelled(view.items):
+    for tags, t in _labeled(view.items):
         if not any(re.search(within, g) for g in tags):
             continue
         box = enlarged(t, k)

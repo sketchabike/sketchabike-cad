@@ -132,8 +132,8 @@ def test_the_along_labels_gate_counts_the_tire_section_as_an_obstacle():
     circle = next(i for m in along.items if isinstance(m, Marked) and m.tag == "RefTireSection"
                   for i in m.items if isinstance(i, Circle))
     k = px_per_mm(view)
-    on_it = Text((circle.centre[0] + circle.r, circle.centre[1]), "x")
-    far = Text((circle.centre[0] + circle.r + 500.0, circle.centre[1] + 500.0), "y")
+    on_it = Text((circle.center[0] + circle.r, circle.center[1]), "x")
+    far = Text((circle.center[0] + circle.r + 500.0, circle.center[1] + 500.0), "y")
     probe = View("side", [Marked("seatstayalong", [Marked("RefTireSection", [circle]),
                                                     Marked("Dim", [on_it, far])])])
     assert {n[0] for n in near_lines(probe, k, r"^seatstayalong$")} == {"x"}

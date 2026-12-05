@@ -43,7 +43,7 @@ CROSS_1_40 = "Warning: The seat stays cross by 1.40 mm at the top (ss_overlap, s
 
 
 def expect_live(page, values: dict) -> None:
-    """A warned frame is still drawn and downloadable (FR-30): not greyed, no problems, the
+    """A warned frame is still drawn and downloadable (FR-30): not grayed, no problems, the
     downloads enabled, and the Seat stays tab shows the core's seat stay views for these values."""
     expect(page.locator("#drawing")).not_to_have_class(STALE)
     expect(page.locator("#problems")).to_be_hidden()
@@ -113,7 +113,7 @@ def test_floating_stays_refused(page, site):
     """FR-5, FR-28, FR-30: typing 50 in the overlap puts the stays past the seat tube's far
     side (28.6 + 16 - 50 < 1 mm), so the page shows the core's problem text, which holds the
     far-side refusal word for word, in red; the Seat stays drawing is not updated (the last valid
-    one stays, greyed) and the downloads are disabled. Typing 8 again clears it."""
+    one stays, grayed) and the downloads are disabled. Typing 8 again clears it."""
     open_ready(page, site)
     page.get_by_role("tab", name="Seat stays").click()
     drawn = page.locator("#view-seatstays svg")

@@ -78,7 +78,7 @@ def test_tapered_stay_outline_has_kink():
     shrink = run / math.dist(end, far)  # the stay splays out of the side plane: foreshortened
 
     def at(p):
-        """(distance along the stay from its dropout end, offset from its centre line)."""
+        """(distance along the stay from its dropout end, offset from its center line)."""
         dx, dz = p[0] - end[0], p[1] - end[2]
         return dx * ux + dz * uz, -dx * uz + dz * ux
 
@@ -265,7 +265,7 @@ def test_flared_slot_clearance_uses_the_whole_band(monkeypatch):
     monkeypatch.setattr(validate, "slot_segment", lambda *args, **kw: probe)
     disc = tang_circle(frame, "seat_stay_l", old=v["rear_old"],
                        thickness=v["dropout_thickness"])
-    expected = min(point_segment_distance(disc.centre, *probe) - disc.r, 0.0)
+    expected = min(point_segment_distance(disc.center, *probe) - disc.r, 0.0)
     assert expected < 0.3  # the disc is not what the test measures
     assert validate.slot_clearance(v, frame, "seat_stay") == pytest.approx(expected, abs=1e-9)
 
@@ -283,7 +283,7 @@ def test_straight_and_narrowing_slot_clearance_unchanged(monkeypatch):
         a, b = validate.slot_segment("rear", v["rear_dropout"], frame)
         disc = tang_circle(frame, "seat_stay_l", old=v["rear_old"],
                            thickness=v["dropout_thickness"])
-        old = min(point_segment_distance(disc.centre, a, b) - disc.r,
+        old = min(point_segment_distance(disc.center, a, b) - disc.r,
                   segment_polygon_distance(a, b, band))
         assert validate.slot_clearance(v, frame, "seat_stay") == pytest.approx(old, abs=1e-9)
 

@@ -130,7 +130,7 @@ CLEARANCE = ("ss_overlap", "top_tube_od", "ss_spacing_dropout", "hellenic_offset
     {"ss_overlap": 13.2, "seat_stay_od": 26.4}])
 def test_hellenic_stays_hit_seat_tube(overrides):
     """FR-5: a Hellenic is invalid when the shortest 3D distance between a seat stay's
-    centre line and the seat tube's (segments, node to node) is less than (seat_tube_od +
+    center line and the seat tube's (segments, node to node) is less than (seat_tube_od +
     seat_stay_od) / 2, reported against the clearance inputs: the overlap and the top tube's
     OD, which set the spacing at the top (FR-5a), and the rest. Hand values (PRD 5.2
     defaults otherwise, ss_spacing_dropout 141): with spacing 40, hellenic_offset 10 gives
@@ -208,7 +208,7 @@ def test_stay_overlap_at_least_1mm(layout):
 # (a 28.6 mm receiving tube, 16 mm stays) that is at least 1 mm up to ss_overlap 43.6.
 FAR_SIDE = {"diamond": ("seat tube", "seat_tube_od"), "hellenic": ("top tube", "top_tube_od")}
 # Crossed that far, a Hellenic's stays pass the seat tube: at the defaults they come 20.7 mm
-# from its centre line, short of the 22.3 they need (FR-5). A 20 mm seat tube needs 18, and
+# from its center line, short of the 22.3 they need (FR-5). A 20 mm seat tube needs 18, and
 # its OD does not enter the far-side limit, which a Hellenic takes from the top tube.
 FAR_SIDE_FRAME = {"diamond": {}, "hellenic": {"seat_tube_od": 20.0, "hellenic_offset": 0.0}}
 
@@ -325,7 +325,7 @@ STAY_ANGLE_INPUTS = ("layout", "seat_angle", "chainstay_length", "bb_drop", "sea
 
 def test_near_parallel_stay_is_a_problem():
     """FR-5a: a seat stay within 1 degree of parallel to the tube it joins has no defined
-    mitre or tip, so check() reports one problem naming the inputs that set the angles, not
+    miter or tip, so check() reports one problem naming the inputs that set the angles, not
     an exception, and the message carries the names. NEAR_PARALLEL's stay is 0.58 degrees
     off the seat tube by hand."""
     assert _hand_stay_angle(NEAR_PARALLEL) == pytest.approx(0.579, abs=0.001)
@@ -333,7 +333,7 @@ def test_near_parallel_stay_is_a_problem():
     assert frame is None
     _only(problems, *STAY_ANGLE_INPUTS)
     assert problems[0].message == (
-        "The seat stay is within 1 degree of parallel to the tube it joins, so its mitre and "
+        "The seat stay is within 1 degree of parallel to the tube it joins, so its miter and "
         f"tip are not defined ({', '.join(STAY_ANGLE_INPUTS)}).")
 
 
@@ -379,7 +379,7 @@ def test_hellenic_near_parallel_stay_is_a_problem(monkeypatch):
     assert frame is None
     _only(problems, *HELLENIC_ANGLE_INPUTS)
     assert problems[0].message == (
-        "The seat stay is within 1 degree of parallel to the tube it joins, so its mitre and "
+        "The seat stay is within 1 degree of parallel to the tube it joins, so its miter and "
         f"tip are not defined ({', '.join(HELLENIC_ANGLE_INPUTS)}).")
     _stub_tip(monkeypatch, lambda **kw: 0.0)
     frame, problems = check(HELLENIC_NEAR_PARALLEL)
@@ -537,7 +537,7 @@ def test_front_axle_too_close_to_bb():
 
 @pytest.mark.parametrize("name", ["", "_", "///", "  ", "ééé"])
 def test_design_name_unusable(name):
-    """FR-15c: a name empty or only '_' after sanitising is invalid; the message states
+    """FR-15c: a name empty or only '_' after sanitizing is invalid; the message states
     the rule: only ASCII letters or digits (and '-', '_') survive in file names ("ééé"
     has letters, but not ASCII ones)."""
     problems = _problems(design_name=name)
@@ -546,7 +546,7 @@ def test_design_name_unusable(name):
 
 
 def test_design_name_dash_is_usable():
-    """FR-15c: "-" survives sanitising, so a name of only '-' is usable."""
+    """FR-15c: "-" survives sanitizing, so a name of only '-' is usable."""
     frame, problems = check(dict(defaults(), design_name="-"))
     assert problems == [] and frame is not None
 

@@ -20,9 +20,9 @@ def dump(items) -> list:
             case Polyline():
                 out.append(["Polyline", it.style, it.closed, [list(p) for p in it.points]])
             case Circle():
-                out.append(["Circle", it.style, list(it.centre), it.r])
+                out.append(["Circle", it.style, list(it.center), it.r])
             case Arc():
-                out.append(["Arc", it.style, list(it.centre), it.r, it.start_deg, it.end_deg])
+                out.append(["Arc", it.style, list(it.center), it.r, it.start_deg, it.end_deg])
             case Text():
                 out.append(["Text", it.text, list(it.at), it.size, it.anchor, it.angle_deg])
             case _:

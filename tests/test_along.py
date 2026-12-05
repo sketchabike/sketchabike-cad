@@ -65,7 +65,7 @@ def marks(items, prefix):
     return {m.tag: m for m in items if isinstance(m, Marked) and m.tag.startswith(prefix)}
 
 
-def centre_points(m: Marked) -> list:
+def center_points(m: Marked) -> list:
     out = []
     for it in m.items:
         out += [it.a, it.b] if isinstance(it, Line) else list(it.points)
@@ -102,17 +102,17 @@ class Plane:
 
 def ends(view, pair, plane):
     """(left dropout end, right dropout end, left far end, right far end) of the drawn stays. A
-    wrap-around is one centre line from dropout to dropout; its far ends are the join corners V,
+    wrap-around is one center line from dropout to dropout; its far ends are the join corners V,
     which the path rounds off, so they are placed from the drawn dropouts by the plane's map."""
     if plane.wrap:
-        pts = centre_points(marks(view.items, "Centre")["CentreSeatStayAlongWrap"])
+        pts = center_points(marks(view.items, "Center")["CenterSeatStayAlongWrap"])
         dl, dr = pts[-1], pts[0]  # drawn from the far end, as the side view draws it: right first
         mirror = lambda p: (p[0], -p[1], p[2])  # noqa: E731
         return (dl, dr, plane.drawn(plane.far, dl, plane.a),
                 plane.drawn(mirror(plane.far), dr, mirror(plane.a)))
     tag = "SeatStay" if pair == "seat_stay" else "Chainstay"
-    left = centre_points(marks(view.items, "Centre")[f"Centre{tag}AlongL"])
-    right = centre_points(marks(view.items, "Centre")[f"Centre{tag}AlongR"])
+    left = center_points(marks(view.items, "Center")[f"Center{tag}AlongL"])
+    right = center_points(marks(view.items, "Center")[f"Center{tag}AlongR"])
     return left[-1], right[-1], left[0], right[0]
 
 
@@ -137,7 +137,7 @@ def test_axis_parallel_to_side_stay_line(name, pair):
 
 @pytest.mark.parametrize("name,pair", ARGS)
 def test_drawn_chord_is_true(name, pair):
-    """FR-19a: in its plane a stay's chord is true: the drawn centre line's dropout end to far
+    """FR-19a: in its plane a stay's chord is true: the drawn center line's dropout end to far
     end equals the 3D chord (dropout node to far node, V for a wrap-around), for both stays."""
     _, frame, side, view, plane = pick(name, pair)
     dl, dr, fl, fr = ends(view, pair, plane)
@@ -200,10 +200,10 @@ def segments(items):
             pts = list(it.points) + ([it.points[0]] if it.closed else [])
             out += list(zip(pts, pts[1:]))
         elif isinstance(it, Circle):
-            pts = arc_points(it.centre, it.r, 0, 360)
+            pts = arc_points(it.center, it.r, 0, 360)
             out += list(zip(pts, pts[1:]))
         elif isinstance(it, Arc):
-            pts = arc_points(it.centre, it.r, it.start_deg, it.end_deg)
+            pts = arc_points(it.center, it.r, it.start_deg, it.end_deg)
             out += list(zip(pts, pts[1:]))
         elif isinstance(it, Text):
             box = text_box(it)
@@ -250,7 +250,7 @@ def test_tapered_outline_follows_profile():
         plane = Plane(frame, pair)
         tube = plane.left
         pts = [p for m in (marks(view.items, "Outline")[f"Outline{tag}AlongL"],)
-               for p in centre_points(m)]
+               for p in center_points(m)]
         along = sorted(pts, key=lambda p: p[0] * plane.d[0] + p[1] * plane.d[1])
         assert math.dist(along[0], along[1]) == pytest.approx(
             od_at_node(frame, tube, tube.end), abs=0.01)
@@ -261,15 +261,15 @@ def test_tapered_outline_follows_profile():
 
 
 def test_wrap_drawn_whole():
-    """FR-19a: a wrap-around seat stay is one tube, drawn whole with its ring: one centre line
+    """FR-19a: a wrap-around seat stay is one tube, drawn whole with its ring: one center line
     from the left dropout end to the right one, and no left or right stay of its own."""
     _, frame, side, seat, chain = built("fit B wraparound")
-    assert set(marks(seat.items, "Centre")) == {"CentreSeatStayAlongWrap"}
+    assert set(marks(seat.items, "Center")) == {"CenterSeatStayAlongWrap"}
     assert set(marks(seat.items, "Outline")) == {"OutlineSeatStayAlongWrap"}
     plane = Plane(frame, "seat_stay")
     dl, dr, _, _ = ends(seat, "seat_stay", plane)
     assert math.dist(dl, dr) == pytest.approx(2 * plane.a[1], abs=0.01)
-    pts = centre_points(marks(seat.items, "Centre")["CentreSeatStayAlongWrap"])
+    pts = center_points(marks(seat.items, "Center")["CenterSeatStayAlongWrap"])
     # the ring lies beyond the join corners, away from the dropouts, in the view's axis
     ring_far = max((p[0] - dl[0]) * plane.d[0] + (p[1] - dl[1]) * plane.d[1] for p in pts)
     assert ring_far > math.dist(plane.a, plane.far) * 0.9
@@ -277,14 +277,14 @@ def test_wrap_drawn_whole():
 
 def test_chainstay_view_has_shell_and_plates():
     """FR-19: the chainstay view draws both chainstays, the BB shell (bb_shell_width along y by
-    bb_shell_od), and the two dropout plates (PLATE_LENGTH by dropout_thickness, centred
+    bb_shell_od), and the two dropout plates (PLATE_LENGTH by dropout_thickness, centered
     plate_mid either side of the plane); no seat stays."""
     values, frame, side, seat, chain = built("straight")
     tags = {i.tag for i in chain.items if not i.tag.startswith("Dim")}
     assert {i.tag for i in chain.items if i.tag.startswith("Dim")} == {
         "DimChainstayAlongLength", "DimChainstayAlongSpacingDropout",
         "DimChainstayAlongSpacingFar", "DimChainstayAlongOld"}
-    assert tags == {"CentreChainstayAlongL", "CentreChainstayAlongR", "OutlineChainstayAlongL",
+    assert tags == {"CenterChainstayAlongL", "CenterChainstayAlongR", "OutlineChainstayAlongL",
                     "OutlineChainstayAlongR", "OutlineChainstayAlongBbShell",
                     "OutlineChainstayAlongDropoutL", "OutlineChainstayAlongDropoutR"}
     assert not any("SeatStay" in i.tag for i in chain.items)
@@ -297,15 +297,15 @@ def test_chainstay_view_has_shell_and_plates():
                                          + [values["bb_shell_width"]] * 2), abs=1e-9)
     along = [(q[0] - p[0][0]) * plane.d[0] + (q[1] - p[0][1]) * plane.d[1] for q in p]
     assert max(along) - min(along) == pytest.approx(values["bb_shell_od"], abs=1e-9)
-    centres = []
+    centers = []
     for side_tag in "LR":
         (plate,) = marks(chain.items, f"OutlineChainstayAlongDropout{side_tag}")[
             f"OutlineChainstayAlongDropout{side_tag}"].items
         q = plate.points
         assert sorted(math.dist(q[i], q[(i + 1) % 4]) for i in range(4)) == pytest.approx(
             sorted([PLATE_LENGTH] * 2 + [values["dropout_thickness"]] * 2), abs=1e-9)
-        centres.append(((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2))
-    assert math.dist(*centres) == pytest.approx(
+        centers.append(((q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2))
+    assert math.dist(*centers) == pytest.approx(
         2 * plate_mid(values["rear_old"], values["dropout_thickness"]), abs=1e-9)
 
 
@@ -315,8 +315,8 @@ def test_chainstay_view_has_shell_and_plates():
                                        ("fit B wraparound", "seat_stay"),
                                        ("fit wrap", "seat_stay")])
 def test_bent_stay_is_its_projection(name, pair):
-    """FR-19a: a bent (or wrapped) stay's drawn centre line is its centre line seen in the plane: every point of
-    the drawn centre line is the projection of a point of path_of(...): at (along, across)
+    """FR-19a: a bent (or wrapped) stay's drawn center line is its center line seen in the plane: every point of
+    the drawn center line is the projection of a point of path_of(...): at (along, across)
     from the dropout end."""
     _, frame, side, view, plane = pick(name, pair)
     assert plane.left.bends or plane.wrap
@@ -328,7 +328,7 @@ def test_bent_stay_is_its_projection(name, pair):
         path = path_of(frame.nodes, tube)
         tag = "Wrap" if plane.wrap else tube.name[-1].upper()
         stem = "SeatStay" if pair == "seat_stay" else "Chainstay"
-        drawn = centre_points(marks(view.items, "Centre")[f"Centre{stem}Along{tag}"])
+        drawn = center_points(marks(view.items, "Center")[f"Center{stem}Along{tag}"])
 
         def gap(s, p):
             want = plane.drawn(path.point_at(min(max(s, 0.0), path.length)), anchor, a3)
@@ -514,7 +514,7 @@ ALONG_LABELS_HW1 = {
 
 
 def test_hw1_labels():
-    """FR-19, FR-19a, FR-18 label text: the along views carry O.L.D. and the four stay centre
+    """FR-19, FR-19a, FR-18 label text: the along views carry O.L.D. and the four stay center
     spacings of the old plan, as "O.L.D. <value>mm" and "<value>mm", with HW-1's hand-worked
     values (rear_old 123), and each stay's length."""
     values = dict(HW1["values"], design_name="HW-1")
@@ -557,7 +557,7 @@ def test_plates_follow_old_not_stays():
 def test_outline_follows_the_taper_along_the_curve(name, pair):
     """FR-18, FR-21: the half-width of a bent stay's outline in its along view, at any point of
     it, is the profile's at the developed distance there (sabcad.tapers.od_along): the distance
-    from the drawn centre line, sampled densely from the model's own path, is r at each outline
+    from the drawn center line, sampled densely from the model's own path, is r at each outline
     point (a cylinder's silhouette is r from its projected axis); the stays taper at the dropout
     by default."""
     from sabcad.tapers import od_along
@@ -565,12 +565,12 @@ def test_outline_follows_the_taper_along_the_curve(name, pair):
     dl, _, _, _ = ends(view, pair, plane)
     path = path_of(frame.nodes, plane.left)
     n = math.ceil(path.length / 0.25)
-    centre = [(path.length * i / n, plane.drawn(path.point_at(path.length * i / n), dl, plane.a))
+    center = [(path.length * i / n, plane.drawn(path.point_at(path.length * i / n), dl, plane.a))
               for i in range(n + 1)]
     stem = "SeatStay" if pair == "seat_stay" else "Chainstay"
     widths = set()
-    for p in centre_points(marks(view.items, "Outline")[f"Outline{stem}AlongL"]):
-        s, c = min(centre, key=lambda sc: math.dist(sc[1], p))
+    for p in center_points(marks(view.items, "Outline")[f"Outline{stem}AlongL"]):
+        s, c = min(center, key=lambda sc: math.dist(sc[1], p))
         r = od_along(plane.left, s, path.length) / 2
         widths.add(round(r, 1))
         # the cap and trim lines end on the outline: a point is on an edge or within a cap

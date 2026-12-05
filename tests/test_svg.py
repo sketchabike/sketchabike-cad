@@ -56,9 +56,9 @@ def test_line_coordinates_and_style():
     assert ln.get("stroke-dasharray") is None
 
 
-def test_centre_dash():
-    """FR-28/FR-21: centre lines use the PDF's dash-dot pattern."""
-    (ln,) = find(root(View("v", [Line((0, 0), (10, 0), "centre")])), "line")
+def test_center_dash():
+    """FR-28/FR-21: center lines use the PDF's dash-dot pattern."""
+    (ln,) = find(root(View("v", [Line((0, 0), (10, 0), "center")])), "line")
     assert ln.get("stroke-dasharray") == "6 1.5 0.5 1.5"
     assert ln.get("stroke-width") == "0.25"
 
@@ -77,7 +77,7 @@ def test_circle_arc_polyline():
     assert (c.get("cx"), c.get("cy"), c.get("r")) == ("1", "2", "7.5")
     (pl,) = find(r, "polyline")
     got = [tuple(map(float, p.split(","))) for p in pl.get("points").split()]
-    want = arc_points(arc.centre, arc.r, arc.start_deg, arc.end_deg)
+    want = arc_points(arc.center, arc.r, arc.start_deg, arc.end_deg)
     assert len(got) == len(want)
     for g, w in zip(got, want):
         assert abs(g[0] - w[0]) < 1e-4 and abs(g[1] - w[1]) < 1e-4
@@ -218,11 +218,11 @@ def test_side_view_matches_pdf_items():
         if isinstance(i, Line):
             want[("line", _r(i.a[0]), _r(i.a[1]), _r(i.b[0]), _r(i.b[1]), _sty(i.style))] += 1
         elif isinstance(i, Circle):
-            want[("circle", _r(i.centre[0]), _r(i.centre[1]), _r(i.r), _sty(i.style))] += 1
+            want[("circle", _r(i.center[0]), _r(i.center[1]), _r(i.r), _sty(i.style))] += 1
         elif isinstance(i, Text):
             want[("text", _r(i.at[0]), _r(i.at[1]), i.text, _r(i.size), _r(i.angle_deg))] += 1
         elif isinstance(i, Arc):
-            pts = arc_points(i.centre, i.r, i.start_deg, i.end_deg)
+            pts = arc_points(i.center, i.r, i.start_deg, i.end_deg)
             want[("polyline", tuple((_r(x), _r(y)) for x, y in pts), _sty(i.style))] += 1
         elif isinstance(i, Polyline):
             kind = "polygon" if i.closed else "polyline"
@@ -348,11 +348,11 @@ def _items_counter(items):
         if isinstance(i, Line):
             out[("line", _r(i.a[0]), _r(i.a[1]), _r(i.b[0]), _r(i.b[1]), _sty(i.style))] += 1
         elif isinstance(i, Circle):
-            out[("circle", _r(i.centre[0]), _r(i.centre[1]), _r(i.r), _sty(i.style))] += 1
+            out[("circle", _r(i.center[0]), _r(i.center[1]), _r(i.r), _sty(i.style))] += 1
         elif isinstance(i, Text):
             out[("text", _r(i.at[0]), _r(i.at[1]), i.text, _r(i.size), _r(i.angle_deg))] += 1
         elif isinstance(i, Arc):
-            pts = arc_points(i.centre, i.r, i.start_deg, i.end_deg)
+            pts = arc_points(i.center, i.r, i.start_deg, i.end_deg)
             out[("polyline", tuple((_r(x), _r(y)) for x, y in pts), _sty(i.style))] += 1
     return out
 

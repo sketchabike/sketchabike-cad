@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Seat stay tops (FR-5a): the stays' centre spacing at the top, derived from their overlap
+"""Seat stay tops (FR-5a): the stays' center spacing at the top, derived from their overlap
 on the tube they join; the two design warnings (butted stays with partial overlap, stays
 that meet); and a stay's length to its tip, the cut length a builder needs."""
 
@@ -238,7 +238,7 @@ def test_cap_angle_of_90_or_more_refused():
 
 def test_length_to_tip_square():
     """FR-5a: at cap angle 0 the end is square at the top node. At the default overlap the
-    stay's centre line is on the tube's surface, so part of the end's rim is outside the
+    stay's center line is on the tube's surface, so part of the end's rim is outside the
     tube, and the tip is the stay's true length: 486.4266 on a diamond and 581.2686 on a
     Hellenic (the top tube receives). A butted end is square at the node whatever the cap
     angle."""
@@ -376,8 +376,8 @@ def _oracle_tip(dropout_end, top_node, stay_od, style, cap_angle_deg, receiving_
 # Overlaps 2 and 8 keep the end's far edge clear of the tube at every angle here, so the tip
 # is exact: L + 8 tan|a| (L when butted, which ignores the angle). At overlaps 12 and 16, the
 # tilted cap's far edge at -30 and 45 degrees is inside the tube, so the tip is set by the
-# mitre and the cap edge; butted at 16 (full overlap) puts the whole end inside the tube, so
-# the tip is on the mitre alone. Those need the search's refinement: they are checked to
+# miter and the cap edge; butted at 16 (full overlap) puts the whole end inside the tube, so
+# the tip is on the miter alone. Those need the search's refinement: they are checked to
 # 1e-6, the clear cases to 1e-4.
 CLEAR = [("capped", angle, overlap) for overlap in (2.0, 8.0)
          for angle in (-30.0, 0.0, 45.0, 60.0)] + [("butted", 45.0, 8.0)]
@@ -394,7 +394,7 @@ def _clear_edge(stay: dict, style: str, angle: float) -> float:
 @pytest.mark.parametrize("style, angle, overlap", CLEAR + EDGE_INSIDE)
 def test_length_to_tip_independent(style, angle, overlap):
     """FR-5a: the length to tip, the dropout end to the farthest point of the top end's
-    material, cap or mitre, agrees with an independent sampling of the end: to 1e-6 mm where
+    material, cap or miter, agrees with an independent sampling of the end: to 1e-6 mm where
     the far edge is inside the tube, and they fall short of the clear-edge value; to 1e-4
     elsewhere, where the tip is the clear-edge value exactly."""
     stay = _stay(_frame(overlap))
@@ -438,7 +438,7 @@ def test_length_to_tip_oblique_tube():
 def test_geometry_without_a_tip_refused():
     """FR-5a: geometry with no defined tip is an error, not a number: a vertical stay (no
     side-view plane to tilt the cap in), a receiving axis of zero length, and a stay
-    parallel to the receiving axis (no defined mitre). Each is TipUndefined with its cause,
+    parallel to the receiving axis (no defined miter). Each is TipUndefined with its cause,
     so the caller can name the inputs involved."""
     vertical = dict(_stay(_frame()), dropout_end=(0.0, 14.3, 0.0), top_node=(0.0, 14.3, 500.0),
                     receiving_axis=((-100.0, 0.0, 480.0), (100.0, 0.0, 480.0)))
@@ -456,10 +456,10 @@ def test_geometry_without_a_tip_refused():
 
 
 def test_near_parallel_stay_refused():
-    """FR-5a: a stay within 1 degree of parallel to the tube it joins has no defined mitre or
+    """FR-5a: a stay within 1 degree of parallel to the tube it joins has no defined miter or
     tip and is refused: at 0.9 degrees. At 1.1 degrees the tip is computed, and agrees with
     the independent sampling to 1e-6 mm. The axes cross at the top node, so the stay's end is
-    inside the tube and the tip is on the mitre, far down the stay."""
+    inside the tube and the tip is on the miter, far down the stay."""
     with pytest.raises(TipUndefined, match="within 1 degree of parallel") as e:
         length_to_tip(style="capped", cap_angle_deg=0.0, **_tube_in_side_view(0.9, 0.0, 18.0))
     assert e.value.cause is TipCause.NEAR_PARALLEL

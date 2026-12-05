@@ -55,7 +55,7 @@ def test_a_negative_offset_is_accepted_and_drawn(page, site):
 def test_an_offset_too_close_to_the_seat_tube_top_is_refused(page, site):
     """Typing -56 with the 60 mm extension puts the stay's solid less than 1 mm below the
     seat tube's top end (the limit for the defaults' square cap is a little over -53): the
-    page shows the core's problem text, which holds the 1 mm top end refusal, greys the
+    page shows the core's problem text, which holds the 1 mm top end refusal, grays the
     drawing and disables the downloads; typing -10 again clears it."""
     open_ready(page, site)
     retype(field(page, EXTENSION), "60")

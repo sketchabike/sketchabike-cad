@@ -3,7 +3,7 @@
 
 """Side-view solver: builder dimensions to a solved frame (PRD 5.3).
 
-Coordinates per PRD 5.1: origin at the BB centre, x forward, z up, mid-plane y = 0.
+Coordinates per PRD 5.1: origin at the BB center, x forward, z up, mid-plane y = 0.
 Angles in the inputs are degrees from horizontal.
 """
 
@@ -152,7 +152,7 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
     at zero or below, so the stays cross; ss_overlap is echoed, and seat_stay_tip is the
     stays' length to their tip (none for a wrap-around, whose seat stays are one tube: both
     sides' tube_length is the whole wrap's, sabcad.wrap). A bent stay or blade (PRD 5.2) has
-    its bends in `Tube.bends`; its tube_length is the developed length of its centre line,
+    its bends in `Tube.bends`; its tube_length is the developed length of its center line,
     and chord_length its node to node distance; a SolveError when its bends do not fit."""
     layout = _layout(v)
     wrapped = v["ss_top_style"] == WRAPAROUND
@@ -219,7 +219,7 @@ def _add_3d(v: dict, nodes: dict, tubes: list, numbers: dict) -> None:
 
 
 def _wrap_path(v: dict, nodes: dict):
-    """The wrap tube's centre line (sabcad.wrap); a SolveError naming the inputs at fault
+    """The wrap tube's center line (sabcad.wrap); a SolveError naming the inputs at fault
     when the ring or the join does not fit, or the seat stay's bends do not (FR-5)."""
     try:
         return wrap.wrap_path(nodes, v)
@@ -230,7 +230,7 @@ def _wrap_path(v: dict, nodes: dict):
 
 
 def _bent_path(v: dict, nodes: dict, tube: Tube, base: str):
-    """The centre line of a bent stay or blade; a SolveError naming the bend inputs at fault
+    """The center line of a bent stay or blade; a SolveError naming the bend inputs at fault
     when its bends do not fit (FR-5)."""
     try:
         return curves.path_of(nodes, tube)
@@ -263,7 +263,7 @@ def _name_taper_od(err: SolveError, v: dict) -> SolveError:
 
 def _receiving_od(v: dict, nodes: dict, tubes: list, layout) -> float:
     """The receiving tube's OD where the seat stays join it, at the top node's place on its
-    centre line (FR-5a): its profile there when it tapers."""
+    center line (FR-5a): its profile there when it tapers."""
     partial = tapers.attach(Frame(v["layout"], nodes, tuple(tubes), {}), v)
     tube = next(t for t in partial.tubes if t.name == layout.receiving_tube)
     return tapers.od_at_point(nodes, tube, nodes["ss_top"])
@@ -271,7 +271,7 @@ def _receiving_od(v: dict, nodes: dict, tubes: list, layout) -> float:
 
 def _seat_stay_tip(v: dict, nodes: dict, layout, receiving_od: float, path=None) -> float:
     """The seat stays' length to their tip (FR-5a; the stays mirror, so the left one's), along
-    the curve when they bend (`path` is the left stay's centre line): its developed length
+    the curve when they bend (`path` is the left stay's center line): its developed length
     plus what the tip adds beyond the top node, found for a straight stay along the end leg.
     Geometry with no defined tip (in practice a stay within 1 degree of parallel to the tube
     it joins) is a SolveError naming the inputs of its cause (_tip_inputs). Any other error,

@@ -122,7 +122,7 @@ def test_bend_inputs():
 ])
 def test_bend_axes_stay(side, a, b):
     """Decision: a stay's `out` is horizontal, perpendicular to the chord and away from the
-    centre plane (left, +y, points left); `up` is chord x out, with a positive z."""
+    center plane (left, +y, points left); `up` is chord x out, with a positive z."""
     out, up = bend_axes(a, b, side=side)
     cx, cy = b[0] - a[0], b[1] - a[1]
     norm = math.hypot(cx, cy)
@@ -149,7 +149,7 @@ def test_bend_axes_stay_mirror():
 def test_bend_axes_blade(side):
     """Decision: a blade's `up` is the unit vector perpendicular to the chord, in the
     chord/rake plane, pointing along the rake (away from the steering axis); `out` is
-    perpendicular to both, away from the centre plane."""
+    perpendicular to both, away from the center plane."""
     ha = math.radians(72.0)
     rake = (math.sin(ha), 0.0, math.cos(ha))  # forward, perpendicular to the axis
     a = (200.0, 50.8 * side, 0.0)  # dropout
@@ -471,8 +471,8 @@ POS_CLOSE = 200.0
 
 
 def min_y_left(frame, offset):
-    """The least y of the left chainstay's centre line, by building the fillet from the
-    vertex: the circle through the tangent points about its centre, sampled finely."""
+    """The least y of the left chainstay's center line, by building the fillet from the
+    vertex: the circle through the tangent points about its center, sampled finely."""
     t = tube(frame, "chainstay_l")
     a, b = frame.nodes[t.end], frame.nodes[t.start]
     c = unit(sub(b, a))
@@ -483,12 +483,12 @@ def min_y_left(frame, offset):
     theta = math.acos(dot(d1, d2))
     tl = R_CLOSE * math.tan(theta / 2)
     t1 = sub(vertex, mul(d1, tl))
-    centre = add(vertex, mul(unit(sub(d2, d1)), R_CLOSE / math.cos(theta / 2)))
+    center = add(vertex, mul(unit(sub(d2, d1)), R_CLOSE / math.cos(theta / 2)))
     ys = [a[1], b[1], t1[1], add(vertex, mul(d2, tl))[1]]
     n = 4000
     for i in range(n + 1):
         phi = theta * i / n
-        ys.append(centre[1] + (t1[1] - centre[1]) * math.cos(phi)
+        ys.append(center[1] + (t1[1] - center[1]) * math.cos(phi)
                   + R_CLOSE * d1[1] * math.sin(phi))
     return min(ys)
 
@@ -575,13 +575,13 @@ def test_end_tangent_more_than_15_degrees():
 
 
 def test_hellenic_clearance_follows_the_curve():
-    """FR-5: the hellenic stays' clearance of the seat tube uses the stay's real centre line.
+    """FR-5: the hellenic stays' clearance of the seat tube uses the stay's real center line.
     A stay that bends toward the seat tube is refused by the distance of its curve, which
     the problem reports; here against a dense sample of the curve."""
     kw = dict(layout="hellenic", seat_stay_bend1_offset=-80.0, seat_stay_bend1_plane=0.0,
               seat_stay_bend1_pos=250.0, seat_stay_bend1_radius=150.0)
     frame, problems = check(vals(**kw))
-    stay_problems = [p for p in problems if "seat tube's centre" in p.message]
+    stay_problems = [p for p in problems if "seat tube's center" in p.message]
     straight = check(vals(layout="hellenic"))[1]
     assert not straight
     assert stay_problems, problems
@@ -605,7 +605,7 @@ def test_hellenic_clearance_follows_the_curve():
 
 
 def test_path_of_matches_the_numbers():
-    """path_of gives the tube's centre line from its dropout node to its far node."""
+    """path_of gives the tube's center line from its dropout node to its far node."""
     frame = solved(chainstay_bend1_offset=20.0, fork_blade_bend1_offset=15.0,
                    fork_blade_bend2_offset=-15.0, front_dropout="plate")
     for name in ("chainstay_l", "chainstay_r", "fork_blade_l", "fork_blade_r"):

@@ -1,14 +1,14 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""The joint table (PRD 6.3): which end of which tube is mitred into which receiver. The 3D
-model cuts its tubes by it (sabcad_3d.solids) and the cut list reads its mitres from it
+"""The joint table (PRD 6.3): which end of which tube is mitered into which receiver. The 3D
+model cuts its tubes by it (sabcad_3d.solids) and the cut list reads its miters from it
 (sabcad.cutlist). Pure data: no engine."""
 
-# Mitred tube -> ((node at the joint, receiver), ...). The "stay receiver" is the layout's
+# Mitered tube -> ((node at the joint, receiver), ...). The "stay receiver" is the layout's
 # receiving tube (Layout.receiving_tube): the seat tube on a diamond, the top tube on a
 # Hellenic. The BB shell is a receiver along y through the BB node.
-MITRES = {
+MITERS = {
     "seat_tube": (("bb", "bb_shell"),),
     "down_tube": (("bb", "bb_shell"), ("dt_ht", "head_tube")),
     "top_tube": (("st_tt", "seat_tube"), ("tt_ht", "head_tube")),

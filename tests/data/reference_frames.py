@@ -17,8 +17,8 @@ from published manufacturer charts": Merckx AMX-1 54, Time Alpe d'Huez S, Trek X
 - lower_stack = the implied lower stack in the cross-check table.
 - top_tube_head_offset = 34 for Wilde ("Headtube extension", mapping unconfirmed);
   default 20 otherwise.
-- seat_tube_length = the chart's centre-to-top length if given (Time, Trek, Specialized);
-  else chart centre-to-centre + seat_tube_extension (Wilde); else 520 + 20 (Merckx, no
+- seat_tube_length = the chart's center-to-top length if given (Time, Trek, Specialized);
+  else chart center-to-center + seat_tube_extension (Wilde); else 520 + 20 (Merckx, no
   seat tube length in the chart).
 - top_tube_length (actual) is not in any chart: the test derives it with actual_top_tube()
   from the published reach and stack.
@@ -79,7 +79,7 @@ HW1 = {
     # PRD 5.4; the seat stay lengths are for ss_overlap 8.0 (PRD 5.2 default), the stays'
     # spacing at the top 28.6 (FR-5a): the same geometry as before the overlap was an input.
     "seat_stay_junction": (-144.724, 473.371),
-    # PRD 5.3/5.4: the chainstay centre spacing at the BB derived from cs_inset_bb.
+    # PRD 5.3/5.4: the chainstay center spacing at the BB derived from cs_inset_bb.
     "cs_spacing_bb": 47.992,
     "chainstay_length_3d": 421.949,
     "seat_stay_length_3d": 487.653,
@@ -183,7 +183,7 @@ def actual_top_tube(values: dict, reach: float, stack: float) -> float:
     top along the steering axis, with the head tube top at (reach, stack).
 
     Feeding this back into the solver reproduces reach and stack by construction, so the
-    solved reach and stack are NOT evidence; only trail, effective top tube, front centre
+    solved reach and stack are NOT evidence; only trail, effective top tube, front center
     and wheelbase are independent checks.
     """
     sa = math.radians(values["seat_angle"])

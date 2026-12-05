@@ -15,7 +15,7 @@
 //   <body data-engine="loading" | "ready" | "failed">  the engine (FR-32)
 //   #drawing[data-update-id]    the id of the update whose result is shown
 //   #drawing.stale              the input has problems, or the bridge failed: the drawings,
-//                               3D model and numbers shown are the last valid ones, greyed
+//                               3D model and numbers shown are the last valid ones, grayed
 //   #drawing[aria-busy="true"]  an update is on its way
 //   #view-3d[data-stl-id]       the id of the update whose STL the 3D view shows
 //   #view-3d[data-triangles]    that STL's triangle count
@@ -24,13 +24,13 @@
 //   #file-problems              a refused load or download: a heading and the bridge's
 //                               problems (it does not change what is valid)
 //   #warnings                   the shown frame's design warnings, "Warning: <message>" each
-//                               (FR-5): the frame is valid, so nothing is greyed
+//                               (FR-5): the frame is valid, so nothing is grayed
 //   a download button's aria-busy="true"  its file is being made
 // No error is swallowed (FR-32): a bridge traceback, a malformed reply, or any other
 // unexpected error while updating, making a file, loading one, drawing the 3D view or showing
 // a guide step shows on the page as "Internal error", with details. So does an error that no
 // handler catches (in an event handler, a three.js callback or a promise), through the
-// window's error and unhandledrejection events. An update's error greys the frame and
+// window's error and unhandledrejection events. An update's error grays the frame and
 // disables the downloads; any other error leaves the frame's state as it was. A browser
 // without WebGL 2 is not an error: the 3D pane says so plainly (#model-message). A guide or
 // version.json that cannot load says so in its own place.
@@ -218,7 +218,7 @@ const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 // One field per parameter of params.json (from sabcad.params, the one source), in its
 // group. Each group is a <details id="group-<slug>">, open, except the Tapers and Curves
 // groups (closed: most designs leave them as they are); each field is
-// <input|select id="param-<name>" name="<name>">, labelled as the form labels it. Those two
+// <input|select id="param-<name>" name="<name>">, labeled as the form labels it. Those two
 // groups are grids, one row per tube (Tapers) or per tube and bend point (Curves) (FR-33).
 const CLOSED_GROUPS = ['Tapers', 'Curves'];
 const TAPER_COLUMNS = ['Tapered end', 'End Ø (mm)', 'Taper length (mm)'];
@@ -434,7 +434,7 @@ class SvgView {
 
   // The drawing's transform to the screen, or null while the view has none: hidden,
   // unrendered or of no size. Such a view has no scale, so it is not zoomed, panned or
-  // relabelled until it is shown.
+  // relabeled until it is shown.
   screenMatrix() {
     const ctm = this.svg.getScreenCTM();
     return ctm && Math.hypot(ctm.a, ctm.b) > 0 ? ctm : null;
@@ -956,7 +956,7 @@ function updateButtons() {
 
 // A load or download that gave no file says why: the bridge's problems under a heading, in
 // #file-problems, as the frame's own problems show; or an internal error (FR-32). Neither
-// touches the frame's state: what is valid, the greying, the buttons and the frame's own
+// touches the frame's state: what is valid, the graying, the buttons and the frame's own
 // problems stay as they were. The next file request, or a change to the form, clears both.
 function fileProblems(heading, problems) {
   $('file-problems').textContent = [heading, ...problems.map((p) => `- ${p}`)].join('\n');

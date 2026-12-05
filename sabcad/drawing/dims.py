@@ -4,7 +4,7 @@
 """Dimensions, angle marks and axle marks for the layout sheets (FR-18, FR-19, FR-21).
 
 All in mm, y up, built from the primitives. A linear dimension's text runs along its
-dimension line, turned upright, centred on it and LABEL_GAP clear of it, on the side the
+dimension line, turned upright, centered on it and LABEL_GAP clear of it, on the side the
 text's top faces; a label longer than the span goes on the side away from the features
 instead, where the extension lines do not reach. Angle labels are horizontal, their whole
 box beyond the arc. Labels are placed for their own text size: FR-21's 3.5 mm by default,
@@ -13,7 +13,7 @@ grow in proportion to the text (annotation_scale), so the overview's ticks and g
 on paper and the 1:1 pages keep exactly these values.
 
 A dimension or extension line is broken where it would pass behind another group's label
-(break_dim_lines, FR-18); tube outlines and centre lines never are.
+(break_dim_lines, FR-18); tube outlines and center lines never are.
 """
 
 import math
@@ -98,7 +98,7 @@ def upright(deg: float) -> float:
 def along_label(A: Point, B: Point, u: Point, outer: Point, text: str,
                 size: float = TEXT_SIZE, gap: float | None = None) -> Text:
     """The label of the dimension line A-B (unit direction `u`, A == B allowed): along the
-    line, turned upright, centred on it, its box the label gap (LABEL_GAP, scaled with
+    line, turned upright, centered on it, its box the label gap (LABEL_GAP, scaled with
     `size`; or `gap` mm) clear of it on the side its top faces; or on the `outer` side (unit normal away
     from the features) if the label is longer than A-B and its top faces the features.
 
@@ -122,7 +122,7 @@ def label_at(point: Point, direction: Point, text: str, gap: float | None = None
     LABEL_GAP scaled with `size`) beyond `point` in the unit `direction`.
 
     The box (primitives.item_points) is w wide and 1.25 x size high; its extent along
-    the direction is |dx| w/2 + |dy| h/2 from its centre.
+    the direction is |dx| w/2 + |dy| h/2 from its center.
     """
     if gap is None:
         gap = LABEL_GAP * annotation_scale(size)
@@ -130,7 +130,7 @@ def label_at(point: Point, direction: Point, text: str, gap: float | None = None
     dx, dy = direction
     reach = gap + abs(dx) * w / 2 + abs(dy) * h / 2
     cx, cy = _add(point, direction, reach)
-    # Box centre is 0.375 x size above the baseline (box: -0.25 .. +1.0 x size).
+    # Box center is 0.375 x size above the baseline (box: -0.25 .. +1.0 x size).
     return Text((cx, cy - 0.375 * size), text, size=size, anchor="middle")
 
 
@@ -182,11 +182,11 @@ def angle_dim(vertex: Point, from_deg: float, to_deg: float, radius: float,
             label_at(_add(vertex, d, radius), d, label, size=size)]
 
 
-def axle_mark(centre: Point) -> list:
-    """Axle position: a 3 mm radius circle and a 10 mm cross centred on the axle."""
+def axle_mark(center: Point) -> list:
+    """Axle position: a 3 mm radius circle and a 10 mm cross centered on the axle."""
     h = AXLE_CROSS / 2
-    x, y = centre
-    return [Circle(centre, AXLE_RADIUS, "dim"),
+    x, y = center
+    return [Circle(center, AXLE_RADIUS, "dim"),
             Line((x - h, y), (x + h, y), "dim"),
             Line((x, y - h), (x, y + h), "dim")]
 
@@ -277,7 +277,7 @@ def break_arc(arc: Arc, labels: list[Text]) -> list[Arc]:
 
     def hidden(k: int) -> bool:
         a = math.radians(arc.start_deg + sweep * k / steps)
-        p = (arc.centre[0] + arc.r * math.cos(a), arc.centre[1] + arc.r * math.sin(a))
+        p = (arc.center[0] + arc.r * math.cos(a), arc.center[1] + arc.r * math.sin(a))
         return any(_in_box(t, p, BREAK_CLEAR * annotation_scale(t.size) + ARC_STEP)
                    for t in labels)
 
@@ -302,7 +302,7 @@ def break_arc(arc: Arc, labels: list[Text]) -> list[Arc]:
 def break_dim_lines(items: list) -> list:
     """The drawing's items with every dimension-style line broken where it would pass
     behind the label of another top-level item (another dimension), leaving the label's
-    box BREAK_CLEAR clear (FR-18). Outlines and centre lines are never broken."""
+    box BREAK_CLEAR clear (FR-18). Outlines and center lines are never broken."""
     labels = [_texts(item) for item in items]
     out = []
     for i, item in enumerate(items):

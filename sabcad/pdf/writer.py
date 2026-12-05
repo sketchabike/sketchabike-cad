@@ -26,9 +26,9 @@ from sabcad.pdf.page import PRODUCT
 
 PT_PER_MM = 72 / 25.4
 
-WIDTHS_MM = {"outline": 0.35, "centre": 0.25, "dim": 0.18, "ref": 0.18}  # FR-21
-# dash-dot centre; the reference lines (the rear tire) are thin and continuous
-DASHES_MM = {"outline": (), "centre": (6, 1.5, 0.5, 1.5), "dim": (), "ref": ()}
+WIDTHS_MM = {"outline": 0.35, "center": 0.25, "dim": 0.18, "ref": 0.18}  # FR-21
+# dash-dot center; the reference lines (the rear tire) are thin and continuous
+DASHES_MM = {"outline": (), "center": (6, 1.5, 0.5, 1.5), "dim": (), "ref": ()}
 
 
 def _num(value: float, decimals: int = 4) -> str:
@@ -85,10 +85,10 @@ class _Content:
             case Polyline():
                 self._path(item.points, item.style, item.closed)
             case Circle():
-                pts = arc_points(item.centre, item.r, 0, 360)
+                pts = arc_points(item.center, item.r, 0, 360)
                 self._path(pts[:-1], item.style, True)
             case Arc():
-                pts = arc_points(item.centre, item.r, item.start_deg, item.end_deg)
+                pts = arc_points(item.center, item.r, item.start_deg, item.end_deg)
                 self._path(pts, item.style, False)
             case Text():
                 start = _xy(text_start(item))

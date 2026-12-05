@@ -3,7 +3,7 @@
 
 """The cut list rows from the solved frame (cut-list plan, Task 1).
 
-The oracles do not use the code under test. A mitre's long and short points are brute
+The oracles do not use the code under test. A miter's long and short points are brute
 forced from the plan's closed form, d(phi) = (sqrt(R^2 - (r sin phi)^2) + r cos phi cos theta) /
 sin theta, over 200 000 angles. The long point is where the tube reaches farthest toward its
 receiver (the least d: the wings of a fishmouth), the short point where it stops farthest from
@@ -25,7 +25,7 @@ from dropout_frames import values as values_of
 
 from sabcad import joints
 from sabcad.curves import leg_direction, path_of
-from sabcad.cutlist import HEADER, CutRow, cut_list, cut_list_csv, mitre, twist
+from sabcad.cutlist import HEADER, CutRow, cut_list, cut_list_csv, miter, twist
 from sabcad.drawing.bends import bend_rows
 from sabcad.stay_tops import length_to_tip
 
@@ -76,14 +76,14 @@ def hand_long(frame, tube_name, node, receiver_axis, r, R):
     return long_short(r, R, theta_between(u, receiver_axis))[0]
 
 
-# ---- the mitre's long and short points ----------------------------------------------------
+# ---- the miter's long and short points ----------------------------------------------------
 
 
-def test_perpendicular_mitre():
+def test_perpendicular_miter():
     """A tube square to its receiver: the long point is sqrt(R^2 - r^2) from the node,
     along the wings 90 degrees round, and the short point R, on the crown."""
     r, R = 11.1, 19.0
-    m = mitre((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), r, R)
+    m = miter((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), r, R)
     assert m.long == pytest.approx(math.sqrt(R * R - r * r), abs=1e-6)
     assert m.short == pytest.approx(R, abs=1e-6)
     assert m.angle == pytest.approx(90.0)
@@ -92,11 +92,11 @@ def test_perpendicular_mitre():
 
 @pytest.mark.parametrize("deg", [35.0, 60.0, 75.0, 90.0, 110.0, 150.0])
 @pytest.mark.parametrize("r, R", [(8.0, 14.3), (11.1, 19.0), (14.3, 14.3), (16.0, 18.0)])
-def test_oblique_mitre_against_the_closed_form(deg, r, R):
+def test_oblique_miter_against_the_closed_form(deg, r, R):
     theta = math.radians(deg)
     u = (1.0, 0.0, 0.0)
     w = (math.cos(theta), 0.0, math.sin(theta))
-    m = mitre(u, w, r, R)
+    m = miter(u, w, r, R)
     lo, hi = long_short(r, R, theta)
     assert m.long == pytest.approx(lo, abs=1e-5)
     assert m.short == pytest.approx(hi, abs=1e-5)
@@ -105,7 +105,7 @@ def test_oblique_mitre_against_the_closed_form(deg, r, R):
 
 @pytest.mark.parametrize("deg", [40.0, 65.0, 90.0, 120.0])
 def test_long_point_is_the_farthest_material(deg):
-    """The stay_tops tip, found a different way, is the length less the mitre's long
+    """The stay_tops tip, found a different way, is the length less the miter's long
     point: a butted stay of length L on a receiver axis through its node."""
     r, R, length = 8.0, 14.3, 300.0
     u = unit((-0.7, 0.2, 0.6))
@@ -119,7 +119,7 @@ def test_long_point_is_the_farthest_material(deg):
             tuple(t + 100 * a for t, a in zip(top, w)))
     tip = length_to_tip(dropout_end=dropout, top_node=top, stay_od=2 * r, style="butted",
                         cap_angle_deg=0.0, receiving_axis=axis, receiving_od=2 * R)
-    assert length - mitre(u, w, r, R).long == pytest.approx(tip, abs=1e-3)
+    assert length - miter(u, w, r, R).long == pytest.approx(tip, abs=1e-3)
 
 
 @pytest.mark.parametrize("deg", [60.0, 90.0, 120.0])
@@ -132,14 +132,14 @@ def test_tube_wider_than_its_receiver(deg):
     edge = math.asin(R / r)  # the lines that just touch it: the sqrt's end, where d is least
     ds = [d(phi, r, R, theta) for phi in meeting + [edge, math.pi - edge, math.pi + edge,
                                                     2 * math.pi - edge]]
-    m = mitre((1.0, 0.0, 0.0), (math.cos(theta), 0.0, math.sin(theta)), r, R)
+    m = miter((1.0, 0.0, 0.0), (math.cos(theta), 0.0, math.sin(theta)), r, R)
     assert m.long == pytest.approx(min(ds), abs=1e-4)
     assert m.short == pytest.approx(max(ds), abs=1e-4)
     assert m.wider
 
 
 def test_a_narrower_tube_is_not_wider():
-    assert not mitre((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 11.1, 19.0).wider
+    assert not miter((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 11.1, 19.0).wider
 
 
 def test_wider_tube_end_text_carries_the_note():
@@ -167,9 +167,9 @@ def test_wider_tube_end_text_carries_the_note():
     assert rows["Top tube"].cut == pytest.approx(seat - long_a - long_b, abs=1e-3)
 
 
-def test_parallel_tube_has_no_mitre():
+def test_parallel_tube_has_no_miter():
     with pytest.raises(ValueError, match="parallel"):
-        mitre((1.0, 0.0, 0.0), (1.0, 0.0, 0.0), 8.0, 14.3)
+        miter((1.0, 0.0, 0.0), (1.0, 0.0, 0.0), 8.0, 14.3)
 
 
 # ---- the twist -----------------------------------------------------------------------------
@@ -179,24 +179,24 @@ def test_twist_between_receivers_a_quarter_turn_apart():
     """Receivers in planes at right angles round the tube's axis: 90 degrees."""
     r, R = 8.0, 14.3
     t = math.radians(70.0)
-    a = mitre((1.0, 0.0, 0.0), (math.cos(t), 0.0, math.sin(t)), r, R)  # in the x-z plane
-    b = mitre((-1.0, 0.0, 0.0), (-math.cos(t), math.sin(t), 0.0), r, R)  # in the x-y plane
+    a = miter((1.0, 0.0, 0.0), (math.cos(t), 0.0, math.sin(t)), r, R)  # in the x-z plane
+    b = miter((-1.0, 0.0, 0.0), (-math.cos(t), math.sin(t), 0.0), r, R)  # in the x-y plane
     assert abs(twist(a, b, (1.0, 0.0, 0.0))) == pytest.approx(90.0, abs=0.05)
 
 
 def test_twist_of_receivers_in_one_plane_is_zero_or_half_a_turn():
     r, R = 11.1, 19.0
     t = math.radians(70.0)
-    a = mitre((1.0, 0.0, 0.0), (math.cos(t), 0.0, math.sin(t)), r, R)
-    same = mitre((-1.0, 0.0, 0.0), (-math.cos(t), 0.0, math.sin(t)), r, R)
-    flipped = mitre((-1.0, 0.0, 0.0), (-math.cos(t), 0.0, -math.sin(t)), r, R)
+    a = miter((1.0, 0.0, 0.0), (math.cos(t), 0.0, math.sin(t)), r, R)
+    same = miter((-1.0, 0.0, 0.0), (-math.cos(t), 0.0, math.sin(t)), r, R)
+    flipped = miter((-1.0, 0.0, 0.0), (-math.cos(t), 0.0, -math.sin(t)), r, R)
     assert twist(a, same, (1.0, 0.0, 0.0)) % 180.0 == pytest.approx(0.0, abs=0.05)
     assert twist(a, flipped, (1.0, 0.0, 0.0)) % 180.0 == pytest.approx(0.0, abs=0.05)
 
 
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
 def test_planar_main_triangle_twist(layout):
-    """The main triangle is in the mid-plane, so both mitres of the top tube, on the seat
+    """The main triangle is in the mid-plane, so both miters of the top tube, on the seat
     tube and the head tube, are in one plane: 0 or 180. The down tube's, on the BB shell
     (whose axis is square to the plane) and the head tube, are a quarter turn apart: 90."""
     _, _, rows = rows_of(layout=layout)
@@ -204,7 +204,7 @@ def test_planar_main_triangle_twist(layout):
     assert rows["Down tube"].twist == 90.0
 
 
-def test_twist_is_only_for_tubes_mitred_at_both_ends():
+def test_twist_is_only_for_tubes_mitered_at_both_ends():
     _, _, rows = rows_of()
     for name, row in rows.items():
         assert (row.twist is not None) == (name in ("Top tube", "Down tube")), name
@@ -233,27 +233,27 @@ def test_default_ends():
     assert ends["Steerer"] == ("square", "square")
     assert ends["Fork blade"] == ("square at tang", "square")
     assert ends["Seat stay"] == ("square at tang", "cap 0.0°")
-    assert ends["Seat tube"] == ("mitre 90.0° to Ø38.0", "square")  # square to the BB shell
-    assert ends["Down tube"][0] == "mitre 90.0° to Ø38.0"
+    assert ends["Seat tube"] == ("miter 90.0° to Ø38.0", "square")  # square to the BB shell
+    assert ends["Down tube"][0] == "miter 90.0° to Ø38.0"
     for name, a, b in (("Down tube", None, "Ø36.0"), ("Top tube", "Ø28.6", "Ø36.0")):
         for end, receiver in ((ends[name][0], a), (ends[name][1], b)):
             if receiver is not None:
-                assert end.startswith("mitre ") and end.endswith(f"° to {receiver}")
+                assert end.startswith("miter ") and end.endswith(f"° to {receiver}")
     assert ends["Chainstay"][0] == "square at tang"
     assert ends["Chainstay"][1].endswith("° to Ø38.0")
 
 
-def test_mitre_angle_is_the_angle_between_the_tube_and_the_receiver():
+def test_miter_angle_is_the_angle_between_the_tube_and_the_receiver():
     frame, _, rows = rows_of()
     n = frame.nodes
     head = unit(sub(n["head_tube_top"], n["head_tube_bottom"]))
     down = unit(sub(n["dt_ht"], n["bb"]))
     cosine = abs(sum(a * b for a, b in zip(down, head)))
-    assert rows["Down tube"].end_b == f"mitre {math.degrees(math.acos(cosine)):.1f}° to Ø36.0"
+    assert rows["Down tube"].end_b == f"miter {math.degrees(math.acos(cosine)):.1f}° to Ø36.0"
     seat = unit(sub(n["seat_tube_top"], n["bb"]))
     top = unit(sub(n["tt_ht"], n["st_tt"]))
     cosine = abs(sum(a * b for a, b in zip(top, seat)))
-    assert rows["Top tube"].end_a == f"mitre {math.degrees(math.acos(cosine)):.1f}° to Ø28.6"
+    assert rows["Top tube"].end_a == f"miter {math.degrees(math.acos(cosine)):.1f}° to Ø28.6"
 
 
 def test_default_cut_lengths_by_hand():
@@ -289,7 +289,7 @@ def test_default_cut_lengths_by_hand():
     assert rows["Chainstay"].cc == pytest.approx(dist(n["cs_bb_l"], n["cs_dropout_l"]),
                                                  abs=1e-9)
     # The capped stay at angle 0 ends square at the node, and its outer side is outside the
-    # seat tube (centres 14.3 from the mid-plane, the seat tube's radius): the farthest
+    # seat tube (centers 14.3 from the mid-plane, the seat tube's radius): the farthest
     # material is at the node.
     assert rows["Seat stay"].cut == pytest.approx(
         dist(n["ss_top_l"], n["ss_dropout_l"]) - TANG["seat_stay"], abs=1e-3)
@@ -330,7 +330,7 @@ def test_butted_stay_cut_is_its_tip():
 @pytest.mark.parametrize("taper_od", [24.0, 34.0])  # tapered, and flared
 def test_receiver_radius_is_the_local_one(taper_od):
     """The seat tube's diameter at st_tt, a few mm from its top (the taper's end): the taper
-    od + (od - taper od) x s / 200. The top tube (22 mm, narrower than either) mitres to it."""
+    od + (od - taper od) x s / 200. The top tube (22 mm, narrower than either) miters to it."""
     changes = dict(top_tube_od=22.0, seat_tube_taper_end="top", seat_tube_taper_od=taper_od,
                    seat_tube_taper_length=200.0)
     frame, _, rows = rows_of(**changes)
@@ -363,7 +363,7 @@ def test_head_tube_taper_gives_the_down_tubes_receiver_radius():
     assert rows["Down tube"].cut == pytest.approx(down, abs=1e-3)
 
 
-def test_tube_radius_at_its_mitred_end_is_the_tapered_one():
+def test_tube_radius_at_its_mitered_end_is_the_tapered_one():
     """A chainstay tapering at the BB end: its radius there is the taper's."""
     changes = dict(chainstay_taper_end="bb", chainstay_taper_od=16.0)
     frame, _, rows = rows_of(**changes)
@@ -395,7 +395,7 @@ def test_bent_stay_is_developed_from_the_tang():
     assert rows["Seat stay"].cut == pytest.approx(seat - 30.0, abs=1e-3)  # capped at 0
     blade = next(t for t in frame.tubes if t.name == "fork_blade_l")
     assert rows["Fork blade"].cut == pytest.approx(path_of(n, blade).length - 30.0, abs=1e-9)
-    # The chainstay's mitre is along its end leg at the BB, not the chord.
+    # The chainstay's miter is along its end leg at the BB, not the chord.
     t = next(t for t in frame.tubes if t.name == "chainstay_l")
     theta = theta_between(leg_direction(n, t, at_dropout=False), Y_AXIS)
     chain = path_of(n, t).length - 35.0 - long_short(11.1, 19.0, theta)[0]
@@ -504,9 +504,9 @@ def test_golden_argmax_is_shared_and_public():
 
 
 def test_the_joint_table_is_in_the_core():
-    assert joints.MITRES["down_tube"] == (("bb", "bb_shell"), ("dt_ht", "head_tube"))
-    assert joints.MITRES["seat_stay_l"] == (("ss_top_l", "stay receiver"),)
-    assert set(joints.MITRES) == {"seat_tube", "down_tube", "top_tube", "chainstay_l",
+    assert joints.MITERS["down_tube"] == (("bb", "bb_shell"), ("dt_ht", "head_tube"))
+    assert joints.MITERS["seat_stay_l"] == (("ss_top_l", "stay receiver"),)
+    assert set(joints.MITERS) == {"seat_tube", "down_tube", "top_tube", "chainstay_l",
                                   "chainstay_r", "seat_stay_l", "seat_stay_r"}
 
 
@@ -521,4 +521,4 @@ def test_the_joint_table_needs_no_pythonscad():
 def test_the_3d_code_uses_the_core_table():
     """The STL itself is pinned by test_curve_3d's SHA-256 digests."""
     from sabcad_3d import solids
-    assert solids.MITRES is joints.MITRES
+    assert solids.MITERS is joints.MITERS

@@ -73,7 +73,7 @@ def placed(name):
             if not re.match(BEND_LABEL, tag):
                 continue
             suffix = tag.removeprefix("Note").split("Bend", 1)[1]
-            chord = next(g for t, g in groups.items() if re.fullmatch(f"Centre.*BendChord{suffix}", t))
+            chord = next(g for t, g in groups.items() if re.fullmatch(f"Center.*BendChord{suffix}", t))
             ox, oy = chord.items[0].a
             for t in group.items:
                 k = min(rows, key=lambda k: math.dist(t.at, (ox + rows[k].pos, oy + rows[k].offset)))

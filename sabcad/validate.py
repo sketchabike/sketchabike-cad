@@ -282,7 +282,7 @@ def _stay_tops_far_side(values: dict, bad: set) -> list[Problem]:
 
 def _receiving_od(values: dict, frame: Frame) -> float:
     """The receiving tube's OD where the seat stays join it: its profile at the stay top
-    node's place on its centre line."""
+    node's place on its center line."""
     tube = next(t for t in frame.tubes
                 if t.name == LAYOUTS[values["layout"]].receiving_tube)
     return od_at_point(frame.nodes, tube, frame.nodes["ss_top"])
@@ -362,7 +362,7 @@ def _stay_top_height(values: dict, frame: Frame) -> float:
 
 
 def _stay_segments(values: dict, frame: Frame):
-    """The left diamond seat stay's solid as (p0, p1, od): straight segments of its centre line
+    """The left diamond seat stay's solid as (p0, p1, od): straight segments of its center line
     from its top end to its dropout end, `od(t)` the outside diameter at the fraction t of
     one. A capped stay's top reaches past its node by cap_offset: that stretch is a segment
     of its own. A wrap-around is the whole wrap path (the right stay mirrors the left)."""
@@ -391,14 +391,14 @@ def _stay_segments(values: dict, frame: Frame):
 
 
 def _shell_distance(point: Vec3, bb: Vec3, radius: float, half_width: float) -> float:
-    """The distance from `point` to the BB shell: a solid cylinder along y centred on the BB."""
+    """The distance from `point` to the BB shell: a solid cylinder along y centered on the BB."""
     x, y, z = (p - b for p, b in zip(point, bb))
     return math.hypot(max(0.0, math.hypot(x, z) - radius), max(0.0, abs(y) - half_width))
 
 
 def _stay_shell_gap(values: dict, frame: Frame) -> float:
     """The least gap (mm) between the left diamond seat stay's solid and the BB shell's outer
-    surface: per segment the distance of its centre line to the shell (a convex function of the
+    surface: per segment the distance of its center line to the shell (a convex function of the
     point, so golden-section search finds its least) less the stay's radius there. A segment
     that cannot come within 5 mm (the distance is 1-Lipschitz) is skipped."""
     bb = frame.nodes["bb"]
@@ -460,7 +460,7 @@ def _axis_distance(frame: Frame, point: Vec3) -> float:
 # What else, besides the wrap's own inputs, places each tube a wrap-around must clear.
 _FRONT_END = ("head_angle", "head_tube_length", "top_tube_head_offset", "lower_stack",
               "fork_length", "fork_rake", "front_wheel_radius", "rear_wheel_radius")
-_WRAP_NEIGHBOURS = {
+_WRAP_NEIGHBORS = {
     # tube: (its node pair, the inputs that place it)
     "top_tube": (("st_tt", "tt_ht"), ("top_tube_od", "top_tube_length", "seat_angle",
                                       "seat_tube_length", "seat_tube_extension", *_FRONT_END)),
@@ -476,7 +476,7 @@ def _wrap_problems(values: dict, frame: Frame) -> list[Problem]:
     stay bend, the join is the stay's first arc: F3, FR-11); the join's corner V is closer to
     the seat tube's axis than the stay's overlap allows; the wrap's surface within
     WRAP_CLEARANCE of the down tube, or cutting into the top tube; the join or a leg of the
-    stay inside the seat tube by more than the designed overlap. Centre-line distances are taken on the
+    stay inside the seat tube by more than the designed overlap. Center-line distances are taken on the
     polyline of the path (curves.polyline), less each tube's radius at the closest points: a
     surface clearance."""
     geo = wrap_geometry(frame.nodes, values)
@@ -497,11 +497,11 @@ def _wrap_problems(values: dict, frame: Frame) -> list[Problem]:
     seat = next(t for t in frame.tubes if t.name == "seat_tube")
     stay_r = values["seat_stay_od"] / 2
     needed = od_at_point(n, seat, n["ss_top"]) / 2 + stay_r - values["ss_overlap"]
-    centre = _axis_distance(frame, geo.corner)
-    if centre < needed - _EPS:
+    center = _axis_distance(frame, geo.corner)
+    if center < needed - _EPS:
         names = ("ss_top_style", "ss_wrap_radius", "ss_overlap", "seat_tube_od", "seat_stay_od")
         problems.append(Problem(
-            names, f"The wrap's join corner is {centre:.1f} mm from the seat tube's axis; it "
+            names, f"The wrap's join corner is {center:.1f} mm from the seat tube's axis; it "
                    f"needs at least {needed:.1f} mm (half the seat tube plus seat stay outside "
                    f"diameters, less the overlap) ({', '.join(names)})."))
 
@@ -515,8 +515,8 @@ def _wrap_problems(values: dict, frame: Frame) -> list[Problem]:
         return od_along(left, min(s, path.length - s), path.length)
 
     def closest(tube_nodes, od_of, *, skip_ring: bool):
-        """(gap - need) is least here: the distance between centre lines, less the radii, as
-        (centre distance, radii sum) for the worst pair of segments."""
+        """(gap - need) is least here: the distance between center lines, less the radii, as
+        (center distance, radii sum) for the worst pair of segments."""
         worst = None
         for (s0, p0), (s1, p1) in zip(points, points[1:]):
             if skip_ring and ring[0] <= s0 and s1 <= ring[1]:
@@ -528,7 +528,7 @@ def _wrap_problems(values: dict, frame: Frame) -> list[Problem]:
                 worst = gap, radii
         return worst
 
-    for name, (pair, places) in _WRAP_NEIGHBOURS.items():
+    for name, (pair, places) in _WRAP_NEIGHBORS.items():
         tube = next(t for t in frame.tubes if t.name == name)
         gap, radii = closest((n[pair[0]], n[pair[1]]), lambda p, t=tube: od_at_point(n, t, p),
                              skip_ring=False)
@@ -596,7 +596,7 @@ def _is_wrapped(values: dict, base: str) -> bool:
 
 
 def _left_path(values: dict, frame: Frame, left, base: str):
-    """The centre line of the left tube `left` of the pair `base`: from its dropout node to its
+    """The center line of the left tube `left` of the pair `base`: from its dropout node to its
     far node, a wrap-around stay's to the corner of its join, where its last leg ends."""
     if _is_wrapped(values, base):
         return wrap_geometry(frame.nodes, values).stay
@@ -605,7 +605,7 @@ def _left_path(values: dict, frame: Frame, left, base: str):
 
 def _bent_pair_apart(values: dict, frame: Frame, base: str, od_names) -> list[Problem]:
     """The left and right tubes of a bent pair clear each other: the least distance between
-    their centre lines is at least the mean of their outside diameters there + BEND_CLEARANCE.
+    their center lines is at least the mean of their outside diameters there + BEND_CLEARANCE.
     Straight tubes are not checked: the stays may meet or cross at the top by design
     (FR-5a)."""
     tubes = [next(t for t in frame.tubes if t.name == f"{base}_{s}") for s in "lr"]
@@ -624,7 +624,7 @@ def _bent_pair_apart(values: dict, frame: Frame, base: str, od_names) -> list[Pr
     if gap >= need - _EPS:
         return []
     names = (*(n for n in _bend_labels(values, base)), *od_names)
-    return [Problem(names, f"The {_plural(base)} pass {gap:.1f} mm apart (centre lines); they "
+    return [Problem(names, f"The {_plural(base)} pass {gap:.1f} mm apart (center lines); they "
                            f"need at least {need:.1f} mm (outside diameter plus "
                            f"{_fmt(BEND_CLEARANCE)} mm) ({', '.join(names)}).")]
 
@@ -717,7 +717,7 @@ def _tang_too_long(values: dict, frame: Frame, tube: str) -> Problem | None:
 
 
 def slot_clearance(values: dict, frame: Frame, tube: str) -> float:
-    """How far the dropout's slot centre line is from the tube's tang disc and its band from
+    """How far the dropout's slot center line is from the tube's tang disc and its band from
     the tang on, in the side plane (mm); `tube` is "chainstay", "seat_stay" or "fork_blade",
     and the end's style is not `plate`."""
     end, style_input, _, _ = _DROPOUT_TUBES[tube]
@@ -726,7 +726,7 @@ def slot_clearance(values: dict, frame: Frame, tube: str) -> float:
                        thickness=values["dropout_thickness"])
     band = tube_band(frame, f"{tube}_l", start="tang")
     # A flared stay's band is concave: the distance to a convex piece at a time, the least.
-    return min(point_segment_distance(disc.centre, a, b) - disc.r,
+    return min(point_segment_distance(disc.center, a, b) - disc.r,
                *(segment_polygon_distance(a, b, piece) for piece in band_pieces(band)))
 
 
@@ -743,7 +743,7 @@ def _slot_runs_into(values: dict, frame: Frame, tube: str) -> Problem | None:
 
 
 def first_arc_start(frame: Frame, tube: str) -> float | None:
-    """How far (mm, along the centre line) the left `tube`'s first arc starts from its dropout
+    """How far (mm, along the center line) the left `tube`'s first arc starts from its dropout
     node; None when it has no arc."""
     t = next(t for t in frame.tubes if t.name == f"{tube}_l")
     if not t.bends:
@@ -784,7 +784,7 @@ def dropout_problems(values: dict, frame: Frame) -> list[Problem]:
 
 
 def _stay_pieces(frame: Frame, stay, side: str):
-    """A seat stay's centre line as segments (p0, p1, od), `od(s, point)` the stay's outside
+    """A seat stay's center line as segments (p0, p1, od), `od(s, point)` the stay's outside
     diameter at the fraction s of the segment, `point` on it: the one segment from the top
     node to the dropout node when straight; when bent, the polyline of its curve."""
     n = frame.nodes
@@ -799,10 +799,10 @@ def _stay_pieces(frame: Frame, stay, side: str):
 
 def _stays_clear_seat_tube(values: dict, frame: Frame) -> list[Problem]:
     """Hellenic seat stays pass the seat tube without touching it (FR-5): the shortest
-    3D distance between each stay's centre line and the seat tube's centre line (segments,
+    3D distance between each stay's center line and the seat tube's center line (segments,
     node to node) is at least half the sum of the two tubes' ODs at the points where they
     are closest (the stay's with its taper, the seat tube's with its own). A bent stay's
-    centre line is its curve."""
+    center line is its curve."""
     n = frame.nodes
     seat_tube = next(t for t in frame.tubes if t.name == "seat_tube")
     worst = None
@@ -821,7 +821,7 @@ def _stays_clear_seat_tube(values: dict, frame: Frame) -> list[Problem]:
     # The overlap and the top tube's OD set the stays' spacing at the top (FR-5a).
     names = ("ss_overlap", "top_tube_od", "ss_spacing_dropout", "hellenic_offset",
              "seat_tube_od", "seat_stay_od")
-    return [Problem(names, f"The seat stays pass {gap:.1f} mm from the seat tube's centre "
+    return [Problem(names, f"The seat stays pass {gap:.1f} mm from the seat tube's center "
                            f"line; they need at least {_fmt(need)} mm (half the seat tube "
                            f"plus seat stay outside diameters) to clear it "
                            f"({', '.join(names)}).")]

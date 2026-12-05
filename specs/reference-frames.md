@@ -10,9 +10,9 @@ are copied exactly as the source states them; conversions are marked.
 
 - Source: a scanned page of Rivendell's printed catalogue. Undated. Transcribed from the
   image; numbers below are exactly as printed.
-- Units as printed: angles in degrees; RAKE, TT and CS in **centimetres** (4.25 = 42.5 mm).
-  Size row is the model size; what it measures (seat tube, centre to top or centre to
-  centre) is not stated on the page. TT measuring convention (actual or effective) not stated.
+- Units as printed: angles in degrees; RAKE, TT and CS in **centimeters** (4.25 = 42.5 mm).
+  Size row is the model size; what it measures (seat tube, center to top or center to
+  center) is not stated on the page. TT measuring convention (actual or effective) not stated.
 - Not given: head tube length, BB drop, fork length, stack, reach, wheelbase, trail.
   **Consequence:** these charts cannot be solved or checked end to end on their own; they
   are useful for angle/TT/CS/rake combinations and for later BikeCAD work.
@@ -30,7 +30,7 @@ forged dropouts.
 | CS | 43.5 | 43.5 | 43.5 | 44 | 44 | 45.5 | 45.5 | 45.5 |
 
 Note: RAKE "42.5" for sizes 51 and 65 is printed that way; it is almost certainly 4.25 cm
-written in millimetres. Tests must not use those two values without confirmation.
+written in millimeters. Tests must not use those two values without confirmation.
 
 Road Standard. Wheel 700c. Seat post 27.2. BB English 68 mm. Headset English, 30.2 x 26.4.
 Rear spacing 130 mm. Brakes Allen style, 48 mm reach. Horizontal forged dropouts.
@@ -57,7 +57,7 @@ Rear spacing 130 mm. Brakes Allen style, 48 mm reach. Horizontal forged dropouts
 ### RF-2: Wilde Mean Jean
 
 Source: the maker's published geometry chart. Geometry presented at tire size 700x33.
-Lengths mm, angles degrees. "Seat tube ctc" is centre to centre. "Headtube extension" is
+Lengths mm, angles degrees. "Seat tube ctc" is center to center. "Headtube extension" is
 printed as given; it most likely corresponds to the head tube above the top tube junction
 (`top_tube_head_offset`), but that mapping is unconfirmed: treat 34 as unconfirmed; it only
 feeds the derivation of the actual top tube length.
@@ -102,7 +102,7 @@ published source).
 | Trail | 57.4 | maker chart |
 | Reach | 388.0 | maker chart |
 | Stack | 610.0 | maker chart |
-| Front centre | 602.0 | maker chart |
+| Front center | 602.0 | maker chart |
 | Wheelbase | 1006.0 | maker chart |
 | Wheel size | 700c | maker chart |
 | Wheel BSD | 622.0 | maker chart |
@@ -114,8 +114,8 @@ Implied lower stack (hand calculation, PRD 5.2 definitions): 2.1 mm
 
 | Item | Value | Source |
 |---|---|---|
-| Seat tube, centre to top | 470.0 | separate source |
-| Seat tube, centre to centre | 470.0 | maker chart |
+| Seat tube, center to top | 470.0 | separate source |
+| Seat tube, center to center | 470.0 | maker chart |
 | Top tube actual | 531.0 | separate source |
 | Top tube effective | 531.0 | maker chart |
 | Seat tube angle | 74.0 | maker chart |
@@ -128,7 +128,7 @@ Implied lower stack (hand calculation, PRD 5.2 definitions): 2.1 mm
 | Trail | 61.0 | maker chart |
 | Reach | 377.0 | maker chart |
 | Stack | 538.0 | maker chart |
-| Front centre | 575.0 | maker chart |
+| Front center | 575.0 | maker chart |
 | Wheelbase | 976.0 | maker chart |
 | Standover | 763.0 | maker chart |
 | Wheel BSD | 622.0 | separate source |
@@ -140,7 +140,7 @@ Implied lower stack (hand calculation, PRD 5.2 definitions): 2.0 mm
 
 | Item | Value | Source |
 |---|---|---|
-| Seat tube, centre to top | 444.0 | maker chart |
+| Seat tube, center to top | 444.0 | maker chart |
 | Top tube effective | 620.0 | maker chart |
 | Seat tube angle | 72.3 | maker chart |
 | Head tube angle | 69.6 | maker chart |
@@ -153,13 +153,13 @@ Implied lower stack (hand calculation, PRD 5.2 definitions): 2.0 mm
 | Trail | 83.0 | maker chart |
 | Reach | 428.0 | maker chart |
 | Stack | 601.0 | maker chart |
-| Front centre | 688.2 | derived, not a published chart value |
+| Front center | 688.2 | derived, not a published chart value |
 | Wheelbase | 1128.0 | maker chart |
 | Standover | 777.0 | maker chart |
 | Wheel size | 29" | maker chart |
 | Wheel BSD | 622.0 | maker chart |
 
-The front centre is not a published chart value (it was derived from other numbers), so it
+The front center is not a published chart value (it was derived from other numbers), so it
 is not used as a check.
 
 Implied lower stack (hand calculation, PRD 5.2 definitions): 1.2 mm
@@ -168,7 +168,7 @@ Implied lower stack (hand calculation, PRD 5.2 definitions): 1.2 mm
 
 | Item | Value | Source |
 |---|---|---|
-| Seat tube, centre to top | 430.0 | maker chart |
+| Seat tube, center to top | 430.0 | maker chart |
 | Top tube effective | 575.0 | maker chart |
 | Seat tube angle | 73.5 | maker chart |
 | Head tube angle | 70.5 | maker chart |
@@ -181,7 +181,7 @@ Implied lower stack (hand calculation, PRD 5.2 definitions): 1.2 mm
 | Trail | 83.0 | maker chart |
 | Reach | 400.0 | maker chart |
 | Stack | 590.0 | maker chart |
-| Front centre | 640.0 | maker chart |
+| Front center | 640.0 | maker chart |
 | Wheelbase | 1088.0 | maker chart |
 | Standover | 702.8 | maker chart |
 | Wheel size | 26in | maker chart |
@@ -220,9 +220,9 @@ line A-C, offset perpendicular to the axis, ETT horizontal from the seat tube li
   computes it once from the published reach and stack (and the chart's seat tube length
   and a stated `seat_tube_extension`), then feeds it in. Reach and stack are then
   reproduced by construction and are not evidence; the independent checks are trail,
-  effective top tube, front centre and wheelbase, each against the published value within
+  effective top tube, front center and wheelbase, each against the published value within
   the chart's rounding (0.5 mm, 0.5° unless stated).
-- Wheelbase and front centre are independent of stack and are the strongest checks.
+- Wheelbase and front center are independent of stack and are the strongest checks.
 
 ## Hellenic coverage
 
@@ -242,7 +242,7 @@ seat_angle 73, seat_tube_length 540, seat_tube_extension 20, top_tube_length 550
 head_angle 72, head_tube_length 140, top_tube_head_offset 20, down_tube_head_offset 30,
 bb_drop 70, chainstay_length 420, fork_length 370, fork_rake 45, lower_stack 12, wheel
 radii 340/340, seat_stay_offset 25, hellenic_offset 120, cs_inset_bb −2.98,
-cs_spacing_dropout 129, ss_spacing_dropout 129, ss_overlap 8 (a derived centre spacing at
+cs_spacing_dropout 129, ss_spacing_dropout 129, ss_overlap 8 (a derived center spacing at
 the top of 28.6 with the default tube sizes; FR-5a).
 
 Side-view nodes (x, z) in mm, shared by HW-1 and HW-2:
@@ -270,7 +270,7 @@ an input, 48; the inset −2.98 keeps it just under 48 (at exactly 48 the inset 
 so these frames overhang the shell faces by 2.98 mm. Computed by a second standalone
 script, independent of the product code and of its method: for each angle around the
 shell's outer cylinder, the outermost point of that cylinder's surface line at the
-chainstay's radius from the chainstay's centre line (ternary search for the closest point,
+chainstay's radius from the chainstay's center line (ternary search for the closest point,
 then bisection), keeping only the joint behind the BB; the furthest |y| over the angle by
 dense sampling, then zoomed sampling; the spacing for the inset by bisection. Its
 cross-checks agree with the product code's tests to 1e-4 mm: with the PRD 5.2 defaults
@@ -287,7 +287,7 @@ in its own vertical plane 9.549°.
 
 True 3D lengths: chainstay 421.949 (421.948526; 421.948 with the old input spacing 48); seat
 stay 487.653 (HW-1 diamond), 580.719 (HW-2 Hellenic). The seat stay lengths are for
-a centre spacing at the top of 28.6 (`ss_overlap` 8, the PRD 5.2 default). No other hand value depends on it: the
+a center spacing at the top of 28.6 (`ss_overlap` 8, the PRD 5.2 default). No other hand value depends on it: the
 junctions are mid-plane points. No hand value other than the chainstay's depends on
 `cs_inset_bb`.
 
@@ -308,7 +308,7 @@ stay dropout spacings 141), and so does `cs_inset_bb` −2.98 (default 0.5).
   ("Source: own bike", user-measured; the page does not say which values are calculated).
 - As published: stack 475, reach 440, seat tube C-C 460, top tube effective 588.5, top tube
   actual C-C 580, top tube slope 3°, HTA 70, STA 73, head tube 100, BB drop 32, BB height
-  297.5, chainstay 420 (horizontal 418.8), front centre 642 (horizontal 640), wheelbase 1060,
+  297.5, chainstay 420 (horizontal 418.8), front center 642 (horizontal 640), wheelbase 1060,
   fork offset 36.4, A-C 395, trail 81.2, mechanical trail 76.3, wheel flop 26.1, wheel 26"
   (559 BSD) x 50 mm tire, tire outer diameter 659.
 - Hand cross-check (PRD 5.2 definitions, wheel radius 329.5):
@@ -317,7 +317,7 @@ stay dropout spacings 141), and so does `cs_inset_bb` −2.98 (default 0.5).
   - Effective top tube from reach/stack/STA: 585.2 vs published 588.5 (3.3 mm off).
   - Seat tube C-C point to head tube top: 575.6, while actual top tube is 580 and must be
     shorter than that distance for a top tube that meets the head tube below its top.
-  - Trail 81.2, BB height 297.5, horizontal front centre 640.0 and horizontal chainstay
+  - Trail 81.2, BB height 297.5, horizontal front center 640.0 and horizontal chainstay
     418.8 match exactly, which suggests the site calculated them with the same formulas,
     so they are not independent evidence.
 - Decision: not used as a test oracle. It shows the kind of inconsistent data the

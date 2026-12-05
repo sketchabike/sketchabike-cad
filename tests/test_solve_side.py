@@ -64,7 +64,7 @@ def test_hw1_tubes_and_tube_lengths():
 
 @pytest.mark.parametrize("ref", PUBLISHED_FRAMES, ids=lambda r: r["name"])
 def test_published_frames(ref):
-    """PRD 7: trail, effective top tube, front centre and wheelbase match published charts.
+    """PRD 7: trail, effective top tube, front center and wheelbase match published charts.
 
     top_tube_length comes from the published reach and stack (actual_top_tube), so reach
     and stack are not checked here: they are reproduced by construction.

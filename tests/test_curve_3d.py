@@ -1,12 +1,12 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""The 3D body of a bent tube is swept along its centre line (curves plan, Task 5; PRD 5.2,
+"""The 3D body of a bent tube is swept along its center line (curves plan, Task 5; PRD 5.2,
 3D conventions, FR-8, FR-12).
 
 The oracles do not use the sweep code: a bent tube's volume is its cross-section area times
 its developed length (Pappus; with a taper, the integral of the area along it), its extents
-are the drawings' (the 2D outlines are built from the same centre line by different code),
+are the drawings' (the 2D outlines are built from the same center line by different code),
 and the straight designs' STLs are pinned by SHA-256 of their facets (see `stl_digest`).
 """
 
@@ -22,7 +22,7 @@ from test_solids import _box, _volume
 
 from straight import straight_defaults
 from sabcad.solve import solve
-from sabcad.tube_shape import Bend, centre_line
+from sabcad.tube_shape import Bend, center_line
 from sabcad_3d.solids import FN, part_solids, stl_bytes, tube_solid
 from sabcad_3d.stl import check_stl
 
@@ -91,7 +91,7 @@ def _shell_volume(path_length, od, wall, taper=None):
 def _bent_tube(bends, taper=None, chord=600.0):
     """(solid, path) of a hollow tube 16 mm OD, 0.8 wall, from a dropout end at the origin to
     a far end `chord` along x, bent by `bends`; the bend planes are +y (0 deg) and +z."""
-    path = centre_line((0.0, 0.0, 0.0), (chord, 0.0, 0.0), bends, (0.0, 1.0, 0.0),
+    path = center_line((0.0, 0.0, 0.0), (chord, 0.0, 0.0), bends, (0.0, 1.0, 0.0),
                        (0.0, 0.0, 1.0))
     solid = tube_solid((chord, 0.0, 0.0), (0.0, 0.0, 0.0), 16.0, 0.8,
                        taper=None if taper is None else (False, taper[0], taper[1], 0.0),
@@ -162,7 +162,7 @@ def _outline_points(items):
 # Per tube: the side view's outline and the extents to compare, (axis, 0 for the low end or 1 for
 # the high); x and z, which the side view shows (y, across the frame, was compared with the plan,
 # which the along views replaced: they draw in the stays' own planes). A joint end differs by design: the drawing runs a stay through
-# to its node, where the solid is mitred into the seat tube, capped, or cut by the crown, so
+# to its node, where the solid is mitered into the seat tube, capped, or cut by the crown, so
 # the extents at that end are left out. Plate dropouts end the tubes at their nodes.
 EXTENTS = {
     "chainstay_l": ("OutlineChainstay", [(0, 0), (0, 1), (2, 0), (2, 1)]),
@@ -175,7 +175,7 @@ EXTENTS = {
 def test_stl_extents_equal_the_drawings(name):
     """FR-18, FR-19: a bent tube's solid fills its drawn outline: its x and z extents are the
     side view's (a bend in the side plane shows). The drawing is built
-    from the centre line with 1 degree steps; the 3-degree rings and the 48 facets are inside
+    from the center line with 1 degree steps; the 3-degree rings and the 48 facets are inside
     0.15 mm of it. The straight chord would miss the bend's apex by its offset (35 mm and
     more here)."""
     tag, wanted = EXTENTS[name]

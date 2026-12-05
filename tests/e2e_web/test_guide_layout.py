@@ -41,14 +41,14 @@ STEPS = [
 HIGHLIGHT_MS = 3000
 PYTHONSCAD = "https://github.com/pythonscad/pythonscad"
 RELEASE = json.loads((REPO / "web" / "engine.lock.json").read_text())["release"]
-# FR-33: the footer's links, by name: the repository, the licence, the source of the engine
-# served at its release tag (FR-34), and the mitre-template generator of PRD section 2.
+# FR-33: the footer's links, by name: the repository, the license, the source of the engine
+# served at its release tag (FR-34), and the miter-template generator of PRD section 2.
 LINKS = {
     "Source": "https://github.com/sketchabike/sketchabike-cad",
-    "Licence: GPL-2.0-or-later":
+    "License: GPL-2.0-or-later":
         "https://github.com/sketchabike/sketchabike-cad/blob/main/LICENSE",
     "PythonSCAD source (GPL-2.0)": f"{PYTHONSCAD}/tree/{RELEASE}",
-    "Mitre templates": "https://miter.sketchabike.com/",
+    "Miter templates": "https://miter.sketchabike.com/",
 }
 SHORT_SHA = 12
 PHONE = {"viewport": {"width": 390, "height": 844}}
@@ -199,8 +199,8 @@ def test_escape_in_form_keeps_guide(page, site):
 def test_footer_links_and_versions(page, site):
     """FR-33, FR-34: the footer gives the Sketch-A-Bike CAD version, and the engine's date and
     short sha256, as the site's `version.json` has them, and the running engine's version once it
-    is ready. It links the repository, the licence, the PythonSCAD source of the engine
-    served at its release tag (built from `version.json`) and the mitre-template generator,
+    is ready. It links the repository, the license, the PythonSCAD source of the engine
+    served at its release tag (built from `version.json`) and the miter-template generator,
     as listed."""
     open_ready(page, site)
     versions = page.request.get(f"{site}version.json").json()

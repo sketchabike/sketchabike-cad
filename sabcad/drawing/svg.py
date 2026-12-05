@@ -48,11 +48,11 @@ def _element(item) -> str:
             return f'<{tag} points="{_points(item.points)}" {_style(item.style)}/>'
         case Circle():
             return (
-                f'<circle cx="{_num(item.centre[0])}" cy="{_num(item.centre[1])}" '
+                f'<circle cx="{_num(item.center[0])}" cy="{_num(item.center[1])}" '
                 f'r="{_num(item.r)}" {_style(item.style)}/>'
             )
         case Arc():
-            pts = arc_points(item.centre, item.r, item.start_deg, item.end_deg)
+            pts = arc_points(item.center, item.r, item.start_deg, item.end_deg)
             return f'<polyline points="{_points(pts)}" {_style(item.style)}/>'
         case Text():
             x, y = _num(item.at[0]), _num(-item.at[1])  # in the text's flipped-back space

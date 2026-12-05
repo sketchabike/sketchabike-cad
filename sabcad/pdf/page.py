@@ -38,7 +38,7 @@ block. Pages 2 and 3 add a plain note (FR-20) under the warnings, wrapped the sa
 never widening the block. Six rows make the minimum band, 50 mm; each row beyond them adds 6 mm.
 
 Page 1, the overview (FR-17), is always landscape A4 instead: the side view drawn at
-1:N, its text 3 mm on the paper, centred above the title block band, which takes the
+1:N, its text 3 mm on the paper, centered above the title block band, which takes the
 drawing's room when it grows. In the title block a 100 mm scale bar drawn at 1:N takes the
 place of the 1:1 ruler, and the heading "Overview - not to scale (1:N)" the place of the
 print note; all its text is 3 mm, and a design name too long for it is shortened with "…".
@@ -218,7 +218,7 @@ def _scale_width(bar: int | None, size: float) -> float:
     """Width of the title block's scale section: the 1:1 ruler and its note, or the scale
     bar at 1:`bar`, its label and the overview's heading."""
     if bar is None:
-        # The "100 mm" label is centred on the ruler's end, so half of it overhangs.
+        # The "100 mm" label is centered on the ruler's end, so half of it overhangs.
         return max(RULER_LENGTH + text_width("100 mm", size) / 2, text_width(NOTE, size))
     return max(RULER_LENGTH / bar, text_width(scale_bar_label(bar), size),
                text_width(overview_heading(bar), size))
@@ -261,7 +261,7 @@ def _ruler(x: float, y: float, size: float) -> Marked:
 
 
 def _scale_bar(x: float, y: float, n: int, size: float) -> Marked:
-    """The ruler drawn at 1:n and labelled "100 mm at 1:n" (FR-17); its first item is the
+    """The ruler drawn at 1:n and labeled "100 mm at 1:n" (FR-17); its first item is the
     bar."""
     items = _bar(x, y, RULER_LENGTH / n)
     items.append(Text((x, y - 5), scale_bar_label(n), size=size))
@@ -373,7 +373,7 @@ def shortened_title(title: TitleBlock, bar: int | None, size: float, width: floa
 
 def overview_page(view_at: Callable[[float], View], title: TitleBlock) -> Page:
     """Page 1 (FR-17), always landscape A4: the drawing at 1:N, N the smallest whole number
-    at which it fits inside the margins and above the title block band, centred there; a
+    at which it fits inside the margins and above the title block band, centered there; a
     band grown by extra rows (FR-21) leaves the drawing less room. The title block has the
     scale bar at 1:N and the heading "Overview - not to scale (1:N)"; all text is
     OVERVIEW_TEXT. A design name too long for the title block is shortened with "…"

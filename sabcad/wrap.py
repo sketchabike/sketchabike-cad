@@ -43,14 +43,14 @@ class Wrap:
     points along `forward` (no turn)."""
 
     path: Path
-    stay: Path          # the left stay's centre line, from its dropout end to the corner V
+    stay: Path          # the left stay's center line, from its dropout end to the corner V
     left_join: Arc | None
     ring: Arc           # one arc of pi about `axis`, from the left node to the right one
     right_join: Arc | None
     corner: Vec3        # V of the left stay (the right one's is its mirror)
     tangent: float      # t = rho tan(theta / 2), mm
     turn: float         # theta, radians
-    centre: Vec3        # the ring's centre, on the seat tube's axis
+    center: Vec3        # the ring's center, on the seat tube's axis
     axis: Vec3          # unit direction of the seat tube's axis, up the tube
     forward: Vec3       # unit direction square to the axis, in the side plane, toward the front
     radius: float       # the ring's radius, s / 2, mm
@@ -68,13 +68,13 @@ def length_inputs(values: dict) -> tuple[str, ...]:
 
 
 def wrap_path(nodes: dict, values: dict) -> Path:
-    """The wrap tube's centre line, from the left dropout end to the right one."""
+    """The wrap tube's center line, from the left dropout end to the right one."""
     return wrap_geometry(nodes, values).path
 
 
 def wrap_geometry(nodes: dict, values: dict) -> Wrap:
     """The wrap of the solved nodes (`ss_top_l` and `ss_top_r` at +-s / 2, `ss_top` the ring's
-    centre on the seat tube's axis, the dropout nodes, `bb` and `seat_tube_top`) and the
+    center on the seat tube's axis, the dropout nodes, `bb` and `seat_tube_top`) and the
     inputs. WrapError when the ring has no radius or the join does not fit; BendError when the
     seat stay's bends do not fit."""
     stay_tube = Tube("seat_stay_l", "ss_top_l", "ss_dropout_l", values["seat_stay_od"],
@@ -93,7 +93,7 @@ def tube_wrap(nodes: dict, tube: Tube) -> Wrap:
 
 
 def tube_path(nodes: dict, tube: Tube) -> Path:
-    """The whole wrap tube's centre line from `tube`'s own dropout node: the left stay's path
+    """The whole wrap tube's center line from `tube`'s own dropout node: the left stay's path
     for the left tube, and its mirror image for the right one (from the right dropout node,
     through the ring, to the left)."""
     path = tube_wrap(nodes, tube).path
@@ -109,7 +109,7 @@ def half_path(nodes: dict, tube: Tube) -> Path:
     pieces = tube_path(nodes, tube).pieces
     half = (len(pieces) - 1) // 2  # index of the ring, the middle piece
     ring = pieces[half]
-    front = Arc(ring.centre, ring.start, ring.point_at(ring.length / 2), ring.radius,
+    front = Arc(ring.center, ring.start, ring.point_at(ring.length / 2), ring.radius,
                 ring.angle / 2, ring.start_dir, ring.inward)
     return Path(pieces[:half] + (front,))
 
@@ -117,7 +117,7 @@ def half_path(nodes: dict, tube: Tube) -> Path:
 def _wrap_of(nodes: dict, stay_tube: Tube, rho: float, names: tuple[str, ...]) -> Wrap:
     """The wrap of the left stay `stay_tube` (nodes `ss_top_l`, `ss_dropout_l`, its bends and
     OD), join radius `rho`; `names` are the inputs a refusal that the join does not fit names."""
-    top, dropout, centre = nodes["ss_top_l"], nodes["ss_dropout_l"], nodes["ss_top"]
+    top, dropout, center = nodes["ss_top_l"], nodes["ss_dropout_l"], nodes["ss_top"]
     axis = _unit(_sub(nodes["seat_tube_top"], nodes["bb"]))
     forward = (axis[2], 0.0, -axis[0])
     radius = top[1]
@@ -162,12 +162,12 @@ def _wrap_of(nodes: dict, stay_tube: Tube, rho: float, names: tuple[str, ...]) -
         join = Arc(_add(start, _mul(inward, rho)), start, top, rho, turn, leg, inward)
         pieces.append(join)
     left = tuple(pieces)
-    ring = Arc(centre, top, (top[0], -top[1], top[2]), radius, math.pi, forward,
-               _unit(_sub(centre, top)))
+    ring = Arc(center, top, (top[0], -top[1], top[2]), radius, math.pi, forward,
+               _unit(_sub(center, top)))
     right = tuple(_mirrored_reversed(p) for p in reversed(left))
     return Wrap(
         Path(left + (ring,) + right), stay, join, ring, right[0] if join else None, corner,
-        tangent, turn, centre, axis, forward, radius, sum(p.length for p in left), last_leg)
+        tangent, turn, center, axis, forward, radius, sum(p.length for p in left), last_leg)
 
 
 def _mirrored_reversed(piece):
@@ -175,16 +175,16 @@ def _mirrored_reversed(piece):
     if isinstance(piece, Line):
         return Line(_mirror(piece.end), _mirror(piece.start), piece.length)
     start = _mirror(piece.end)
-    centre = _mirror(piece.centre)
-    return Arc(centre, start, _mirror(piece.start), piece.radius, piece.angle,
-               _mul(_mirror(piece.tangent_at(piece.length)), -1.0), _unit(_sub(centre, start)))
+    center = _mirror(piece.center)
+    return Arc(center, start, _mirror(piece.start), piece.radius, piece.angle,
+               _mul(_mirror(piece.tangent_at(piece.length)), -1.0), _unit(_sub(center, start)))
 
 
 def _mirrored(piece):
     """The piece in the plane y = 0 (y -> -y), run the same way."""
     if isinstance(piece, Line):
         return Line(_mirror(piece.start), _mirror(piece.end), piece.length)
-    return Arc(_mirror(piece.centre), _mirror(piece.start), _mirror(piece.end), piece.radius,
+    return Arc(_mirror(piece.center), _mirror(piece.start), _mirror(piece.end), piece.radius,
                piece.angle, _mirror(piece.start_dir), _mirror(piece.inward))
 
 

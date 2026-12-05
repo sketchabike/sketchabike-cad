@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""2D drawing primitives in millimetres, y up (FR-18 to FR-22).
+"""2D drawing primitives in millimeters, y up (FR-18 to FR-22).
 
 Views are made of these; the page layout moves them and the PDF writer draws them.
 """
@@ -9,7 +9,7 @@ Views are made of these; the page layout moves them and the PDF writer draws the
 import math
 from dataclasses import dataclass, replace
 
-STYLES = ("outline", "centre", "dim", "ref")
+STYLES = ("outline", "center", "dim", "ref")
 ANCHORS = ("start", "middle", "end")
 TEXT_SIZE = 3.5  # mm (FR-21)
 
@@ -50,7 +50,7 @@ class Polyline:
 
 @dataclass(frozen=True)
 class Circle:
-    centre: Point
+    center: Point
     r: float
     style: str
 
@@ -64,7 +64,7 @@ class Circle:
 class Arc:
     """Counter-clockwise from start_deg to end_deg (0 deg = +x)."""
 
-    centre: Point
+    center: Point
     r: float
     start_deg: float
     end_deg: float
@@ -202,12 +202,12 @@ def text_box(t: Text) -> list[Point]:
 # --- geometry --------------------------------------------------------------------
 
 
-def arc_points(centre: Point, r: float, start_deg: float, end_deg: float) -> list[Point]:
+def arc_points(center: Point, r: float, start_deg: float, end_deg: float) -> list[Point]:
     """Polyline on the arc: segments of at most 1 degree and CURVE_TOLERANCE sagitta."""
     sweep = end_deg - start_deg
     max_step = min(1.0, math.degrees(2 * math.acos(max(-1.0, 1 - CURVE_TOLERANCE / r))))
     n = max(1, math.ceil(sweep / max_step - 1e-9))
-    cx, cy = centre
+    cx, cy = center
     out = []
     for i in range(n + 1):
         a = math.radians(start_deg + sweep * i / n)
@@ -223,10 +223,10 @@ def item_points(item) -> list[Point]:
         case Polyline():
             return list(item.points)
         case Circle():
-            (x, y), r = item.centre, item.r
+            (x, y), r = item.center, item.r
             return [(x - r, y - r), (x + r, y + r)]
         case Arc():
-            return arc_points(item.centre, item.r, item.start_deg, item.end_deg)
+            return arc_points(item.center, item.r, item.start_deg, item.end_deg)
         case Text():
             return text_box(item)
         case Marked():
@@ -255,7 +255,7 @@ def translate(item, dx: float, dy: float):
         case Polyline():
             return replace(item, points=[mv(p) for p in item.points])
         case Circle() | Arc():
-            return replace(item, centre=mv(item.centre))
+            return replace(item, center=mv(item.center))
         case Text():
             return replace(item, at=mv(item.at))
         case Marked():
@@ -279,7 +279,7 @@ def scale(item, k: float):
         case Polyline():
             return replace(item, points=[sc(p) for p in item.points])
         case Circle() | Arc():
-            return replace(item, centre=sc(item.centre), r=item.r * k)
+            return replace(item, center=sc(item.center), r=item.r * k)
         case Text():
             return replace(item, at=sc(item.at), size=item.size * k)
         case Marked():

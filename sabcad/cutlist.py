@@ -1,8 +1,8 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""The cut list: for each tube, the size, taper, centre-to-centre length, finished
-cut length, the cut at each end, the twist between the mitres and the bends. Pure geometry
+"""The cut list: for each tube, the size, taper, center-to-center length, finished
+cut length, the cut at each end, the twist between the miters and the bends. Pure geometry
 from the solved frame: no engine.
 
 Rows (CutRow), in build order: seat tube, top tube, down tube, head tube, chainstay,
@@ -10,10 +10,10 @@ seat stay, fork blade, steerer; the left and right of a pair share one row (Qty 
 End A is the end at the BB (the lower end of a main tube) or the dropout (a stay or blade, so
 a bent tube's bends, measured from the dropout, run from End A).
 
-Cut length: the distance between the two ends' long points along the centre line, developed
+Cut length: the distance between the two ends' long points along the center line, developed
 for a bent tube. It is the tube's longest extent (a cut tube is as long as its farthest
 point):
-- a mitred end: where the tube reaches farthest toward its receiver (`mitre`), the wings of
+- a mitered end: where the tube reaches farthest toward its receiver (`miter`), the wings of
   a fishmouth; the crown, where it stops farthest from it, is the short point;
 - a cap: the cap plane's farthest point, in practice the stay's tip (stay_tops.length_to_tip,
   already in `frame.numbers["seat_stay_tip"]`, which includes the stay's offset from the
@@ -21,7 +21,7 @@ point):
 - a tang end: the tube's physical end, `tapers.physical_length`; a plate dropout is the node;
 - a free end: the node.
 
-A mitre's end uses the tube's radius at that end and the receiver's radius where the joint
+A miter's end uses the tube's radius at that end and the receiver's radius where the joint
 is (tapers.od_at_node, od_at_point), and the tube's end leg (curves.leg_direction), not its
 chord, when it is bent. The joint is on the receiver's axis, except the seat stays', which
 sit beside it and so are taken from the tip.
@@ -29,14 +29,14 @@ sit beside it and so are taken from the tip.
 A wrap-around seat stay (sabcad.wrap) is ONE tube: one row, `WRAP_LABEL`, Qty 1, in place of
 the seat stays' row. Its C-C is the whole tube's developed length, its cut length that less its
 tang at each end, End A the left dropout end and End B the right one (both square at the tang,
-or square for a plate), no twist (it has no mitre), and its bends the join, the ring and the
+or square for a plate), no twist (it has no miter), and its bends the join, the ring and the
 other join, after any stay bend.
 
-The twist is the angle about the tube's axis, in degrees to 0.1, from End A's mitre to End
-B's (right-handed about the axis from A to B). A mitre is symmetric about the plane of its
+The twist is the angle about the tube's axis, in degrees to 0.1, from End A's miter to End
+B's (right-handed about the axis from A to B). A miter is symmetric about the plane of its
 tube's axis and its receiver's; its direction is the line in that plane across the tube,
 pointing to the side where the long points are (the toe of the fishmouth: the acute side). So
-two mitres in one plane have a twist of 0 (toes on one side) or 180, and a mitre square to the
+two miters in one plane have a twist of 0 (toes on one side) or 180, and a miter square to the
 receiver, with toes on neither side, gives the line only: the twist is then in (-90, 90],
 the angle between the lines. The twist of a down tube, square to the BB shell and oblique to
 the head tube, is 90 even in a planar frame.
@@ -49,7 +49,7 @@ from dataclasses import dataclass
 
 from sabcad.curves import base_of, leg_direction
 from sabcad.drawing.bends import bend_rows
-from sabcad.joints import MITRES
+from sabcad.joints import MITERS
 from sabcad.layouts import LAYOUTS
 from sabcad.model import Frame, Tube, Vec3
 from sabcad.search import golden_argmax
@@ -59,7 +59,7 @@ from sabcad.tapers import developed_length, od_at_node, od_at_point, physical_le
 HEADER = ("Tube", "Qty", "Size", "Taper", "C-C (mm)", "Cut length (mm)", "End A", "End B",
           "Twist (deg)", "Bends")
 NONE = "—"
-PARALLEL_DEG = 1.0  # a tube closer than this to parallel to its receiver has no mitre
+PARALLEL_DEG = 1.0  # a tube closer than this to parallel to its receiver has no miter
 SAMPLES = 720  # lines sampled round the tube (every half degree) before refining the extremes
 DEFINITE = 1e-3  # |cos theta| at most this: square to the receiver, toes on neither side
 
@@ -76,9 +76,9 @@ BB_SHELL_AXIS = (0.0, 1.0, 0.0)  # the shell runs along y through the BB
 @dataclass(frozen=True)
 class CutRow:
     """One row of the cut list, a field for each column. Lengths are mm and the twist is
-    degrees, as floats; `end_a` and `end_b` are the labels (`mitre 70.2° to Ø28.6`,
-    `cap 20.0°`, `square at tang`, `square`); `twist` is None unless the tube is mitred at
-    both ends; `cut` is None when an end's mitre is undefined; `bends` are each arc's (start,
+    degrees, as floats; `end_a` and `end_b` are the labels (`miter 70.2° to Ø28.6`,
+    `cap 20.0°`, `square at tang`, `square`); `twist` is None unless the tube is mitered at
+    both ends; `cut` is None when an end's miter is undefined; `bends` are each arc's (start,
     end), developed mm from the dropout end."""
 
     tube: str
@@ -94,7 +94,7 @@ class CutRow:
 
 
 @dataclass(frozen=True)
-class Mitre:
+class Miter:
     """A tube end cut to a receiver. `angle` is between the two axes, as lines (0 to 90
     degrees); `long` and `short` the distances along the tube from its node to the long and
     short points (the least and the greatest where the tube leaves the receiver);
@@ -149,8 +149,8 @@ def _peak(g) -> float:
     return best
 
 
-def mitre(u: Vec3, w: Vec3, r: float, R: float) -> Mitre:
-    """The mitre of a tube of radius `r` into a receiver of radius `R`, the tube's node on
+def miter(u: Vec3, w: Vec3, r: float, R: float) -> Miter:
+    """The miter of a tube of radius `r` into a receiver of radius `R`, the tube's node on
     the receiver's axis. `u` is the tube's unit axis from the node into the tube and `w` the
     receiver's. Raises ValueError for a tube within PARALLEL_DEG of parallel to it (cut_list
     catches it and marks the end).
@@ -159,13 +159,13 @@ def mitre(u: Vec3, w: Vec3, r: float, R: float) -> Mitre:
     of both axes) is `r` out from the axis, and leaves the receiver at
         d(phi) = (sqrt(R^2 - (r sin phi)^2) + r cos phi cos theta) / sin theta
     from the node (theta between the axes). The tube has material beyond that. A tube wider
-    than its receiver (`Mitre.wider`) has lines that miss the receiver: the long and short
+    than its receiver (`Miter.wider`) has lines that miss the receiver: the long and short
     points are found over the lines that meet it (|r sin phi| < R) only."""
     cos_t = _dot(u, w)
     sin_t = math.sqrt(max(0.0, 1 - cos_t * cos_t))
     if sin_t < math.sin(math.radians(PARALLEL_DEG)):
         raise ValueError(f"The tube is within {PARALLEL_DEG:g} degree of parallel to the "
-                         f"tube it joins, so its mitre is not defined.")
+                         f"tube it joins, so its miter is not defined.")
     e1 = _unit(_sub(w, _scale(u, cos_t)))
 
     def leaves(phi: float) -> float | None:
@@ -185,12 +185,12 @@ def mitre(u: Vec3, w: Vec3, r: float, R: float) -> Mitre:
 
     toe = -1.0 if cos_t > 0 else 1.0  # the acute side reaches farthest
     definite = abs(cos_t) > DEFINITE
-    return Mitre(math.degrees(math.acos(min(1.0, abs(cos_t)))), -_peak(least), _peak(greatest),
+    return Miter(math.degrees(math.acos(min(1.0, abs(cos_t)))), -_peak(least), _peak(greatest),
                  _scale(e1, toe if definite else 1.0), definite, r > R)
 
 
-def twist(a: Mitre, b: Mitre, axis: Vec3) -> float:
-    """The twist from End A's mitre to End B's about `axis`, the unit direction from A to B
+def twist(a: Miter, b: Miter, axis: Vec3) -> float:
+    """The twist from End A's miter to End B's about `axis`, the unit direction from A to B
     (see the module docstring), in degrees to 0.1."""
     cross = _cross(a.orientation, b.orientation)
     angle = math.degrees(math.atan2(_dot(axis, cross), _dot(a.orientation, b.orientation)))
@@ -203,12 +203,12 @@ def twist(a: Mitre, b: Mitre, axis: Vec3) -> float:
 
 @dataclass(frozen=True)
 class _End:
-    """One end of a tube: its label, `reach` (mm along the centre line from its node into
-    the tube to its long point, negative beyond the node) and its mitre, if it has one."""
+    """One end of a tube: its label, `reach` (mm along the center line from its node into
+    the tube to its long point, negative beyond the node) and its miter, if it has one."""
 
     label: str
-    reach: float | None = 0.0  # None: the mitre is undefined, so there is no long point
-    mitre: Mitre | None = None
+    reach: float | None = 0.0  # None: the miter is undefined, so there is no long point
+    miter: Miter | None = None
 
 
 def _receiver(frame: Frame, values: dict, name: str, point: Vec3) -> tuple[Vec3, float]:
@@ -226,7 +226,7 @@ def _end(frame: Frame, values: dict, tube: Tube, node: str) -> _End:
     nodes = frame.nodes
     if (node == tube.end or tube.wrap_radius) and base_of(tube.name) in DROPOUT_TUBES:
         return _End("square at tang" if tube.tang else "square")  # physical_length has it
-    receiver = dict(MITRES.get(tube.name, ())).get(node)
+    receiver = dict(MITERS.get(tube.name, ())).get(node)
     if receiver is None:
         return _End("square")
     stay_top = receiver == "stay receiver"
@@ -234,19 +234,19 @@ def _end(frame: Frame, values: dict, tube: Tube, node: str) -> _End:
                                else nodes[node])
     u = leg_direction(nodes, tube, at_dropout=node == tube.end)
     try:
-        cut = mitre(u, w, od_at_node(frame, tube, node) / 2, receiver_od / 2)
+        cut = miter(u, w, od_at_node(frame, tube, node) / 2, receiver_od / 2)
     except ValueError:  # nearly parallel to the receiver
-        if stay_top:  # the stay's top is a cap or butt cut: its tip does not need the mitre
+        if stay_top:  # the stay's top is a cap or butt cut: its tip does not need the miter
             cut = None
         else:
-            return _End(f"mitre undefined (nearly parallel to Ø{_n(receiver_od)})", None)
+            return _End(f"miter undefined (nearly parallel to Ø{_n(receiver_od)})", None)
     if not stay_top:
-        label = f"mitre {_n(cut.angle)}° to Ø{_n(receiver_od)}"
+        label = f"miter {_n(cut.angle)}° to Ø{_n(receiver_od)}"
         if cut.wider:
             label += " (tube wider than receiver)"
         return _End(label, cut.long, cut)
     # A seat stay top: its tip, measured from the dropout node, as the drawings have it. A
-    # butted top is square at its node (FR-5a); the receiver takes the mitre out of it.
+    # butted top is square at its node (FR-5a); the receiver takes the miter out of it.
     cap = built_cap_angle(values["ss_top_style"], values["ss_cap_angle"])
     reach = developed_length(frame, tube) - frame.numbers["seat_stay_tip"]
     return _End("square" if cap is None else f"cap {_n(cap)}°", reach, cut)
@@ -267,8 +267,8 @@ def _taper(tube: Tube, values: dict) -> str:
 
 def cut_list(frame: Frame, values: dict) -> list[CutRow]:
     """The cut list of the solved `frame` of the design `values`: a CutRow per ROWS, in
-    order. A mitre that is undefined (a tube within PARALLEL_DEG of parallel to its receiver)
-    does not raise: the End reads `mitre undefined (nearly parallel to Ø<od>)`, the row's cut
+    order. A miter that is undefined (a tube within PARALLEL_DEG of parallel to its receiver)
+    does not raise: the End reads `miter undefined (nearly parallel to Ø<od>)`, the row's cut
     length and twist are None, and the rest is as usual. Only a frame that is not a solved
     frame (a missing tube, node or receiver, a zero-length tube) raises, as a programming
     error."""
@@ -287,10 +287,10 @@ def cut_list(frame: Frame, values: dict) -> list[CutRow]:
         cut = None if a.reach is None or b.reach is None \
             else physical_length(frame, tube) - a.reach - b.reach
         turn = None
-        if a.mitre is not None and b.mitre is not None \
-                and a.label.startswith("mitre") and b.label.startswith("mitre"):
+        if a.miter is not None and b.miter is not None \
+                and a.label.startswith("miter") and b.label.startswith("miter"):
             axis = _unit(_sub(frame.nodes[far], frame.nodes[near]))
-            turn = twist(a.mitre, b.mitre, axis)
+            turn = twist(a.miter, b.miter, axis)
         rows.append(CutRow(label, qty, _size(tube), _taper(tube, values),
                            developed_length(frame, tube), cut, a.label, b.label, turn,
                            tuple(arcs.get(name, ()))))

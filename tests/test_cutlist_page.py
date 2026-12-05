@@ -37,8 +37,8 @@ from sabcad.solve import solve
 
 PT = pdf_tools.PT
 A4 = (297.0, 210.0)
-NOTE = ("Lengths along the tube's centre line; no cutting allowance. Long point: the "
-        "farthest point of a mitred end.")
+NOTE = ("Lengths along the tube's center line; no cutting allowance. Long point: the "
+        "farthest point of a mitered end.")
 TWICE = dict(
     chainstay_bend1_pos=150.0, chainstay_bend1_offset=20.0, chainstay_bend1_plane=0.0,
     chainstay_bend1_radius=150.0, chainstay_bend2_pos=300.0, chainstay_bend2_offset=-12.0,
@@ -215,7 +215,7 @@ def test_a_long_cell_wraps_within_its_column():
     header = ["Tube", "Qty", "Size", "Taper", "C-C (mm)", "Cut length (mm)", "End A", "End B",
               "Twist (deg)", "Bends"]
     row = ["Chainstay", "2", "Ø22.2->16.0×0.8", "dropout over 250.0 mm", "423.0", "372.6",
-           "square at tang", "mitre 83.1° to Ø38.0", "—", ranges]
+           "square at tang", "miter 83.1° to Ø38.0", "—", ranges]
     title = TitleBlock("x", "2026-12-04", "diamond", __version__, {})
     page = cutlist_page(header, [row], {1, 4, 5, 8}, NOTE, title)
     streams = pdf_tools.content_streams(render_pdf([page]))
@@ -228,7 +228,7 @@ def test_a_long_cell_wraps_within_its_column():
 
 def parallel_top_tube():
     """The default frame with its top tube turned to lie along the seat tube, so its seat
-    end has no mitre. Built directly: no valid design is asked for, the cut list must just
+    end has no miter. Built directly: no valid design is asked for, the cut list must just
     not fail on one."""
     import math
     from dataclasses import replace
@@ -245,22 +245,22 @@ def parallel_top_tube():
     return replace(frame, nodes=nodes), values
 
 
-def test_an_undefined_mitre_is_marked_not_an_error():
-    """FR-35: a tube nearly parallel to its receiver has no mitre: its End says so, its Cut
+def test_an_undefined_miter_is_marked_not_an_error():
+    """FR-35: a tube nearly parallel to its receiver has no miter: its End says so, its Cut
     length and its twist are "—", and every other row and cell is computed as usual."""
     frame, values = parallel_top_tube()
     rows = {r.tube: r for r in cut_list(frame, values)}
     top = rows["Top tube"]
-    assert top.end_a == "mitre undefined (nearly parallel to Ø28.6)"
+    assert top.end_a == "miter undefined (nearly parallel to Ø28.6)"
     assert top.cut is None and top.twist is None
-    assert top.end_b.startswith("mitre ")  # the other end is as usual
+    assert top.end_b.startswith("miter ")  # the other end is as usual
     assert rows["Seat tube"].cut is not None and rows["Down tube"].twist is not None
     line = next(c for c in csv_cells(frame, values) if c[0] == "Top tube")
     assert line[5] == "—" and line[8] == "—" and line[6] == top.end_a
 
 
-def test_a_sheet_is_made_with_an_undefined_mitre():
-    """FR-35: make_pdf of such a frame is four pages; page 4 says the mitre is undefined and
+def test_a_sheet_is_made_with_an_undefined_miter():
+    """FR-35: make_pdf of such a frame is four pages; page 4 says the miter is undefined and
     its Cut length is a dash."""
     frame, values = parallel_top_tube()
     data = make_pdf(frame, values, "2026-12-04")
@@ -271,7 +271,7 @@ def test_a_sheet_is_made_with_an_undefined_mitre():
 
 def test_a_seat_stay_nearly_parallel_to_its_receiver_still_has_its_top():
     """FR-35: a seat stay lying along its receiver (built directly) has a cap or square top
-    from its tip, which needs no mitre: cut_list returns every row and the stay's End B is
+    from its tip, which needs no miter: cut_list returns every row and the stay's End B is
     that text, never an error."""
     import math
     from dataclasses import replace

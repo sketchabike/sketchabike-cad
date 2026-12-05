@@ -303,7 +303,7 @@ def test_pdf_with_two_warnings(page, site, tmp_path):
 def test_file_errors_shown(page, site, tmp_path, button, fault):
     """FR-32, FR-30: a failed file request is never swallowed. A traceback from the bridge
     shows as "Internal error" with the cause under Details, and leaves the frame's state as it
-    was: the buttons' states, the frame's own problems and the greying, so one failed file
+    was: the buttons' states, the frame's own problems and the graying, so one failed file
     blocks no other. A failed load does so with the form valid and with it invalid, and a
     change to the form clears the error. An engine that stops says so, with Retry. Nothing
     downloads, and the button is not left busy."""
@@ -405,8 +405,8 @@ def _five_mb(tmp_path) -> Path:
 
 
 # The values of design format version 1, as a file or the page's autosave held them: the
-# centre spacing at the BB (its old default, 48) where the inset is now, and the seat
-# stays' centre spacing at the top (28.6) where the overlap, top style and cap angle are.
+# center spacing at the BB (its old default, 48) where the inset is now, and the seat
+# stays' center spacing at the top (28.6) where the overlap, top style and cap angle are.
 VERSION_1_VALUES = {**{k: v for k, v in defaults().items()
                        if k not in ("cs_inset_bb", "ss_overlap", "ss_top_style",
                                     "ss_cap_angle")},
@@ -424,7 +424,7 @@ def _version_1(tmp_path) -> Path:
 
 
 # The values of design format version 2, as a file or the page's autosave held them: the
-# inset is there, but the seat stays' centre spacing at the top (28.6) is where the overlap,
+# inset is there, but the seat stays' center spacing at the top (28.6) is where the overlap,
 # top style and cap angle are now.
 VERSION_2_VALUES = {**{k: v for k, v in defaults().items()
                        if k not in ("ss_overlap", "ss_top_style", "ss_cap_angle")},
@@ -539,7 +539,7 @@ def test_autosave_keeps_invalid(page, site, label, typed, restored, name, value)
 
 
 @pytest.mark.parametrize("text, then", [
-    (json.dumps({**defaults(), "colour": "red"}), "load"),
+    (json.dumps({**defaults(), "color": "red"}), "load"),
     (json.dumps({k: v for k, v in defaults().items() if k != "bb_drop"}), "reset"),
     (json.dumps({**defaults(), "seat_angle": True}), None),
     (json.dumps({**defaults(), "design_name": 5}), None),
@@ -591,7 +591,7 @@ def test_autosave_unreadable(page, site, tmp_path, text, then):
 def test_old_autosave_dropped_with_note(page, site, payload):
     """FR-31, FR-5, FR-5a, FR-13: values autosaved before the dropout styles were added
     (version 3, without `rear_dropout` and `front_dropout`) are dropped the same way, as are
-    values autosaved before the inset replaced the centre spacing at
+    values autosaved before the inset replaced the center spacing at
     the BB (design format version 1, with `cs_spacing_bb`), or before the overlap, top style
     and cap angle replaced the seat stays' spacing at the top (version 2, with
     `ss_spacing_top`), whether as the form's values or as a design of that version, fail the

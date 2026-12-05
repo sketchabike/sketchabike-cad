@@ -33,7 +33,7 @@ Effective TT (mm): 558.9
 TT slope (deg): 3.5
 Seat tube c-c (mm): 520.0
 Down tube length (mm): 615.4
-Front centre (mm): 598.1
+Front center (mm): 598.1
 Wheelbase (mm): 1008.1
 Trail (mm): 63.2
 BB height (mm): 270.0

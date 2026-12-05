@@ -6,7 +6,7 @@
 The oracles are independent of the drawing code: a bend's vertex and arc come from the nodes
 and the bend inputs by the classical tangent-arc formulas written out here (the bend planes'
 unit vectors from sabcad.curves.bend_axes, tested in Task 2), and a projected outline's
-distance from its centre line is measured against a densely sampled centre line.
+distance from its center line is measured against a densely sampled center line.
 """
 
 import dataclasses
@@ -95,7 +95,7 @@ def texts(view):
 
 
 def dense(frame, t, axes, step=0.25):
-    """The tube's centre line from its dropout node as (s, projected point), every `step` mm."""
+    """The tube's center line from its dropout node as (s, projected point), every `step` mm."""
     path = path_of(frame.nodes, t)
     n = math.ceil(path.length / step)
     return [(path.length * i / n, tuple(path.point_at(path.length * i / n)[a] for a in axes))
@@ -124,7 +124,7 @@ def test_straight_stay_keeps_its_view_beside_a_bent_one():
 
 def test_blade_outline_is_concentric_arcs():
     """FR-18: a fork blade bent in the side plane is exactly a circle in the side view. Its
-    edges are parallel to the legs and, round the bend, circles about the arc's centre of
+    edges are parallel to the legs and, round the bend, circles about the arc's center of
     radius R + r and R - r (r the blade's radius)."""
     frame, values = make(**BLADE)
     blade = tube(frame, "fork_blade_l")
@@ -140,8 +140,8 @@ def test_blade_outline_is_concentric_arcs():
     start = [v - tangent * d for v, d in zip(vertex, d1)]
     inward = [y - sum(p * q for p, q in zip(d1, d2)) * x for x, y in zip(d1, d2)]
     norm = math.sqrt(sum(x * x for x in inward))
-    centre = [s + rad * i / norm for s, i in zip(start, inward)]
-    cx, cz = centre[0], centre[2]
+    center = [s + rad * i / norm for s, i in zip(start, inward)]
+    cx, cz = center[0], center[2]
     r = blade.od / 2
 
     edges = [p for g in _group(side_of(frame, values), "OutlineForkBlade") if isinstance(g, Line)
@@ -180,7 +180,7 @@ def _rake(frame):
 def test_outline_follows_the_taper_along_the_curve(name):
     """FR-18, Review Focus 2: the half-width of a bent tube's outline in the side view, at any
     point along it, is the profile's at the developed distance there (sabcad.tapers.od_along).
-    The distance is from the projected centre line, sampled densely from the model's own path;
+    The distance is from the projected center line, sampled densely from the model's own path;
     the seat stay and the chainstay both taper at the dropout by default. The along views'
     outlines are checked in tests/test_along.py."""
     frame, values = make(**CS, **SS)
@@ -188,11 +188,11 @@ def test_outline_follows_the_taper_along_the_curve(name):
     axes = (0, 2)
     items = _group(side_of(frame, values), name)
     points = points_of(items)
-    centre = dense(frame, t, axes)
+    center = dense(frame, t, axes)
     length = path_of(frame.nodes, t).length
     widths = set()
     for p in points:
-        s, c = min(centre, key=lambda sc: math.dist(sc[1], p))
+        s, c = min(center, key=lambda sc: math.dist(sc[1], p))
         r = od_along(t, s, length) / 2
         widths.add(round(r, 1))
         # the cap and trim lines end on the outline: a point is on an edge or within a cap
@@ -210,23 +210,23 @@ def test_plan_bend_is_foreshortened_in_the_side():
     p0, p1 = [(n[0], n[2]) for n in (a, b)]
     u = ((p1[0] - p0[0]), (p1[1] - p0[1]))
     length = math.hypot(*u)
-    side_pts = points_of(_group(side_of(frame, values), "CentreChainstay"))
+    side_pts = points_of(_group(side_of(frame, values), "CenterChainstay"))
     deviation = max(abs((q[0] - p0[0]) * u[1] - (q[1] - p0[1]) * u[0]) / length
                     for q in side_pts)
     chord_slope = abs(a[2] - b[2]) / math.dist(a, b)
     assert deviation < 20.0 * (chord_slope + 0.02)
 
 
-def test_centre_line_is_the_projected_path():
-    """FR-18: the centre line drawn is the model's centre line, projected: every drawn point
+def test_center_line_is_the_projected_path():
+    """FR-18: the center line drawn is the model's center line, projected: every drawn point
     is on the path's projection, and both nodes are its ends."""
     frame, values = make(**ALL)
-    for tag, name in (("CentreSeatStay", "seat_stay_l"), ("CentreChainstay", "chainstay_l"),
-                      ("CentreForkBlade", "fork_blade_l")):
+    for tag, name in (("CenterSeatStay", "seat_stay_l"), ("CenterChainstay", "chainstay_l"),
+                      ("CenterForkBlade", "fork_blade_l")):
         t = tube(frame, name)
         pts = points_of(_group(side_of(frame, values), tag))
-        centre = [c for _, c in dense(frame, t, (0, 2), 0.1)]
-        assert max(min(math.dist(p, c) for c in centre) for p in pts) < 0.06
+        center = [c for _, c in dense(frame, t, (0, 2), 0.1)]
+        assert max(min(math.dist(p, c) for c in center) for p in pts) < 0.06
         ends = [(frame.nodes[n][0], frame.nodes[n][2]) for n in (t.start, t.end)]
         for e in ends:
             assert min(math.dist(e, p) for p in pts) < 1e-6
@@ -318,15 +318,15 @@ def test_chord_lengths_are_not_in_the_title_block():
 @pytest.mark.parametrize("base,tag,name", [("chainstay", "Chainstay", "chainstay_l"),
                                            ("seat_stay", "SeatStay", "seat_stay_l")])
 def test_developed_strip(base, tag, name):
-    """FR-19: a bent stay's true-length view has the developed strip: its centre line
+    """FR-19: a bent stay's true-length view has the developed strip: its center line
     straightened, as long as the developed length, with a tick at the start and end of each
     arc (at the table's distances), and the developed length dimensioned."""
     frame, values = make(**ALL)
     view = views_of(frame, values)[f"{base}_true"]
     length = frame.numbers[f"tube_length:{name}"]
-    [centre] = [i for i in _group(view, f"Centre{tag}Developed") if isinstance(i, Line)]
-    assert centre.a == (0.0, 0.0)
-    assert centre.b[0] == pytest.approx(length, abs=1e-6) and centre.b[1] == 0.0
+    [center] = [i for i in _group(view, f"Center{tag}Developed") if isinstance(i, Line)]
+    assert center.a == (0.0, 0.0)
+    assert center.b[0] == pytest.approx(length, abs=1e-6) and center.b[1] == 0.0
     ticks = [i for i in _group(view, f"Dim{tag}Ticks") if isinstance(i, Line)]
     wanted = sorted(x for row in expected_rows(frame, name) for x in row[1:3])
     assert sorted(t.a[0] for t in ticks) == pytest.approx(wanted, abs=1e-6)
@@ -351,14 +351,14 @@ def test_developed_strip_outline_follows_the_profile():
 
 def test_bend_plane_view():
     """FR-19: the bend-plane view shows the curve in its bend plane, x along the chord from
-    the dropout node and y across it: the centre line reaches the offset (less the arc's
+    the dropout node and y across it: the center line reaches the offset (less the arc's
     corner cut), and each bend has its position and offset dimensioned and its radius and
     turn stated in one label (tests/test_bend_labels.py)."""
     frame, values = make(**CS)
     view = views_of(frame, values)["chainstay_true"]
     (pos, s0, s1, off, plane, rad, turn), = expected_rows(frame, "chainstay_l")
-    pts = points_of(_group(view, "CentreChainstayBend"))
-    y0 = points_of(_group(view, "CentreChainstayBendChord"))[0][1]  # the view sits below the strip
+    pts = points_of(_group(view, "CenterChainstayBend"))
+    y0 = points_of(_group(view, "CenterChainstayBendChord"))[0][1]  # the view sits below the strip
     pts = [(x, y - y0) for x, y in pts]
     cut = rad * (1 / math.cos(math.radians(turn / 2)) - 1)
     assert max(p[1] for p in pts) == pytest.approx(off - cut, abs=0.1)
@@ -376,7 +376,7 @@ def test_two_planes_two_bend_plane_views():
     frame, values = make(**CS2)
     view = views_of(frame, values)["chainstay_true"]
     names = {g.tag for g in view.items}
-    assert {"CentreChainstayBend1", "CentreChainstayBend2"} <= names
+    assert {"CenterChainstayBend1", "CenterChainstayBend2"} <= names
     labels = [t.text for t in texts(view)]
     assert sum(t.startswith("R") and ", turn " in t for t in labels) == 2
 
@@ -400,11 +400,11 @@ def _all_segments(items):
             segs += segments([i])
         elif isinstance(i, Arc):
             from sabcad.drawing.primitives import arc_points
-            pts = arc_points(i.centre, i.r, i.start_deg, i.end_deg)
+            pts = arc_points(i.center, i.r, i.start_deg, i.end_deg)
             segs += list(zip(pts, pts[1:]))
         elif isinstance(i, Circle):
             from sabcad.drawing.primitives import arc_points
-            pts = arc_points(i.centre, i.r, 0, 360)
+            pts = arc_points(i.center, i.r, 0, 360)
             segs += list(zip(pts, pts[1:]))
     return segs
 
@@ -455,7 +455,7 @@ def test_dropout_view_stub_follows_the_end_leg_then_the_bend():
     frame, values = make(chainstay_bend1_pos=40.0, chainstay_bend1_offset=15.0,
                          chainstay_bend1_plane=90.0, chainstay_bend1_radius=60.0)
     side = views_of(frame, values)["dropout_side"]
-    pts = points_of(_group(side, "CentreChainstaySide"))
+    pts = points_of(_group(side, "CenterChainstaySide"))
     t = tube(frame, "chainstay_r")
     path = path_of(frame.nodes, t)
     start = path.start_tangent

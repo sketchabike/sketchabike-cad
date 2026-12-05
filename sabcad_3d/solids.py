@@ -12,9 +12,9 @@ Parts (each a separate solid, unioned as they are):
   start node to its end node, bored at OD - 2 wall (bore 1 mm past each end) when the
   wall is > 0. A tapered tube is a cone from its taper OD at its tapered end over its taper
   length, then a cylinder of its OD; its bore is the same shape (PRD 5.2). A bent stay or
-  blade is a ring sweep of that profile along its centre line instead (_sweep), its ends cut
+  blade is a ring sweep of that profile along its center line instead (_sweep), its ends cut
   square to its end legs;
-- mitres (PRD 6.3, 3D conventions): each tube end in MITRES is cut by its receiver's outer
+- miters (PRD 6.3, 3D conventions): each tube end in MITERS is cut by its receiver's outer
   solid, the receiver's own shape on its axis (a cylinder, or a cone and cylinder when it
   tapers), lengthened by the cut tube's length at both ends so it clears the joint. The cut is kept to the tube's half at
   that end, so the lengthened receiver never removes material elsewhere on the tube. The
@@ -23,19 +23,19 @@ Parts (each a separate solid, unioned as they are):
 - seat stay tops (STAY_TOPS, FR-5a), by ss_top_style:
   - capped: the stay is cut by the cap plane through its top node, square to the stay
     turned by ss_cap_angle toward level (tube_solid). Its bore stops one wall thickness
-    short of that plane, so the part of the end not mitred into the receiver is a flat
+    short of that plane, so the part of the end not mitered into the receiver is a flat
     closed cap;
   - butted: the stay ends square at its top node, its bore open;
   either way the dropout end keeps its open bore;
   - wrap-around: the two stays are ONE tube, a single ring sweep along the whole wrap
     (_wrap_tube, under the left stay's name; the right stay has no part of its own). Each end
-    is a dropout end as any stay's; there is no top, so no cap, butt cut or mitre. Each side
+    is a dropout end as any stay's; there is no top, so no cap, butt cut or miter. Each side
     tapers from its own dropout end, so the ring is at the large diameter;
-- bb_shell: solid cylinder of bb_shell_od, bb_shell_width long along y, centred on bb;
+- bb_shell: solid cylinder of bb_shell_od, bb_shell_width long along y, centered on bb;
 - crown: a box with its top face at the crown race, CROWN_HEIGHT down the steering axis,
   CROWN_DEPTH across it in the side plane, and across y the blade spacing plus a blade OD;
 - dropout_rear_l/r, dropout_front_l/r: with the style "plate", axis-aligned plates
-  PLATE_LENGTH (x) by dropout_thickness (y) by PLATE_HEIGHT (z), centred on the axle in x
+  PLATE_LENGTH (x) by dropout_thickness (y) by PLATE_HEIGHT (z), centered on the axle in x
   and z. With any other style, the plate of sabcad.dropouts' convex pieces minus its slot
   (and hanger eye), extruded dropout_thickness along y (dropout_solid), and each rear stay
   or fork blade ends square at its tang (tube_end), bore open, instead of at its node. Either
@@ -53,13 +53,13 @@ from pythonscad import cube, cylinder, export, polygon, polyhedron
 from sabcad.curves import path_of
 from sabcad.dropouts import (PLATE, PLATE_HEIGHT, PLATE_LENGTH, TANG_TUBES, Shape,
                                dropout_shape, plate_mid, shape_polygons, tube_end)
-from sabcad.joints import MITRES
+from sabcad.joints import MITERS
 from sabcad.layouts import LAYOUTS
 from sabcad.model import Frame, Vec3
 from sabcad.outputs import write_checked
 from sabcad.stay_tops import built_cap_angle, cap_normal, cap_offset
 from sabcad.tapers import od_at_node
-from sabcad.tube_shape import Path as CentreLine
+from sabcad.tube_shape import Path as CenterLine
 from sabcad_3d.stl import check_stl
 
 FN = 48  # facets per round section (divisible by 4: extents along the axes are exact)
@@ -68,7 +68,7 @@ CROWN_DEPTH = 30.0  # mm across the steering axis, in the side (x, z) plane
 BORE_OVERRUN = 1.0  # mm the bore runs past each tube end, for a clean open end
 CUT_OVERRUN = 1.0  # mm a dropout cut-out runs past each face of the plate, for a clean cut
 CAP_OVERRUN = 1.0  # mm a capped tube runs past its cap plane before the plane cuts it
-# A bent tube is swept in rings across its centre line: at the ends of each leg and at most
+# A bent tube is swept in rings across its center line: at the ends of each leg and at most
 # this much turn apart round each arc. The chords of a 3 degree step sit (R + r) * 0.0003 mm
 # inside the true arc, under 0.06 mm for the largest tube and tightest bend, the same order as
 # the 48-facet round's own sag (r (1 - cos 3.75 deg) = 0.017 mm at r = 8). A typical 20 degree
@@ -171,7 +171,7 @@ def _tilt_reach(od: float, normal: Vec3, axis: Vec3) -> float:
     return od / 2 * math.tan(min(math.acos(cosine), math.radians(89.0)))
 
 
-def _stations(path: CentreLine, lo: float, hi: float, breaks: list[float]) -> list[float]:
+def _stations(path: CenterLine, lo: float, hi: float, breaks: list[float]) -> list[float]:
     """The distances z from the path's far end (`Tube.start`, its end) where a bent tube's
     rings go, from `lo` to `hi` (past the ends): `lo`, `hi`, both ends of every leg, every arc
     cut into steps of at most SWEEP_STEP of turn, and the `breaks` of the diameter profile."""
@@ -186,8 +186,8 @@ def _stations(path: CentreLine, lo: float, hi: float, breaks: list[float]) -> li
     return [z for i, z in enumerate(ordered) if i == 0 or z - ordered[i - 1] > 1e-9]
 
 
-def _frame_at(path: CentreLine, z: float) -> tuple[Vec3, Vec3]:
-    """The centre line's point and unit direction of travel (toward the dropout) at distance
+def _frame_at(path: CenterLine, z: float) -> tuple[Vec3, Vec3]:
+    """The center line's point and unit direction of travel (toward the dropout) at distance
     `z` from the far end; past either end the end legs run on straight."""
     total = path.length
     s = min(max(total - z, 0.0), total)
@@ -204,10 +204,10 @@ def _diameter_at(sections, z: float) -> float:
     raise ValueError(f"No section of the profile reaches z = {z:g}.")
 
 
-def _sweep(path: CentreLine, sections):
+def _sweep(path: CenterLine, sections):
     """The solid of revolution `sections` describes (from `_sections`, z the distance from
     the path's far end), swept along `path` instead of a straight axis: a polyhedron of FN-gon
-    rings, each square to the centre line there, between a ring at every station.
+    rings, each square to the center line there, between a ring at every station.
 
     A ring is turned from the one before by the least rotation that keeps it square to the
     path (no twist), and its points go u, then v = u x travel, so that the faces below wind
@@ -219,7 +219,7 @@ def _sweep(path: CentreLine, sections):
     points, u = [], None
     stations = _stations(path, lo, hi, breaks)
     for z in stations:
-        centre, t = _frame_at(path, z)
+        center, t = _frame_at(path, z)
         if u is None:
             ref = (0.0, 0.0, 1.0) if abs(t[2]) < 0.99 else (1.0, 0.0, 0.0)
             u = tuple(r - sum(a * b for a, b in zip(ref, t)) * c for r, c in zip(ref, t))
@@ -232,7 +232,7 @@ def _sweep(path: CentreLine, sections):
         for j in range(FN):
             a = 2 * math.pi * j / FN
             c, s = r * math.cos(a), r * math.sin(a)
-            points.append([m + c * p + s * q for m, p, q in zip(centre, u, v)])
+            points.append([m + c * p + s * q for m, p, q in zip(center, u, v)])
     faces = []
     for i in range(len(stations) - 1):
         for j in range(FN):
@@ -244,7 +244,7 @@ def _sweep(path: CentreLine, sections):
 
 
 def _bent_tube(start: Vec3, end: Vec3, od: float, wall: float, cap_angle: float | None,
-               taper: Taper | None, path: CentreLine):
+               taper: Taper | None, path: CenterLine):
     """tube_solid for a bent tube's end features (FR-5a, FR-11): the tube swept along `path`
     (from its dropout node to its far node `start`), its two ends cut square to the end legs.
     The start is cut by the plane through `start` normal to its leg, turned by `cap_angle`
@@ -295,7 +295,7 @@ def _wrap_sections(total: float, ends: float, od: float, taper: Taper | None, lo
 
 
 def _wrap_tube(frame: Frame, tube, left_end: Vec3, right_end: Vec3):
-    """The whole wrap-around seat stay (sabcad.wrap): the tube swept along its centre line
+    """The whole wrap-around seat stay (sabcad.wrap): the tube swept along its center line
     from the left dropout node to the right one, hollow at OD - 2 wall, its bore open at both
     ends and each end cut square to its end leg through `left_end` and `right_end`, where the
     stays stop (their tangs, or their nodes for a plate). The profile is measured along the
@@ -317,7 +317,7 @@ def _wrap_tube(frame: Frame, tube, left_end: Vec3, right_end: Vec3):
 
 def tube_solid(start: Vec3, end: Vec3, od: float, wall: float,
                cap_angle: float | None = None, taper: Taper | None = None,
-               path: CentreLine | None = None):
+               path: CenterLine | None = None):
     """Round tube of OD `od` along start -> end, hollow at OD - 2 wall when wall > 0, its
     bore running BORE_OVERRUN past each open end.
 
@@ -375,8 +375,8 @@ def _crown(frame: Frame, values: dict):
     width = n["fork_crown_l"][1] - n["fork_crown_r"][1] + od_at_node(frame, blade, blade.start)
     box = cube([CROWN_DEPTH, width, CROWN_HEIGHT], center=True)
     tilt = math.degrees(math.atan2(up[0], up[2]))  # turn +z onto the steering axis
-    centre = [c - u * CROWN_HEIGHT / 2 for c, u in zip(n["crown_race"], up)]
-    return box.rotate([0, tilt, 0]).translate(centre)
+    center = [c - u * CROWN_HEIGHT / 2 for c, u in zip(n["crown_race"], up)]
+    return box.rotate([0, tilt, 0]).translate(center)
 
 
 Receiver = tuple[Vec3, Vec3, float, Taper | None]
@@ -384,7 +384,7 @@ Receiver = tuple[Vec3, Vec3, float, Taper | None]
 
 def _receivers(frame: Frame, values: dict) -> dict[str, Receiver]:
     """Receiver name -> (axis start, axis end, OD, taper or None): the tubes that take a
-    mitre, the BB shell (along y through bb, bb_shell_width long) and the layout's stay
+    miter, the BB shell (along y through bb, bb_shell_width long) and the layout's stay
     receiver."""
     n = frame.nodes
     tubes = {t.name: (n[t.start], n[t.end], t.od, _taper_of(t)) for t in frame.tubes}
@@ -396,7 +396,7 @@ def _receivers(frame: Frame, values: dict) -> dict[str, Receiver]:
     return receivers
 
 
-def _mitre_cut(near: Vec3, far: Vec3, od: float, receiver: Receiver, reach: float = 0.0):
+def _miter_cut(near: Vec3, far: Vec3, od: float, receiver: Receiver, reach: float = 0.0):
     """What to remove at the `near` end of the tube near -> far: the receiver's outer
     solid (its cone and cylinder, keeping their end diameters past the ends), lengthened by
     the tube's length at both ends, within the tube's near half (padded past the end and
@@ -452,7 +452,7 @@ def _tang_ends(frame: Frame, values: dict) -> dict[str, Vec3]:
 
 def part_solids(frame: Frame, values: dict) -> dict[str, object]:
     """One PythonSCAD solid per tube name plus bb_shell, crown and the four dropouts. Tube
-    ends are mitred to their receivers (MITRES), the fork blades to the crown; seat stay
+    ends are mitered to their receivers (MITERS), the fork blades to the crown; seat stay
     tops are capped or butted (STAY_TOPS)."""
     n = frame.nodes
     receivers = _receivers(frame, values)
@@ -472,7 +472,7 @@ def part_solids(frame: Frame, values: dict) -> dict[str, object]:
         widest = t.od if taper is None else max(t.od, t.taper_od)
         path = path_of(n, t) if t.bends else None  # swept: the ends follow its end legs
         solid = tube_solid(n[t.start], built_end, t.od, t.wall, cap_angle, taper, path)
-        for node, receiver in MITRES.get(t.name, ()):
+        for node, receiver in MITERS.get(t.name, ()):
             far = built_end if node == t.start else n[t.start]
             if path is not None:  # the half along the end leg at the joint
                 leg = tuple(-c for c in path.end_tangent)
@@ -480,7 +480,7 @@ def part_solids(frame: Frame, values: dict) -> dict[str, object]:
                             for i, p in enumerate(n[node]))
             reach = cap_reach(od_at_node(frame, t, t.start), cap_angle) \
                 if node == t.start and cap_angle is not None else 0.0
-            solid -= _mitre_cut(n[node], far, widest, receivers[receiver], reach)
+            solid -= _miter_cut(n[node], far, widest, receivers[receiver], reach)
         if t.name.startswith("fork_blade"):
             solid -= crown
         parts[t.name] = solid

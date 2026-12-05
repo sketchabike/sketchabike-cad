@@ -394,7 +394,7 @@ button[aria-busy="true"] { cursor: progress; }
   .spinner { animation-duration: 3s; }
 }
 
-/* While the input has problems, the last valid drawing, model and numbers stay, greyed. */
+/* While the input has problems, the last valid drawing, model and numbers stay, grayed. */
 .drawing.stale .svg-view > svg,
 .drawing.stale .model-view > canvas,
 .drawing.stale .numbers {

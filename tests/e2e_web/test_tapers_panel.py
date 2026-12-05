@@ -168,7 +168,7 @@ def test_v4_file_round_trip(page, site, tmp_path):
 
 def test_invalid_taper_while_closed_shows_problem_only(page, site):
     """FR-5, FR-28, FR-33: with Tapers closed, a taper length longer than the stay shows the
-    core's refusal text in the problems area and greys the drawing. The input cannot be typed
+    core's refusal text in the problems area and grays the drawing. The input cannot be typed
     into while closed, so the value arrives as an input event, as an autosaved one would.
     Nothing opens the group, and the page raises no error (the harness fails on any)."""
     open_ready(page, site)

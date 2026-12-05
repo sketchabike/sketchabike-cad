@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Tube centre lines with bend points (curves plan, Task 1; proposal section 8 oracles).
+"""Tube center lines with bend points (curves plan, Task 1; proposal section 8 oracles).
 
 Expected values come from closed forms and from hand-built polylines, not from the module.
 """
@@ -10,7 +10,7 @@ import math
 
 import pytest
 
-from sabcad.tube_shape import Bend, centre_line
+from sabcad.tube_shape import Bend, center_line
 
 OUT = (0.0, 1.0, 0.0)
 UP = (0.0, 0.0, 1.0)
@@ -33,7 +33,7 @@ def sym_expected_length(c, d, r):
 def test_straight_is_chord():
     a, b = (10.0, 0.0, 5.0), (410.0, 30.0, 45.0)
     for bends in ([], [Bend(100, 0, 0, 150)], [Bend(100, 0, 0, 150), Bend(200, 0, 90, 80)]):
-        path = centre_line(a, b, bends, OUT, UP)
+        path = center_line(a, b, bends, OUT, UP)
         assert len(path.pieces) == 1
         assert path.length == dist(a, b)
         assert path.start_tangent == pytest.approx([(q - p) / dist(a, b) for p, q in zip(a, b)])
@@ -42,7 +42,7 @@ def test_straight_is_chord():
 
 @pytest.mark.parametrize("c,d,r", [(400.0, 20.0, 150.0), (500.0, -35.0, 200.0), (300.0, 10.0, 40.0)])
 def test_symmetric_bend_length(c, d, r):
-    path = centre_line((0, 0, 0), (c, 0, 0), [Bend(c / 2, d, 0, r)], OUT, UP)
+    path = center_line((0, 0, 0), (c, 0, 0), [Bend(c / 2, d, 0, r)], OUT, UP)
     assert path.length == pytest.approx(sym_expected_length(c, abs(d), r), abs=1e-9)
     assert len(path.pieces) == 3
     # a dense polyline of the path agrees (chords of an arc underestimate by a hair)
@@ -53,23 +53,23 @@ def test_symmetric_bend_length(c, d, r):
 
 def test_symmetric_arc_geometry():
     c, d, r = 400.0, 25.0, 150.0
-    path = centre_line((0, 0, 0), (c, 0, 0), [Bend(c / 2, d, 0, r)], OUT, UP)
+    path = center_line((0, 0, 0), (c, 0, 0), [Bend(c / 2, d, 0, r)], OUT, UP)
     theta = 2 * math.atan(2 * d / c)
     t = r * math.tan(theta / 2)
     leg = math.hypot(c / 2, d)
-    centre = (c / 2, d - r / math.cos(theta / 2), 0.0)  # on the bisector, below the vertex
+    center = (c / 2, d - r / math.cos(theta / 2), 0.0)  # on the bisector, below the vertex
     for k in range(1, 20):
         s = leg - t + (r * theta) * k / 20
         p = path.point_at(s)
-        assert dist(p, centre) == pytest.approx(r, abs=1e-9)
+        assert dist(p, center) == pytest.approx(r, abs=1e-9)
         tan = path.tangent_at(s)
-        radial = [(x - y) / r for x, y in zip(p, centre)]
+        radial = [(x - y) / r for x, y in zip(p, center)]
         assert dot(tan, radial) == pytest.approx(0, abs=1e-9)
 
 
 def test_tangency():
     bends = [Bend(120, 30, 20, 100), Bend(260, -25, 70, 60)]
-    path = centre_line((0, 0, 0), (400, 10, 5), bends, OUT, UP)
+    path = center_line((0, 0, 0), (400, 10, 5), bends, OUT, UP)
     pieces = path.pieces
     assert len(pieces) == 5
     for p, q in zip(pieces, pieces[1:]):
@@ -80,7 +80,7 @@ def test_tangency():
 
 
 def test_point_and_tangent_at():
-    path = centre_line((0, 0, 0), (400, 0, 0), [Bend(200, 30, 0, 120)], OUT, UP)
+    path = center_line((0, 0, 0), (400, 0, 0), [Bend(200, 30, 0, 120)], OUT, UP)
     # tangent against the dense polyline of the path's own points (central differences)
     h = 1e-3
     for i in range(1, 40):
@@ -88,7 +88,7 @@ def test_point_and_tangent_at():
         p0, p1 = path.point_at(s - h), path.point_at(s + h)
         v = [(q - p) / dist(p0, p1) for p, q in zip(p0, p1)]
         assert dot(v, path.tangent_at(s)) == pytest.approx(1, abs=1e-6)
-        assert dist(p0, p1) == pytest.approx(2 * h, abs=1e-6)  # arc-length parametrised
+        assert dist(p0, p1) == pytest.approx(2 * h, abs=1e-6)  # arc-length parametrized
     # first leg: a straight line from the start along the chord-to-vertex direction
     leg = math.hypot(200, 30)
     p = path.point_at(30.0)
@@ -101,10 +101,10 @@ def test_point_and_tangent_at():
 
 def test_plane_angle():
     a, b = (0, 0, 0), (400, 0, 0)
-    plan = centre_line(a, b, [Bend(200, 30, 0, 100)], OUT, UP)
-    side = centre_line(a, b, [Bend(200, 30, 90, 100)], OUT, UP)
-    back = centre_line(a, b, [Bend(200, 30, 180, 100)], OUT, UP)
-    diag = centre_line(a, b, [Bend(200, 30, 45, 100)], OUT, UP)
+    plan = center_line(a, b, [Bend(200, 30, 0, 100)], OUT, UP)
+    side = center_line(a, b, [Bend(200, 30, 90, 100)], OUT, UP)
+    back = center_line(a, b, [Bend(200, 30, 180, 100)], OUT, UP)
+    diag = center_line(a, b, [Bend(200, 30, 45, 100)], OUT, UP)
     n = 200
     for path, ok in ((plan, lambda p: abs(p[2]) < 1e-9 and p[1] >= -1e-9),
                      (side, lambda p: abs(p[1]) < 1e-9 and p[2] >= -1e-9),
@@ -120,7 +120,7 @@ def test_plane_angle():
 def test_two_points_s_bend():
     c, d1, d2, r = 600.0, 30.0, -30.0, 100.0
     p1, p2 = (200.0, d1), (400.0, d2)
-    path = centre_line((0, 0, 0), (c, 0, 0), [Bend(400, d2, 0, r), Bend(200, d1, 0, r)], OUT, UP)
+    path = center_line((0, 0, 0), (c, 0, 0), [Bend(400, d2, 0, r), Bend(200, d1, 0, r)], OUT, UP)
     verts = [(0.0, 0.0), p1, p2, (c, 0.0)]
     legs = [dist(u, v) for u, v in zip(verts, verts[1:])]
     dirs = [math.atan2(v[1] - u[1], v[0] - u[0]) for u, v in zip(verts, verts[1:])]
@@ -139,9 +139,9 @@ def test_two_points_s_bend():
 def test_mirror():
     a, b = (0, 0, 0), (400, 20, 10)
     bends = [Bend(120, 30, 0, 100), Bend(260, -25, 90, 60)]
-    left = centre_line(a, b, bends, OUT, UP)
+    left = center_line(a, b, bends, OUT, UP)
     mirror = lambda p: (p[0], -p[1], p[2])
-    right = centre_line(mirror(a), mirror(b), bends, mirror(OUT), UP)
+    right = center_line(mirror(a), mirror(b), bends, mirror(OUT), UP)
     assert right.length == pytest.approx(left.length, abs=1e-9)
     for i in range(101):
         s = left.length * i / 100
@@ -151,19 +151,19 @@ def test_mirror():
 
 def test_zero_offset_bend_is_absent():
     a, b = (0, 0, 0), (400, 0, 0)
-    one = centre_line(a, b, [Bend(100, 0, 0, 150), Bend(200, 30, 0, 100)], OUT, UP)
-    ref = centre_line(a, b, [Bend(200, 30, 0, 100)], OUT, UP)
+    one = center_line(a, b, [Bend(100, 0, 0, 150), Bend(200, 30, 0, 100)], OUT, UP)
+    ref = center_line(a, b, [Bend(200, 30, 0, 100)], OUT, UP)
     assert one.length == ref.length and len(one.pieces) == len(ref.pieces) == 3
 
 
 def test_overlap_and_overrun_refused():
     a, b = (0, 0, 0), (400, 0, 0)
     with pytest.raises(ValueError, match="tangent"):
-        centre_line(a, b, [Bend(200, 60, 0, 1000)], OUT, UP)  # tangent longer than its legs
+        center_line(a, b, [Bend(200, 60, 0, 1000)], OUT, UP)  # tangent longer than its legs
     with pytest.raises(ValueError, match="overlap"):
-        centre_line(a, b, [Bend(180, 40, 0, 300), Bend(220, -40, 0, 300)], OUT, UP)
+        center_line(a, b, [Bend(180, 40, 0, 300), Bend(220, -40, 0, 300)], OUT, UP)
     with pytest.raises(ValueError, match="position"):
-        centre_line(a, b, [Bend(450, 40, 0, 50)], OUT, UP)
+        center_line(a, b, [Bend(450, 40, 0, 50)], OUT, UP)
 
 
 def _turn(d1, d2):
@@ -185,7 +185,7 @@ def test_arc_touching_a():
     leg = math.hypot(100, 30)
     theta = math.atan(30 / 100) + math.atan(30 / 300)
     r = leg / math.tan(theta / 2)
-    path = centre_line((0, 0, 0), (400, 0, 0), [Bend(100, 30, 0, r)], OUT, UP)
+    path = center_line((0, 0, 0), (400, 0, 0), [Bend(100, 30, 0, r)], OUT, UP)
     assert len(path.pieces) == 2  # arc, line
     _check_touching(path)
     assert path.point_at(0) == pytest.approx((0, 0, 0))
@@ -195,7 +195,7 @@ def test_arc_touching_b():
     leg = math.hypot(100, 30)
     theta = math.atan(30 / 100) + math.atan(30 / 300)
     r = leg / math.tan(theta / 2)
-    path = centre_line((400, 0, 0), (0, 0, 0), [Bend(100, 30, 0, r)], OUT, UP)
+    path = center_line((400, 0, 0), (0, 0, 0), [Bend(100, 30, 0, r)], OUT, UP)
     _check_touching(path, (-1.0, 0.0, 0.0))
     assert path.point_at(path.length) == pytest.approx((0, 0, 0))
 
@@ -205,7 +205,7 @@ def test_arcs_touching_each_other():
     d = [(q[0] - p[0], q[1] - p[1], 0) for p, q in zip(verts, verts[1:])]
     t1, t2 = math.tan(_turn(d[0], d[1]) / 2), math.tan(_turn(d[1], d[2]) / 2)
     r = math.hypot(*d[1][:2]) / (t1 + t2)
-    path = centre_line((0, 0, 0), (600, 0, 0), [Bend(200, 30, 0, r), Bend(400, -30, 0, r)], OUT, UP)
+    path = center_line((0, 0, 0), (600, 0, 0), [Bend(200, 30, 0, r), Bend(400, -30, 0, r)], OUT, UP)
     assert len(path.pieces) == 4  # line, arc, arc, line
     _check_touching(path)
 
@@ -215,6 +215,6 @@ def test_microscopic_overlap_snaps_without_backward_line():
     d = [(q[0] - p[0], q[1] - p[1], 0) for p, q in zip(verts, verts[1:])]
     t1, t2 = math.tan(_turn(d[0], d[1]) / 2), math.tan(_turn(d[1], d[2]) / 2)
     r = (math.hypot(*d[1][:2]) + 1e-12) / (t1 + t2)
-    path = centre_line((0, 0, 0), (600, 0, 0), [Bend(200, 30, 0, r), Bend(400, -30, 0, r)], OUT, UP)
+    path = center_line((0, 0, 0), (600, 0, 0), [Bend(200, 30, 0, r), Bend(400, -30, 0, r)], OUT, UP)
     assert len(path.pieces) == 4
     _check_touching(path)

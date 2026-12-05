@@ -109,7 +109,7 @@ STYLES_3D = [(rear, "vertical") for rear in REAR.choices] + [("vertical_hanger",
 def test_3d_renders_every_style(page, site, rear, front):
     """FR-29, FR-11: with each rear style (front vertical), and with the front plate, the 3D
     tab shows the model of those values: more than 1000 triangles, all of it in view, lit
-    (at least three grey levels), as the test of the default model reads it."""
+    (at least three gray levels), as the test of the default model reads it."""
     open_ready(page, site)
     choose(page, "rear_dropout", rear)
     choose(page, "front_dropout", front)

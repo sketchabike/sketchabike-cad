@@ -130,7 +130,7 @@ def test_cap_normal_is_the_leg_turned_in_its_vertical_plane(leg, angle):
     plane holding the leg, toward level when positive. Expected: sin(a) X + cos(a) leg,
     X the downward perpendicular to the leg in that plane."""
     leg = unit(leg)
-    down = unit(sub(mul(leg, leg[2]), (0.0, 0.0, 1.0)))  # -(z - (z.leg) leg), normalised
+    down = unit(sub(mul(leg, leg[2]), (0.0, 0.0, 1.0)))  # -(z - (z.leg) leg), normalized
     a = math.radians(angle)
     want = add(mul(down, math.sin(a)), mul(leg, math.cos(a)))
     assert cap_normal(leg, angle) == pytest.approx(want, abs=1e-12)
@@ -244,7 +244,7 @@ def test_tube_end_at_the_tang_is_normal_to_the_end_leg(base):
 
 def test_chainstay_is_clear_of_the_bb_shell_with_a_bend_near_it():
     """Review Focus 3: a plan-plane bend 80 mm from the BB (a tire-clearance kink), with a
-    mitre at the shell: no vertex of the chainstay is inside the shell's cylinder (to the
+    miter at the shell: no vertex of the chainstay is inside the shell's cylinder (to the
     faceting tolerance)."""
     chord = solve(vals()).numbers["chord_length:chainstay_l"]
     values = vals(chainstay_bend1_pos=chord - 80.0, chainstay_bend1_offset=12.0,

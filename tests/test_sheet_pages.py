@@ -28,7 +28,7 @@ PT = 72 / 25.4
 
 # SHA-256 of page 1's content stream for the straight defaults on TODAY: rendered before the switch,
 # and again when the overview gained the tire's arcs (the other pages' digests did not change).
-PAGE_1_DIGEST = "30755b2610318207cec96df78feb103d4b50f015ac8cf7a3264635718f3839ad"
+PAGE_1_DIGEST = "76ad8e38210351b275bd66cd8b98937b238cf9042b2dc45cfc0c60f1f2341d9f"
 # What only the plan drew: the BB shell outline, O.L.D., the chainstay spacing at the BB and the
 # seat stay spacing at the top.
 PLAN_TAGS = {"OutlineBbShell", "DimOld", "DimCsBb", "DimSsTop"}
@@ -63,8 +63,8 @@ def test_page2_holds_side_and_both_along_views(name, tmp_path):
     values, frame = _frame(name)
     data = make_pdf(frame, values, TODAY)
     stream = pdf_tools.content_streams(data)[1]
-    assert {"seatstayalong", "chainstayalong", "CentreTopTube"} <= _tags(stream)
-    [(_, _, _, top)] = [p for p in pdf_tools.stroked_paths(stream) if "CentreTopTube" in p[0]]
+    assert {"seatstayalong", "chainstayalong", "CenterTopTube"} <= _tags(stream)
+    [(_, _, _, top)] = [p for p in pdf_tools.stroked_paths(stream) if "CenterTopTube" in p[0]]
     assert math.dist(top[0], top[-1]) == pytest.approx(frame.numbers["tube_length:top_tube"],
                                                         abs=0.01)
     path = tmp_path / "sheet.pdf"
@@ -84,6 +84,6 @@ def test_page3_has_no_plan(name):
     tags = _tags(pdf_tools.content_streams(make_pdf(frame, values, TODAY))[2])
     assert not tags & PLAN_TAGS
     assert "AxleDropoutSide" in tags
-    assert any(t.startswith("CentreChainstay") for t in tags)
+    assert any(t.startswith("CenterChainstay") for t in tags)
     assert [v.name for v in page3_views(frame, values)] == [
         "dropout_side", "chainstay_true", "seat_stay_true"]

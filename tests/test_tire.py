@@ -4,7 +4,7 @@
 """The rear tire (PRD 5.2, FR-13, FR-19, FR-19a): its input, format 8, and what is drawn of it.
 
 The oracles are written here, from the tire model of the PRD (a torus about the rear axle, axis
-along y, tube radius w/2, centre circle of radius R - w/2 in the mid-plane); nothing is taken
+along y, tube radius w/2, center circle of radius R - w/2 in the mid-plane); nothing is taken
 from sabcad.tire."""
 
 import itertools
@@ -97,7 +97,7 @@ def test_tire_width_round_trips():
 
 
 # ---- what is drawn --------------------------------------------------------------------------
-# The tire is a torus about the rear axle (axis along y), tube radius w/2, its centre circle of
+# The tire is a torus about the rear axle (axis along y), tube radius w/2, its center circle of
 # radius R - w/2 in the mid-plane (y = 0). Both oracles below are written from that.
 
 DESIGNS = {
@@ -158,8 +158,8 @@ def test_section_circle_is_on_the_torus(name, pair, width):
     big_r = values["rear_wheel_radius"]
     for i in range(16):
         t = 2 * math.pi * i / 16
-        q = (circle.centre[0] + circle.r * math.cos(t) - dl[0],
-             circle.centre[1] + circle.r * math.sin(t) - dl[1])
+        q = (circle.center[0] + circle.r * math.cos(t) - dl[0],
+             circle.center[1] + circle.r * math.sin(t) - dl[1])
         along = q[0] * plane.d[0] + q[1] * plane.d[1]
         y = plane.a[1] - (q[0] * plane.n[0] + q[1] * plane.n[1])
         rho = abs(along)  # the plane holds the axle line: x, z are `along` times d
@@ -171,13 +171,13 @@ def test_section_circle_is_on_the_torus(name, pair, width):
 @pytest.mark.parametrize("pair", ["seat_stay", "chainstay"])
 def test_section_circle_is_the_one_ahead_of_the_axle(pair, width):
     """FR-19a: only the circle ahead of the axle, towards the stays' far end, is drawn: its
-    centre's along coordinate is +(R - w/2) and its y is 0 (the bike's centre plane)."""
+    center's along coordinate is +(R - w/2) and its y is 0 (the bike's center plane)."""
     values, frame, side, seat, chain = _built({}, width)
     view = seat if pair == "seat_stay" else chain
     plane = Plane(frame, pair)
     dl = ends(view, pair, plane)[0]
     (circle,) = _sections(view)
-    q = (circle.centre[0] - dl[0], circle.centre[1] - dl[1])
+    q = (circle.center[0] - dl[0], circle.center[1] - dl[1])
     assert q[0] * plane.d[0] + q[1] * plane.d[1] == pytest.approx(
         values["rear_wheel_radius"] - width / 2, abs=1e-9)
     assert plane.a[1] - (q[0] * plane.n[0] + q[1] * plane.n[1]) == pytest.approx(0.0, abs=1e-9)
@@ -204,11 +204,11 @@ def test_side_arcs(name, width):
     assert lo < hi
     radii = (values["rear_wheel_radius"], values["rear_wheel_radius"] - width)
     for arc, radius in zip(arcs, radii):
-        assert arc.centre == pytest.approx(axle, abs=1e-9)
+        assert arc.center == pytest.approx(axle, abs=1e-9)
         assert arc.r == pytest.approx(radius, abs=1e-9)
         assert arc.start_deg == pytest.approx(lo, abs=1e-9)
         assert arc.end_deg == pytest.approx(hi, abs=1e-9)
-        for x, y in arc_points(arc.centre, arc.r, arc.start_deg, arc.end_deg):
+        for x, y in arc_points(arc.center, arc.r, arc.start_deg, arc.end_deg):
             a = math.degrees(math.atan2(y - axle[1], x - axle[0]))
             assert lo - 1e-9 <= a <= hi + 1e-9
 
@@ -245,7 +245,7 @@ def test_side_arcs_by_hand_at_the_defaults():
     at atan(400.5019/270.2787) = 55.9865574 degrees; radii 340 and 340 - 60 = 280."""
     values, frame, side, *_ = _built({}, 60.0)
     a1, a2 = tire_side(frame, values)
-    assert a1.centre == pytest.approx((-414.1255848169731, 70.0), abs=1e-6)
+    assert a1.center == pytest.approx((-414.1255848169731, 70.0), abs=1e-6)
     assert (a1.r, a2.r) == (340.0, 280.0)
     assert a1.start_deg == pytest.approx(math.degrees(math.atan2(-70.0, 414.1255848169731)),
                                          abs=1e-9)
@@ -257,7 +257,7 @@ def test_side_arcs_by_hand_at_the_defaults():
 
 def _on_circle(piece, whole):
     """`piece` is a part of the arc `whole`: its circle and an angular range within it."""
-    return (piece.style == "ref" and piece.centre == pytest.approx(whole.centre, abs=1e-9)
+    return (piece.style == "ref" and piece.center == pytest.approx(whole.center, abs=1e-9)
             and piece.r == pytest.approx(whole.r, abs=1e-9)
             and whole.start_deg - 1e-9 <= piece.start_deg < piece.end_deg
             <= whole.end_deg + 1e-9)
@@ -280,7 +280,7 @@ def test_side_arcs_are_the_two_arcs_less_what_labels_hide(name):
     for label in _all_texts(side.items):
         box = text_box(label)
         for p in pieces:
-            pts = arc_points(p.centre, p.r, p.start_deg, p.end_deg)
+            pts = arc_points(p.center, p.r, p.start_deg, p.end_deg)
             gap = min(clearance(box, seg) for seg in zip(pts, pts[1:]))
             assert gap >= BREAK_CLEAR - 0.1, (label.text, gap)
 
@@ -295,7 +295,7 @@ def test_side_arcs_are_broken_behind_a_published_frames_labels():
     assert len(pieces) > len(whole)
     for label in _all_texts(side.items):
         for p in pieces:
-            pts = arc_points(p.centre, p.r, p.start_deg, p.end_deg)
+            pts = arc_points(p.center, p.r, p.start_deg, p.end_deg)
             assert min(clearance(text_box(label), seg)
                        for seg in zip(pts, pts[1:])) >= BREAK_CLEAR - 0.1, label.text
 
@@ -321,7 +321,7 @@ def test_break_arc_cuts_the_arc_behind_a_label_and_nothing_else():
     assert pieces[0].start_deg == 0.0 and pieces[1].end_deg == 90.0
     assert 0.0 < pieces[0].end_deg < 45.0 < pieces[1].start_deg < 90.0
     for p in pieces:
-        pts = arc_points(p.centre, p.r, p.start_deg, p.end_deg)
+        pts = arc_points(p.center, p.r, p.start_deg, p.end_deg)
         assert min(clearance(text_box(on_it), seg) for seg in zip(pts, pts[1:])) >= BREAK_CLEAR - 0.1
     assert break_arc(arc, [Text((500.0, 500.0), "far")]) == [arc]
     assert break_arc(arc, []) == [arc]
@@ -525,7 +525,7 @@ def test_the_break_scale_counts_arcs_that_widen_the_box(monkeypatch):
     for label in _all_texts(tab.items):
         big = Text(label.at, label.text, max(label.size, 9.0 / k), label.anchor, label.angle_deg)
         for p in pieces:
-            pts = arc_points(p.centre, p.r, p.start_deg, p.end_deg)
+            pts = arc_points(p.center, p.r, p.start_deg, p.end_deg)
             gap = min(clearance(text_box(big), seg) for seg in zip(pts, pts[1:]))
             assert gap >= BREAK_CLEAR * big.size / 3.5 - 0.1, (label.text, gap)
 
@@ -546,7 +546,7 @@ def test_the_tab_breaks_the_arcs_at_its_own_scale_and_the_page_at_print_size():
         big = Text(label.at, label.text, max(label.size, 9.0 / k), label.anchor, label.angle_deg)
         box = text_box(big)
         for p in pieces:
-            pts = arc_points(p.centre, p.r, p.start_deg, p.end_deg)
+            pts = arc_points(p.center, p.r, p.start_deg, p.end_deg)
             gap = min(clearance(box, seg) for seg in zip(pts, pts[1:]))
             assert gap >= BREAK_CLEAR * big.size / 3.5 - 0.1, (label.text, gap)
     page = [it for m in page2_view(frame, values).items

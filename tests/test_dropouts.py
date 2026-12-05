@@ -62,7 +62,7 @@ def test_hanger_clear_of_slot():
     # and the built shape agrees: the eye's distance from the slot's line.
     f = frame()
     shape = dropout_shape("rear", "vertical_hanger", "r", f, old=135.0, thickness=T)
-    (a, b), eye = slot_segment("rear", "vertical_hanger", f), shape.cutouts[1][0].centre
+    (a, b), eye = slot_segment("rear", "vertical_hanger", f), shape.cutouts[1][0].center
     ux, uz = direction(15.0)
     dist = abs((eye[0] - a[0]) * uz - (eye[1] - a[1]) * ux)
     assert dist - 5 - 8 == pytest.approx(4.68, abs=0.005)
@@ -174,22 +174,22 @@ def test_slot_segment():
 
 
 def test_tang_circle_at_defaults():
-    """FR-11: the tang circle is centred on the tube end's side projection; its radius is
+    """FR-11: the tang circle is centered on the tube end's side projection; its radius is
     the tang radius (derived for the default, tapered stays; the straight twin keeps the
     reference radii)."""
     f = frame()
     straight = frame(**STRAIGHT_STAYS)
     for tube, (x, _, z) in REF_ENDS.items():
         disc = tang_circle(f, tube, old=_old(tube), thickness=T)
-        assert disc.centre == pytest.approx((x, z), abs=0.01)
+        assert disc.center == pytest.approx((x, z), abs=0.01)
         assert disc.r == pytest.approx(_derived_radius(f, tube, values()), abs=1e-9)
         disc = tang_circle(straight, tube, old=_old(tube), thickness=T)
-        assert disc.centre == pytest.approx((x, z), abs=0.01)
+        assert disc.center == pytest.approx((x, z), abs=0.01)
         assert disc.r == pytest.approx(REF_RADII[tube], abs=0.01)
 
 
-def _centres(hull_):
-    return [d.centre for d in hull_]
+def _centers(hull_):
+    return [d.center for d in hull_]
 
 
 def test_shape_pieces():
@@ -211,16 +211,16 @@ def test_shape_pieces():
         assert (len(shape.pieces), len(shape.cutouts)) == (3, 1)
         assert shape.pieces[0][0].r == 12.0
     body = make("rear", "vertical", "l").pieces[0]
-    assert len(body) == 1 and body[0].centre == pytest.approx((rx, rz))
+    assert len(body) == 1 and body[0].center == pytest.approx((rx, rz))
 
     track = make("rear", "track", "r")
     assert (len(track.pieces), len(track.cutouts)) == (3, 1)
-    assert [c for p in sorted(_centres(track.pieces[0])) for c in p] == pytest.approx(
+    assert [c for p in sorted(_centers(track.pieces[0])) for c in p] == pytest.approx(
         [rx - 10, rz, rx + 10, rz])
     assert all(d.r == 12.0 for d in track.pieces[0])
     slot = track.cutouts[0]
-    assert slot[0].centre == pytest.approx((rx + 10, rz))
-    assert slot[1].centre == pytest.approx((rx - 90, rz))
+    assert slot[0].center == pytest.approx((rx + 10, rz))
+    assert slot[1].center == pytest.approx((rx - 90, rz))
 
     front = make("front", "vertical", "l")
     assert (len(front.pieces), len(front.cutouts)) == (2, 1)
@@ -258,11 +258,11 @@ def test_shape_polygons_convex_ccw(facets):
                 for i in range(n):
                     assert _cross(poly[i], poly[(i + 1) % n], poly[(i + 2) % n]) > 0
                 for p in poly:
-                    assert any(abs(math.dist(p, d.centre) - d.r) < 1e-9 for d in discs)
+                    assert any(abs(math.dist(p, d.center) - d.r) < 1e-9 for d in discs)
                 for d in discs:
                     for i in range(facets):
                         a = 2 * math.pi * i / facets
-                        v = (d.centre[0] + d.r * math.cos(a), d.centre[1] + d.r * math.sin(a))
+                        v = (d.center[0] + d.r * math.cos(a), d.center[1] + d.r * math.sin(a))
                         assert all(_cross(poly[j], poly[(j + 1) % n], v) >= -1e-9
                                    for j in range(n))
 
@@ -403,9 +403,9 @@ def test_tangent_pieces():
 
 
 def test_slot_through_the_boss():
-    """FR-19, FR-11: a boss r 12 minus a slot (width 10, run 100) from its centre. The boss
+    """FR-19, FR-11: a boss r 12 minus a slot (width 10, run 100) from its center. The boss
     arc is outside the slot; the slot's edges are inside the boss, with its closed end; the
-    mouth is 12 from the centre."""
+    mouth is 12 from the center."""
     n = 112
     out = outline_segments([_poly(Disc((0.0, 0.0), 12.0))],
                            [_poly(Disc((0.0, 0.0), 5.0), Disc((100.0, 0.0), 5.0))])
@@ -525,7 +525,7 @@ def test_eye_hole_is_a_whole_circle():
     pieces, cutouts = shape_polygons(shape, n)
     eye = shape.cutouts[1][0]
     ring = [s for s in outline_segments(pieces, cutouts)
-            if all(abs(math.dist(p, eye.centre) - eye.r) < 1e-9 for p in s)]
+            if all(abs(math.dist(p, eye.center) - eye.r) < 1e-9 for p in s)]
     assert len(ring) == n
     left = dropout_shape("rear", "vertical_hanger", "l", f, old=135.0, thickness=T)
     lp, lc = shape_polygons(left, n)

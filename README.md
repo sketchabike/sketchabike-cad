@@ -10,7 +10,7 @@ design file you can load again.
 machine or host it yourself, see [Hosting it yourself](#hosting-it-yourself). The command line
 needs no web server: see [Command line](#command-line).
 
-For tube mitre templates, use the Sketchabike miter template generator:
+For tube miter templates, use the Sketchabike miter template generator:
 [miter.sketchabike.com](https://miter.sketchabike.com/)
 ([source](https://github.com/sketchabike/miter-template)). Tiling or plotting the full-size
 PDF is up to you.
@@ -84,7 +84,7 @@ work.
 
 **Numbers and problems.** Stack, reach, trail and the other derived numbers are under the
 drawing. If a value does not work, the reason shows in red, the last good drawing stays,
-greyed, and the downloads wait until it is fixed.
+grayed, and the downloads wait until it is fixed.
 
 **Warnings.** A design can be valid and still carry a warning. It shows in an amber note under
 the drawing and in the PDF's title block; the design still builds and every file downloads.
@@ -135,7 +135,7 @@ numbers are defined in section 5.3. Three sets of inputs need a word:
 
 - **Chainstay inset at BB shell face** (`cs_inset_bb`, default 0.5 mm): how far each
   chainstay's joint on the shell lies inside the shell's end face, at its outermost point.
-  Negative means the chainstay overhangs the face by that much. The chainstays' centre spacing
+  Negative means the chainstay overhangs the face by that much. The chainstays' center spacing
   at the BB follows from it and is shown as "Chainstay spacing at BB".
 - **The seat stays' tops**, three inputs:
   - "Seat stay overlap" (`ss_overlap`, default 8 mm) is how far each stay overlaps the tube it
@@ -146,9 +146,9 @@ numbers are defined in section 5.3. Three sets of inputs need a word:
     square to the stay, and a positive angle tilts it toward level. It is ignored when the top
     is butted.
 
-  The stays' centre spacing at the top follows from these and is shown as "Seat stay spacing
-  at top". Page 3 of the PDF also dimensions the seat stay's length to its tip, labelled "TIP"
-  (e.g. "TIP 486.4mm"), beside the bare centre-to-centre length, and, for a capped top, the
+  The stays' center spacing at the top follows from these and is shown as "Seat stay spacing
+  at top". Page 3 of the PDF also dimensions the seat stay's length to its tip, labeled "TIP"
+  (e.g. "TIP 486.4mm"), beside the bare center-to-center length, and, for a capped top, the
   cap angle.
 
   Each stay must overlap its tube by at least 1 mm on both sides. An overlap so large that a
@@ -177,8 +177,8 @@ drew.
 
 Page 3 of the PDF and the web page's Chainstays tab show the rear dropout at 1:1 from the drive
 side, with its axle slot, the chainstay and seat stay ends and one dimension: the stay angle
-θ, between the chainstay and seat stay centre lines at the axle. The shapes are
-visualisation-grade: simple outlines built from circles and slots, from constants that are
+θ, between the chainstay and seat stay center lines at the axle. The shapes are
+visualization-grade: simple outlines built from circles and slots, from constants that are
 guesses, not a specification. Check them against your own dropout before you cut metal.
 
 Unless the style is "Plate", two designs are refused, each listing the style input first:
@@ -325,26 +325,26 @@ This is the first release.
 - Fork blades are raked at the crown; the default design curves its stays and fork blades
   (each tube takes up to two bends, or none), and its stays taper at the dropout end (every
   tube's taper can be set).
-- Dropouts are simple, visualisation-grade shapes from guessed constants, not a specification:
+- Dropouts are simple, visualization-grade shapes from guessed constants, not a specification:
   four rear and two front styles, with more to come.
-- Tubes in the 3D model run on their centre lines. Where a tube joins another (the stays, seat
+- Tubes in the 3D model run on their center lines. Where a tube joins another (the stays, seat
   tube and down tube at the BB shell; the top and down tubes at the head tube; the top tube
   and seat stays at the seat tube, or the seat stays at the top tube on a Hellenic; the fork
-  blades at the crown) its end is mitred to the outside of that part. Seat stay tops are
+  blades at the crown) its end is mitered to the outside of that part. Seat stay tops are
   capped (cut square or at the cap angle) or butted, as set; the head tube and steerer are not
   cut. The stays and fork blades stop at the dropouts' tangs. The drawings do not include
-  mitre templates.
-- No tube catalogue: tube sizes are typed in.
+  miter templates.
+- No tube catalog: tube sizes are typed in.
 
 Planned: a fit-first mode that takes stack and reach as inputs, and BikeCAD export.
 
-## Licence
+## License
 
 GPL-2.0-or-later, the same terms as PythonSCAD and OpenSCAD, on which it is built, so that no
-licences are mixed. This program is free software; you can redistribute it and/or modify it
+licenses are mixed. This program is free software; you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the Free Software
 Foundation; either version 2 of the License, or (at your option) any later version. See
 `LICENSE`.
 
-The web page's 3D view uses three.js, which is MIT-licensed. Its files, with their licence,
+The web page's 3D view uses three.js, which is MIT-licensed. Its files, with their license,
 are in `web/vendor/three/`.

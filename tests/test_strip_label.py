@@ -92,7 +92,7 @@ def test_every_label_clear_of_every_line_in_the_pdf(name, tmp_path):
     paths = pdf_tools.stroked_paths(stream)
     ours = ("SeatStay", "Chainstay")
     runs = [r for r in pdf_tools.text_runs(stream)
-            if any(t.startswith(("Dim", "Centre", "Outline")) and t.endswith(("True", "Developed",
+            if any(t.startswith(("Dim", "Center", "Outline")) and t.endswith(("True", "Developed",
                    "Tip", "CapAngle", "Ticks")) and any(o in t for o in ours) for t in r[0])]
     assert runs
     for tags, text, size, origin, angle in runs:

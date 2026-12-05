@@ -66,10 +66,10 @@ new MutationObserver(() => {
 """
 
 # What the 3D view drew: a PNG of its canvas, decoded in the page. Pixels that differ from the
-# background (the commonest colour) are the model's: their count and their bounding box
-# [left, top, right, bottom]. Interior pixels are model pixels whose eight neighbours are all
+# background (the commonest color) are the model's: their count and their bounding box
+# [left, top, right, bottom]. Interior pixels are model pixels whose eight neighbors are all
 # model pixels, so not the edges, where antialiasing blends the model into the background:
-# their count, and their count per grey level (16 levels), which shows the shading.
+# their count, and their count per gray level (16 levels), which shows the shading.
 DRAWN = """async (png) => {
   const image = new Image();
   image.src = `data:image/png;base64,${png}`;
@@ -79,12 +79,12 @@ DRAWN = """async (png) => {
   const context = canvas.getContext('2d');
   context.drawImage(image, 0, 0);
   const {data, width, height} = context.getImageData(0, 0, image.width, image.height);
-  const colours = new Map();
+  const colors = new Map();
   for (let i = 0; i < data.length; i += 4) {
     const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
-    colours.set(key, (colours.get(key) ?? 0) + 1);
+    colors.set(key, (colors.get(key) ?? 0) + 1);
   }
-  const common = [...colours].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  const common = [...colors].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
   const background = [common >> 16, (common >> 8) & 255, common & 255];
   const model = new Uint8Array(width * height);
   const box = [width, height, -1, -1];
@@ -199,7 +199,7 @@ def test_3d_shows_model(page, site):
     more than 1000 triangles (`data-triangles`) and is the shown update's (`data-stl-id`);
     opening the tab sent the one stl request. The camera frames the model: all of it is in
     view and it fills more than half the view's width or height. It is lit: inside its edges,
-    at least three grey levels each cover 2 % of it (an unlit model is one flat grey there).
+    at least three gray levels each cover 2 % of it (an unlit model is one flat gray there).
     Dragging turns it (orbit controls); Reset view frames it again exactly as at first. Zoomed out as
     far as the wheel goes, it is small but still drawn."""
     serve_bridge(page, slow(1.0), functions=("_stl",))
@@ -243,7 +243,7 @@ def test_3d_updates_after_typing(page, site):
     """FR-29: with the 3D tab open, a new Seat tube angle re-renders the model shortly after
     typing stops: the stl request goes 400 ms after the update for 74.50 is shown, not
     before, and the 3D view then shows that update's model (`data-stl-id`). Then, as for the
-    drawings (FR-28), invalid input (Head tube angle 95) leaves the last model shown, greyed,
+    drawings (FR-28), invalid input (Head tube angle 95) leaves the last model shown, grayed,
     and asks for no STL."""
     page.add_init_script(TIMELINE)
     open_ready(page, site)

@@ -109,7 +109,7 @@ def test_head_tube_length(hw1):
 @pytest.mark.parametrize("name", DROPOUTS)
 def test_dropout_plates(name):
     """FR-11: one plate per side per axle, dropout_thickness along y, 40 mm along x and
-    30 mm along z, centred on the axle in x and z; its inner face at y = +-O.L.D./2 and
+    30 mm along z, centered on the axle in x and z; its inner face at y = +-O.L.D./2 and
     its outer face dropout_thickness further out. The chainstay spacing is set off the
     plate mid-plane (but within the plate) to show the rear plates follow rear_old, not
     the stays."""
@@ -131,7 +131,7 @@ def test_crown(hw1):
     the steering axis (top face at crown_race), 30 mm deep across it in the side plane,
     and fork_blade_spacing_crown + fork_blade_od wide in y. Expected bounding box by hand:
     tilted at the head angle, it is 30 sin(HTA) + 20 cos(HTA) in x, 30 cos(HTA) +
-    20 sin(HTA) in z, centred 10 mm down the steering axis from crown_race."""
+    20 sin(HTA) in z, centered 10 mm down the steering axis from crown_race."""
     frame, parts = hw1
     hta = math.radians(VALUES["head_angle"])
     width = VALUES["fork_blade_spacing_crown"] + VALUES["fork_blade_od"]
@@ -141,30 +141,30 @@ def test_crown(hw1):
     rx, ry, rz = frame.nodes["crown_race"]
     # The steering axis points up and back: (-cos HTA, 0, sin HTA); 10 mm down it.
     want = (rx + 10 * math.cos(hta), ry, rz - 10 * math.sin(hta))
-    centre = tuple(lo + s / 2 for lo, s in zip(low, size))
-    assert centre == pytest.approx(want, abs=0.01)
+    center = tuple(lo + s / 2 for lo, s in zip(low, size))
+    assert center == pytest.approx(want, abs=0.01)
 
 
 def _tube_solids(frame):
-    """Every Frame tube before mitring (FR-8: a cylinder on its centre line; a tapering one,
+    """Every Frame tube before mitring (FR-8: a cylinder on its center line; a tapering one,
     PRD 5.2, with its taper, to its nodes: the model's plate-dropout stays end there)."""
     n = frame.nodes
     return {t.name: tube_solid(n[t.start], n[t.end], t.od, t.wall, taper=solids._taper_of(t))
             for t in frame.tubes}
 
 
-def test_tubes_on_centre_lines(hw1):
-    """FR-8: every tube lies on its solved centre line: before mitring, its bounding-box
-    centre is the midpoint of its start and end nodes; the uncut parts (head tube,
+def test_tubes_on_center_lines(hw1):
+    """FR-8: every tube lies on its solved center line: before mitring, its bounding-box
+    center is the midpoint of its start and end nodes; the uncut parts (head tube,
     steerer: PRD 6.3, 3D conventions) are those solids; and the left chainstay is on the
     rider's left (y > 0), which a mirrored heading would swap."""
     frame, parts = hw1
     tubes = _tube_solids(frame)
     for tube in frame.tubes:
         low, size = _box(tubes[tube.name])
-        centre = [lo + s / 2 for lo, s in zip(low, size)]
+        center = [lo + s / 2 for lo, s in zip(low, size)]
         mid = [(a + b) / 2 for a, b in zip(frame.nodes[tube.start], frame.nodes[tube.end])]
-        assert centre == pytest.approx(mid, abs=0.01), tube.name
+        assert center == pytest.approx(mid, abs=0.01), tube.name
     for name in ("head_tube", "steerer"):
         assert sum(_box(parts[name]), ()) == pytest.approx(sum(_box(tubes[name]), ()),
                                                            abs=1e-6), name
@@ -177,9 +177,9 @@ def test_tubes_on_centre_lines(hw1):
 
 @pytest.mark.parametrize("walls", ["default", "zero"])
 def test_tube_volumes(walls):
-    """FR-8: every tube is round at its OD along its solved centre line: before mitring
+    """FR-8: every tube is round at its OD along its solved center line: before mitring
     its volume is pi/4 OD^2 L when the wall is 0 and pi/4 (OD^2 - (OD - 2 wall)^2) L
-    otherwise (to the faceting tolerance). Uncut parts keep that volume; mitred ones lose
+    otherwise (to the faceting tolerance). Uncut parts keep that volume; mitered ones lose
     some (PRD 6.3, 3D conventions)."""
     values = VALUES if walls == "default" else _no_walls(VALUES)
     frame = solve(values)
@@ -205,7 +205,7 @@ def test_hollow():
     assert hollow < solid
 
 
-# --- PRD 6.3, 3D conventions: mitres --------------------------------------------------------
+# --- PRD 6.3, 3D conventions: miters --------------------------------------------------------
 #
 # Probes: PythonSCAD's inside(point) on one part. Probe points sit in the middle of the
 # tube wall (so neither the faceted outer surface nor the bore is near) and MARGIN from the
@@ -252,11 +252,11 @@ def _outside_crown(frame, values):
     n = frame.nodes
     up = _unit(_sub(n["head_tube_top"], n["head_tube_bottom"]))
     across = _cross((0.0, 1.0, 0.0), up)
-    centre = tuple(c - 10 * u for c, u in zip(n["crown_race"], up))
+    center = tuple(c - 10 * u for c, u in zip(n["crown_race"], up))
     width = values["fork_blade_spacing_crown"] + values["fork_blade_od"]
 
     def clearance(p):
-        d = _sub(p, centre)
+        d = _sub(p, center)
         return max(abs(_dot(d, up)) - 10, abs(_dot(d, across)) - 15, abs(d[1]) - width / 2)
     return clearance
 
@@ -276,7 +276,7 @@ def _receivers(frame, values):
 
 
 def _joints(layout):
-    """(tube, node at the joint, receiver) for every mitred joint (PRD 6.3)."""
+    """(tube, node at the joint, receiver) for every mitered joint (PRD 6.3)."""
     stays = "seat_tube" if layout == "diamond" else "top_tube"
     return [("seat_tube", "bb", "bb_shell"), ("down_tube", "bb", "bb_shell"),
             ("chainstay_l", "cs_bb_l", "bb_shell"), ("chainstay_r", "cs_bb_r", "bb_shell"),
@@ -349,7 +349,7 @@ def _model(layout, **changes):
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
 @pytest.mark.parametrize("joint", range(11), ids=lambda i: _joints("diamond")[i][0] + "@"
                          + _joints("diamond")[i][1])
-def test_mitre(layout, joint):
+def test_miter(layout, joint):
     """PRD 6.3, 3D conventions: each listed tube end is cut by its receiver's outer solid
     (the BB shell, head tube, seat tube, the top tube for Hellenic seat stays, the crown box
     for the fork blades). Around the tube, the last mid-wall point inside the receiver
@@ -381,7 +381,7 @@ def test_mitre(layout, joint):
 def test_seat_stay_top_capped(layout, stay):
     """PRD 6.3, 3D conventions: seat stay tops are capped: the bore stops one wall
     thickness short of the top node. Half a wall in from the top end, halfway out from the
-    centre on the side away from the receiver (outside it by MARGIN, so not mitred away),
+    center on the side away from the receiver (outside it by MARGIN, so not mitered away),
     there is material where an open tube has its bore; one wall plus 1 mm in, the bore is
     there again."""
     frame, values, parts = _model(layout)
@@ -418,7 +418,7 @@ def test_seat_stay_dropout_end_open(layout, stay):
 # ss_cap_angle in the stay's side-view plane, toward level for a positive angle. The stay
 # is cut by it, and its bore stops one wall thickness short of it, measured normal to it.
 # A butted stay ends square at its top node, with its bore open. Either way the stay is
-# mitred to the tube it joins. The stays' positions come from the solver (ss_overlap).
+# mitered to the tube it joins. The stays' positions come from the solver (ss_overlap).
 
 STAYS = ("seat_stay_l", "seat_stay_r")
 STAYS_JOIN = {"diamond": "seat_tube", "hellenic": "top_tube"}  # the tube the stays join
@@ -544,7 +544,7 @@ ORACLE_TIP_12_MINUS_30 = 491.1157
 @pytest.mark.parametrize("stay", STAYS)
 def test_cap_tip_inside_the_tube(stay):
     """FR-5a: at ss_overlap 12 and a cap angle of -30 degrees the tilted cap's far edge is
-    inside the seat tube, so the mitre cuts it back: the length to tip falls short of the
+    inside the seat tube, so the miter cuts it back: the length to tip falls short of the
     clear-edge value L + (OD/2) tan 30 by more than 0.1 mm. The stay's farthest material
     along its axis from its dropout end, read from the solid's mesh, is the oracle's
     ORACLE_TIP_12_MINUS_30 and the length to tip (seat_stay_tip), each within 0.01 mm. That
@@ -566,7 +566,7 @@ def test_mesh_tip_whole_end_inside(layout, angle, stay):
     """FR-5a, PRD 6.3 3D conventions: the 48-facet mesh puts a stay's tip within about
     0.35 mm of the exact length to tip when its whole end lies inside the tube it joins
     (measured: 0.07 mm short to 0.32 mm past). At ss_overlap 16 (the stay's OD, full
-    overlap) the mitre sets the tip, short of the clear-edge value L + (OD/2) tan|a|. The
+    overlap) the miter sets the tip, short of the clear-edge value L + (OD/2) tan|a|. The
     tip read from the mesh, less the length to tip (seat_stay_tip), is within 0.35 mm
     either way: capped at 0 it is about 0.32 mm past (diamond) and 0.30 mm past
     (Hellenic); Hellenic at +45 degrees is the measured short end, about 0.07 mm short."""
@@ -698,11 +698,11 @@ def test_one_check_for_style_and_cap():
                          ids=["overhang", "default", "inside"])
 def test_chainstays_clear_of_bb_shell_ends(inset, reaches):
     """PRD 6.3, 3D conventions; FR-5: no chainstay material lies within the BB shell radius
-    beyond the shell's end faces (the visible defect of unmitred chainstays). What keeps
+    beyond the shell's end faces (the visible defect of unmitered chainstays). What keeps
     that region clear depends on the chainstay inset at the shell face (FR-5):
     - overhang, cs_inset_bb -3.27 (about the old 48 mm spacing at the BB): the uncut
       chainstay reaches into the region, so the probe grid hits it and the check is not
-      empty; the mitre to the shell's lengthened cylinder clears it;
+      empty; the miter to the shell's lengthened cylinder clears it;
     - the default 0.5 (PRD 5.2) and 5.0: the joint sits inside the face plane, so not even
       the uncut chainstay reaches the region; it is clear by placement, with nothing to
       cut there."""
@@ -725,7 +725,7 @@ def test_chainstays_clear_of_bb_shell_ends(inset, reaches):
 
 def test_overhanging_chainstay_follows_the_shell():
     """FR-5 (3D bullet), PRD 6.3 3D conventions: an overhanging chainstay is shown as
-    mitred, not trimmed: past the shell's face plane its end follows the shell's round, as
+    mitered, not trimmed: past the shell's face plane its end follows the shell's round, as
     brazed. At cs_inset_bb -3.27, mid-wall points of each chainstay near the BB that lie
     past the face plane (by MARGIN) have no material inside the shell's lengthened
     cylinder (by MARGIN) and keep their material just outside it (within 2 mm), so nothing
@@ -758,16 +758,16 @@ def test_overhanging_chainstay_follows_the_shell():
         half = values["bb_shell_width"] / 2
         shell = solids._rod((bb[0], bb[1] - half, bb[2]), (bb[0], bb[1] + half, bb[2]),
                             values["bb_shell_od"], beyond=length)
-        mitred = uncut[name] - shell
-        assert _volume(parts[name]) == pytest.approx(_volume(mitred), rel=1e-6), name
-        assert _volume(mitred) < _volume(uncut[name]) - 1, name  # the mitre does cut
+        mitered = uncut[name] - shell
+        assert _volume(parts[name]) == pytest.approx(_volume(mitered), rel=1e-6), name
+        assert _volume(mitered) < _volume(uncut[name]) - 1, name  # the miter does cut
 
 
 @pytest.mark.parametrize("layout, changes", [
     ("diamond", {}), ("hellenic", {}), ("diamond", {"seat_tube_extension": 200.0})])
-def test_mitre_only_at_joint(layout, changes):
-    """PRD 6.3, 3D conventions: a mitre removes only what lies inside its receiver: every
-    mid-wall point of a mitred tube outside all its receivers (by MARGIN) keeps its
+def test_miter_only_at_joint(layout, changes):
+    """PRD 6.3, 3D conventions: a miter removes only what lies inside its receiver: every
+    mid-wall point of a mitered tube outside all its receivers (by MARGIN) keeps its
     material along the whole tube, e.g. the top tube past the seat tube and its extension
     (also with a 200 mm extension, so the seat tube runs far above the joint)."""
     frame, values, parts = _model(layout, **PLATES, **changes)
@@ -786,7 +786,7 @@ def test_mitre_only_at_joint(layout, changes):
 
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
 def test_export_defaults(layout, tmp_path):
-    """FR-12, PRD 6.3: the mitred default frame of each layout writes an STL that passes
+    """FR-12, PRD 6.3: the mitered default frame of each layout writes an STL that passes
     the STL check."""
     _, values, _ = _model(layout)
     path = tmp_path / f"{layout}.stl"
@@ -938,7 +938,7 @@ def _plate_point(values, end, sign, x, z):
 
 
 def _slot_frame(frame, end, style):
-    """(closed-end centre, unit direction along the slot) in (x, z), from the core's
+    """(closed-end center, unit direction along the slot) in (x, z), from the core's
     constants (sabcad.dropouts.slot_segment)."""
     closed, _ = slot_segment(end, style, frame)
     return closed, direction(SLOTS[end, style][1])
@@ -960,7 +960,7 @@ def test_plate_faces(end, style):
 
 @pytest.mark.parametrize("end, style", TANG_STYLES)
 def test_slot_open(end, style):
-    """FR-11: the axle slot's centre line is empty from its closed-end centre to 30 mm out;
+    """FR-11: the axle slot's center line is empty from its closed-end center to 30 mm out;
     with `track` it is empty 9 mm each side of the axle along it (the axle sits at
     mid-travel), on both plates."""
     frame, values, parts = _styled("diamond", end, style)
@@ -978,7 +978,7 @@ def test_slot_open(end, style):
 @pytest.mark.parametrize("end, style", TANG_STYLES)
 def test_material_beside_slot(end, style):
     """FR-11: the slot is its width wide and no wider: 8 mm along it from its closed-end
-    centre, 1.5 mm past each edge, the plate is solid."""
+    center, 1.5 mm past each edge, the plate is solid."""
     frame, values, parts = _styled("diamond", end, style)
     (cx, cz), (dx, dz) = _slot_frame(frame, end, style)
     across = SLOTS[end, style][0] / 2 + 1.5
@@ -993,7 +993,7 @@ def test_material_beside_slot(end, style):
 def test_hanger_right_only(style):
     """FR-11: the derailleur hanger is on the right (drive side, -y) rear plate of
     `vertical_hanger` only. Its eye is 25 mm from the axle, 30 degrees behind straight down:
-    the eye centre is empty (the M10 hole); a ring point 6.5 mm from the eye, away from the
+    the eye center is empty (the M10 hole); a ring point 6.5 mm from the eye, away from the
     axle, is solid (boss radius 8); a neck point 15 mm from the axle toward the eye is
     solid. The ring point is empty on the left plate, and on the right plate with
     `vertical` or `track`."""
@@ -1069,21 +1069,21 @@ def _plate_on_cylinder(frame, values, parts, name):
 @pytest.mark.parametrize("end, style", TANG_STYLES)
 def test_plate_carries_tang(end, style):
     """FR-11: the plate reaches into each cut-back stay or blade: at mid-thickness the plate
-    is solid at the tang's centre (the side projection of the tube end) and half a tang
+    is solid at the tang's center (the side projection of the tube end) and half a tang
     radius from it toward the dropout node, on both plates, so a plate that dropped its tang
     would leave the tube end unsupported."""
     frame, values, parts = _styled("diamond", end, style)
     old = values["rear_old"] if end == "rear" else values["front_old"]
     for name in TANG_TUBES_OF[end]:
         node, axis, _ = _tube_axis(frame, name)
-        centre = tube_end(frame, name)
+        center = tube_end(frame, name)
         radius = tang_radius(frame, name, old=old, thickness=values["dropout_thickness"])
         run = math.hypot(axis[0], axis[2])
         toward = (-axis[0] / run, -axis[2] / run)  # in the side plane, toward the node
         sign = 1 if name.endswith("_l") else -1
         plate = parts[f"dropout_{end}_{name[-1]}"]
         for back in (0.0, radius / 2):
-            x, z = centre[0] + back * toward[0], centre[2] + back * toward[1]
+            x, z = center[0] + back * toward[0], center[2] + back * toward[1]
             assert plate.inside(_plate_point(values, end, sign, x, z)), (name, back)
 
 
@@ -1185,7 +1185,7 @@ def test_drawn_outline_matches_3d(style):
             assert isinstance(item, Circle)
             for k in range(8):
                 n = (math.cos(2 * math.pi * k / 8), math.sin(2 * math.pi * k / 8))
-                p = (item.centre[0] + item.r * n[0], item.centre[1] + item.r * n[1])
+                p = (item.center[0] + item.r * n[0], item.center[1] + item.r * n[1])
                 assert sum(sides(p, n)) == 1, (style, "eye", k)
                 samples += 1
     assert samples >= 12  # not vacuous: the plate style's four edges, 3 samples each, at least

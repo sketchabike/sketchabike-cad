@@ -1,18 +1,18 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""Seat stay tops (FR-5a): the stays' centre spacing at the top, derived from their overlap
+"""Seat stay tops (FR-5a): the stays' center spacing at the top, derived from their overlap
 on the tube they join; the two design warnings; and a stay's length to its tip.
 
 Geometry (PRD 5.1, 3D conventions): x forward, y left, z up; mm. A seat stay is a round bar
-of its OD on its centre line, from its dropout end to its top node. Its top end is
+of its OD on its center line, from its dropout end to its top node. Its top end is
 - capped: cut by the cap plane through the top node. At cap angle 0 the plane is square to
   the stay; the angle turns it in the stay's side-view plane (the plane holding the stay's
   axis and the vertical), toward level when positive. The body reaches past the node as far
   as the plane needs;
 - butted: square at the top node, whatever the cap angle.
 
-Either way it is mitred: the material inside the receiving tube's outer cylinder (unbounded
+Either way it is mitered: the material inside the receiving tube's outer cylinder (unbounded
 along its axis, as the 3D model's lengthened cutter) is removed.
 
 The length to tip is the largest distance along the stay's axis, from its dropout end, of
@@ -28,7 +28,7 @@ enters the cylinder.
 Around the stay that gives a function of the surface line's angle. Its largest value is
 found among: samples at every half degree; the end's rim at its farthest point, which is
 exact; the rim's crossings of the receiving cylinder, by bisection; and the peaks of the
-mitre's edge, by golden-section search. Each is a point of material left, so the largest is
+miter's edge, by golden-section search. Each is a point of material left, so the largest is
 the tip. The crossings and peaks are found to 1e-12 rad, which is well within 1e-4 mm.
 """
 
@@ -44,7 +44,7 @@ TOUCH_TOLERANCE = 1e-9  # mm: stays whose crossing is within this of zero touch
 # mm: an overlap within this of the stay diameter is full (float noise: inputs have two
 # decimals, so a real shortfall is at least 0.01).
 FULL_TOLERANCE = 1e-9
-# Degrees: a stay closer than this to parallel to the tube it joins has no defined mitre or
+# Degrees: a stay closer than this to parallel to the tube it joins has no defined miter or
 # tip (FR-5a), and is refused.
 PARALLEL_LIMIT_DEG = 1.0
 
@@ -70,8 +70,8 @@ class TipUndefined(ValueError):
 
 
 def top_spacing(receiving_od: float, stay_od: float, overlap: float) -> float:
-    """The stays' centre spacing at the top (mm): receiving tube OD + stay OD - 2 overlap.
-    Zero or below when the stays reach the centre line or pass it; returned as it is."""
+    """The stays' center spacing at the top (mm): receiving tube OD + stay OD - 2 overlap.
+    Zero or below when the stays reach the center line or pass it; returned as it is."""
     return receiving_od + stay_od - 2 * overlap
 
 
@@ -188,7 +188,7 @@ def length_to_tip(*, dropout_end: Vec3, top_node: Vec3, stay_od: float, style: s
     if a < math.sin(math.radians(PARALLEL_LIMIT_DEG)) ** 2:
         raise TipUndefined(TipCause.NEAR_PARALLEL,
                            f"The seat stay is within {PARALLEL_LIMIT_DEG:g} degree of parallel "
-                           f"to the tube it joins, so its mitre and tip are not defined.")
+                           f"to the tube it joins, so its miter and tip are not defined.")
     from_axis = across(_sub(dropout_end, start))
     radius_squared = (receiving_od / 2) ** 2
 
@@ -213,7 +213,7 @@ def length_to_tip(*, dropout_end: Vec3, top_node: Vec3, stay_od: float, style: s
         tip, inside, entry = surface_line(angle)
         return entry if inside else tip
 
-    def mitre(angle: float) -> float:
+    def miter(angle: float) -> float:
         """Where the line at `angle` enters the cylinder, if its end is inside; else -inf."""
         _, inside, entry = surface_line(angle)
         return entry if inside else -math.inf
@@ -221,7 +221,7 @@ def length_to_tip(*, dropout_end: Vec3, top_node: Vec3, stay_od: float, style: s
     step = 2 * math.pi / _ANGLE_SAMPLES
     angles = [k * step for k in range(_ANGLE_SAMPLES)]
     inside = [surface_line(angle)[1] for angle in angles]
-    mitres = [mitre(angle) for angle in angles]
+    miters = [miter(angle) for angle in angles]
     # The rim's farthest point is at -up for a positive cap angle, at up for a negative one,
     # and anywhere on a square end.
     found = [reach(angle) for angle in angles] + [reach(math.pi if shift > 0 else 0.0)]
@@ -236,8 +236,8 @@ def length_to_tip(*, dropout_end: Vec3, top_node: Vec3, stay_od: float, style: s
                 else:
                     high = middle
             found += [reach(low), reach(high)]
-        if mitres[k] > -math.inf and mitres[k] >= max(mitres[k - 1], mitres[after]):
-            found.append(reach(golden_argmax(mitre, angles[k] - step, angles[k] + step)))
+        if miters[k] > -math.inf and miters[k] >= max(miters[k - 1], miters[after]):
+            found.append(reach(golden_argmax(miter, angles[k] - step, angles[k] + step)))
     return max(found)
 
 

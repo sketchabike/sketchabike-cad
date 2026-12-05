@@ -18,13 +18,13 @@ from sabcad.model import Frame
 from sabcad.pdf.page import TitleBlock, cutlist_page, layout_page, overview_page
 from sabcad.pdf.writer import render_pdf
 
-# The note on pages 2 and 3 (FR-20): the stays are drawn to the axle centre.
-STAY_NOTE = ("Stays are drawn centre to centre to the axle; cut them to fit the dropout "
+# The note on pages 2 and 3 (FR-20): the stays are drawn to the axle center.
+STAY_NOTE = ("Stays are drawn center to center to the axle; cut them to fit the dropout "
              "(see the dropout view, page 3).")
 
 # The note under the cut list on page 4 (FR-35), and its columns of numbers, right-aligned.
-CUTLIST_NOTE = ("Lengths along the tube's centre line; no cutting allowance. Long point: the "
-                "farthest point of a mitred end.")
+CUTLIST_NOTE = ("Lengths along the tube's center line; no cutting allowance. Long point: the "
+                "farthest point of a mitered end.")
 CUTLIST_NUMBERS = {HEADER.index(h) for h in ("Qty", "C-C (mm)", "Cut length (mm)", "Twist (deg)")}
 
 # The PDF's Helvetica (WinAnsi) has no arrow, so a tapered size's "→" is drawn as "->" (the
@@ -39,7 +39,7 @@ NUMBER_LABELS = {
     "top_tube_slope": "TT slope (°)",
     "seat_tube_ctc": "Seat tube c-c",
     "down_tube_length": "Down tube length",
-    "front_center": "Front centre",
+    "front_center": "Front center",
     "wheelbase": "Wheelbase",
     "trail": "Trail",
     "bb_height": "BB height",
@@ -70,7 +70,7 @@ DRAWN_ONLY = ("seat_stay_tip", *(f"chord_length:{tube}_{side}"
 
 
 def title_numbers(numbers: dict[str, float]) -> dict[str, float]:
-    """Every derived number, labelled, as the page's numbers table lists them. A right-side tube
+    """Every derived number, labeled, as the page's numbers table lists them. A right-side tube
     length is left out when it equals its left-side mirror (PRD 5.4), and so is a number
     in REPEATS or DRAWN_ONLY; a number without a label keeps its key as label."""
     out = {}

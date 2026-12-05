@@ -5,14 +5,14 @@
 and page 1, the overview, at 1:N (FR-17).
 
 Model (x, z) maps to drawing (x, y); y (left/right) is dropped. Drawn, all at 1:1:
-- centre lines (style centre) of the four main tubes, one chainstay, one seat stay and
+- center lines (style center) of the four main tubes, one chainstay, one seat stay and
   one fork blade in projection (left and right coincide), and the steering axis from the
   rake foot point up through the head tube to the steerer top;
 - outlines (style outline): each tube's two edges at +-OD/2, trimmed where it meets the
   tube or BB shell it joins; head tube, seat tube top and steerer top capped; the BB shell
   as a circle of its OD; stays and blades run to the axle (dropouts are not drawn);
 - axle marks at both axles; no wheels (FR-4);
-- the FR-18 dimensions and angles, labelled with values measured from the solved frame:
+- the FR-18 dimensions and angles, labeled with values measured from the solved frame:
   lengths "<value>mm" (named only for Stack, Reach and WB), angles "<value>°". Labels are
   laid out for the text size asked for: FR-21's 3.5 mm on the 1:1 page, 3 x N mm for the
   overview, which is then scaled to 1:N so its text is 3 mm on the paper (FR-17). Gaps,
@@ -20,7 +20,7 @@ Model (x, z) maps to drawing (x, y); y (left/right) is dropped. Drawn, all at 1:
 - dimension and extension lines broken where they would pass behind another dimension's
   label (FR-18, dims.break_dim_lines).
 
-Every group is a marked-content sequence: Centre<Tube>, Outline<Tube>, SteeringAxis,
+Every group is a marked-content sequence: Center<Tube>, Outline<Tube>, SteeringAxis,
 Axle<Name>, Dim<Name>, so the PDF can be checked item by item.
 """
 
@@ -91,7 +91,7 @@ def _tag(name: str) -> str:
 
 
 class _Body:
-    """A tube in the side view: centre line a->b and radius r. A tapered tube has a
+    """A tube in the side view: center line a->b and radius r. A tapered tube has a
     `profile`, (distance from a, radius) pairs from 0 to its length, straight between
     them; its `r` is then its largest radius, which is what clearances are measured from."""
 
@@ -110,7 +110,7 @@ class _Body:
         self.n = (-self.u[1], self.u[0])
 
     def r_at(self, d: float) -> float:
-        """The radius a distance d along the centre line from a."""
+        """The radius a distance d along the center line from a."""
         if not self.profile:
             return self.r
         for (d0, r0), (d1, r1) in zip(self.profile, self.profile[1:]):
@@ -129,7 +129,7 @@ class _Body:
 
     def edge_points(self, side: int, t0: float | None = None,
                     t1: float | None = None) -> list[tuple[float, Point]]:
-        """The edge as (distance along the centre line, point) pairs, from t0 (default 0) to
+        """The edge as (distance along the center line, point) pairs, from t0 (default 0) to
         t1 (default the length), with a point wherever the profile bends between them."""
         t0, t1 = 0.0 if t0 is None else t0, self.length if t1 is None else t1
         inner = [d for d, _ in (self.profile or ()) if t0 + 1e-9 < d < t1 - 1e-9]
@@ -143,7 +143,7 @@ class _Body:
         return [(d, point(d)) for d in [t0, *inner, t1]]
 
     def side_of(self, p: Point) -> int:
-        """+1 if p is left of the centre line, else -1."""
+        """+1 if p is left of the center line, else -1."""
         return 1 if (p[0] - self.a[0]) * self.n[0] + (p[1] - self.a[1]) * self.n[1] > 0 else -1
 
     @property
@@ -151,17 +151,17 @@ class _Body:
         """How far the tube reaches from the line through its ends: its radius, when straight."""
         return self.r
 
-    def centre_items(self) -> list:
-        """The centre line, as a drawing item."""
-        return [Line(self.a, self.b, "centre")]
+    def center_items(self) -> list:
+        """The center line, as a drawing item."""
+        return [Line(self.a, self.b, "center")]
 
 
 class _Curved(_Body):
-    """A bent tube in a view: its centre line, projected, as samples (distance along the
+    """A bent tube in a view: its center line, projected, as samples (distance along the
     tube from `a`, point, unit tangent) a degree of turn apart at most, and a sample at every
-    bend of the profile. Its edges are the centre line offset by the radius there along the
+    bend of the profile. Its edges are the center line offset by the radius there along the
     normal (a tube's silhouette is exactly that: a bent tube is the envelope of spheres on
-    its centre line), as polylines through the same samples. Distances are developed (true)
+    its center line), as polylines through the same samples. Distances are developed (true)
     lengths, so a profile of a bent tube is in developed distance; `length` is the developed
     length. A projected arc is not a circle unless its plane faces the view, so arcs are
     always sampled, never drawn as Arc primitives."""
@@ -231,15 +231,15 @@ class _Curved(_Body):
                 + [(d, p) for d, p in full if t0 + 1e-9 < d < t1 - 1e-9]
                 + [(t1, _along(full, t1))])
 
-    def centre_points(self, t0: float | None = None, t1: float | None = None) -> list[Point]:
-        """The centre line from distance t0 (default 0) to t1 (default the length)."""
+    def center_points(self, t0: float | None = None, t1: float | None = None) -> list[Point]:
+        """The center line from distance t0 (default 0) to t1 (default the length)."""
         t0, t1 = 0.0 if t0 is None else t0, self.length if t1 is None else t1
         full = [(d, p) for d, p, _ in self.samples]
         return ([_along(full, t0)] + [p for d, p in full if t0 + 1e-9 < d < t1 - 1e-9]
                 + [_along(full, t1)])
 
     def distance_at(self, run: float) -> float:
-        """The distance along the tube where its drawn centre line has run `run` (or all of
+        """The distance along the tube where its drawn center line has run `run` (or all of
         it, if shorter) from `a`."""
         total = 0.0
         for (d0, p, _), (d1, q, _) in zip(self.samples, self.samples[1:]):
@@ -259,8 +259,8 @@ class _Curved(_Body):
                                        + (p[1] - self.a[1]) * self.n[1]))
         return reach
 
-    def centre_items(self) -> list:
-        return [Polyline([p for _, p, _ in self.samples], "centre")]
+    def center_items(self) -> list:
+        return [Polyline([p for _, p, _ in self.samples], "center")]
 
 
 def _along(points: list[tuple[float, Point]], d: float) -> Point:
@@ -277,7 +277,7 @@ def _tube_body(frame: Frame, tube, a: Point, b: Point, f0: float = 0.0,
                project=None, origin: Point = (0.0, 0.0)) -> _Body:
     """The tube drawn from a to b, its projection of the part f0..f1 of the tube (the
     fractions of sabcad.tapers.outline_profile), with its profile when it tapers. A bent tube
-    (when `curved`) is drawn along its centre line seen along the axis not in `axes` (0, 2:
+    (when `curved`) is drawn along its center line seen along the axis not in `axes` (0, 2:
     the side, 0, 1: the plan), from a (its far node) to b (its dropout node); else, or when
     not `curved`, along the line from a to b, with its profile along its developed length.
     Given `project` (a linear map of a 3D point or direction to 2D, moved by -`origin`), it
@@ -314,7 +314,7 @@ def _wrap_body(frame: Frame, tube, axes: tuple[int, int], project=None,
 
 def _wrap_cap(body: _Curved) -> Polyline:
     """The front of a wrap's ring seen from the side, where the tube turns back: its end-on
-    section, a half circle of the tube's radius round the end of the centre line, on the side
+    section, a half circle of the tube's radius round the end of the center line, on the side
     away from the rest of the tube."""
     (_, tip, (tx, ty)) = body.samples[0]  # the far end's tangent points back into the tube
     bulge = math.degrees(math.atan2(-ty, -tx))
@@ -376,9 +376,9 @@ def _t_on_body_edge(p0: Point, u: Point, receiver: _Body, toward: Point) -> floa
     return ((q[0] - p0[0]) * receiver.n[0] + (q[1] - p0[1]) * receiver.n[1]) / denom
 
 
-def _t_leaving_circle(p0: Point, u: Point, centre: Point, r: float) -> float | None:
+def _t_leaving_circle(p0: Point, u: Point, center: Point, r: float) -> float | None:
     """Largest t where p0 + t u crosses the circle (leaving it)."""
-    w = (centre[0] - p0[0], centre[1] - p0[1])
+    w = (center[0] - p0[0], center[1] - p0[1])
     along = w[0] * u[0] + w[1] * u[1]
     perp2 = w[0] ** 2 + w[1] ** 2 - along ** 2
     if perp2 >= r * r:
@@ -397,8 +397,8 @@ def _trim(body: _Body, side: int, start, end) -> tuple[Point, Point]:
             return None
         if isinstance(receiver, _Body):
             return _t_on_body_edge(p0, u, receiver, toward)
-        centre, r = receiver
-        return _t_leaving_circle(p0, u, centre, r)
+        center, r = receiver
+        return _t_leaving_circle(p0, u, center, r)
 
     t = hit(start, body.b)
     if t is not None and 0 <= t < length:
@@ -430,10 +430,10 @@ def _receiver_line(receiver: _Body, toward: Point) -> list[Point]:
     return [first, pts[0], *pts[1:-1], pts[-1], last] if len(pts) > 1 else pts
 
 
-def _circle_ts(p: Point, q: Point, centre: Point, r: float) -> list[float]:
+def _circle_ts(p: Point, q: Point, center: Point, r: float) -> list[float]:
     """The fractions of the segment p -> q where it crosses the circle."""
     dx, dy = q[0] - p[0], q[1] - p[1]
-    wx, wy = p[0] - centre[0], p[1] - centre[1]
+    wx, wy = p[0] - center[0], p[1] - center[1]
     a, b, c = dx * dx + dy * dy, 2 * (wx * dx + wy * dy), wx * wx + wy * wy - r * r
     disc = b * b - 4 * a * c
     if a == 0 or disc < 0:
@@ -542,13 +542,13 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
     wrapped = bool(tubes["seat_stay_l"].wrap_radius)  # one tube, drawn to the ring's front
 
     items: list = []
-    # Centre lines (FR-18, FR-22): full node-to-node lengths.
+    # Center lines (FR-18, FR-22): full node-to-node lengths.
     for name, b in (("top_tube", tt), ("down_tube", dt), ("seat_tube", st), ("head_tube", ht),
                     ("chainstay_l", cs), ("seat_stay_l", ss), ("fork_blade_l", fb)):
-        items.append(Marked("Centre" + _tag(name), b.centre_items()))
+        items.append(Marked("Center" + _tag(name), b.center_items()))
 
     # Steering axis: rake foot point -> crown race -> head tube bottom; head tube top ->
-    # steerer top. The head tube's own centre line fills the gap (no overlapping dashes).
+    # steerer top. The head tube's own center line fills the gap (no overlapping dashes).
     axis_up = _unit_between(n["crown_race"], n["head_tube_top"])
     fwd = (axis_up[1], -axis_up[0])  # perpendicular, pointing forward
     fa = n["front_axle"]
@@ -556,9 +556,9 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
     foot = (fa[0] - rake * fwd[0], fa[1] - rake * fwd[1])
     lower = [foot, n["crown_race"]] + ([n["head_tube_bottom"]]
                                        if n["head_tube_bottom"] != n["crown_race"] else [])
-    axis = [Polyline(lower, "centre")]
+    axis = [Polyline(lower, "center")]
     if n["steerer_top"] != n["head_tube_top"]:
-        axis.append(Line(n["head_tube_top"], n["steerer_top"], "centre"))
+        axis.append(Line(n["head_tube_top"], n["steerer_top"], "center"))
     items.append(Marked("SteeringAxis", axis))
 
     # Outlines (FR-18): edges at +-OD/2, trimmed at the joint they butt against.
@@ -644,7 +644,7 @@ def _chainstay_dim(ra: Point, bb: Point, r: float, size: float) -> list:
 
 def _dimensions(geometry: list, n: dict, num: dict, foot: Point, rake: float, fwd: Point,
                 radius: dict, size: float, wrapped: bool = False) -> list:
-    """FR-18 dimensions and angles, labelled in text of `size`; `radius` holds the radii
+    """FR-18 dimensions and angles, labeled in text of `size`; `radius` holds the radii
     of the tubes whose dimension labels sit beside them. Local ones first; stack, reach and
     wheelbase then go outside the bounding box of everything drawn so far. The top tube's goes
     clear of a wrap-around seat stay's ring too (`wrapped`), which may stand above the top tube."""

@@ -3,7 +3,7 @@
 
 """The stay note under the Side, Chainstays and Seat stays drawings (PRD FR-28, FR-30).
 
-The page says, in one plain line under the drawing, that the stays are drawn centre to centre
+The page says, in one plain line under the drawing, that the stays are drawn center to center
 to the axle. It shows on the Side, Chainstays and Seat stays tabs, not on the 3D tab, with every dropout style.
 Every test clicks and types in the built page, as a person would.
 """
@@ -21,12 +21,12 @@ from sabcad.params import defaults
 pytestmark = pytest.mark.web
 
 DRAWING_TABS = ("#tab-side", "#tab-chainstays", "#tab-seatstays")
-NOTE = ("Stays are drawn centre to centre to the axle; cut them to fit the dropout "
+NOTE = ("Stays are drawn center to center to the axle; cut them to fit the dropout "
         "(see the dropout view).")
 INSET = "Chainstay inset at BB shell face (mm)"
 OVERHANG = {**defaults(), "cs_inset_bb": -3.27}
 BOX = "(e) => { const r = e.getBoundingClientRect(); return {top: r.top, bottom: r.bottom}; }"
-COLOUR = "(e) => getComputedStyle(e).color"
+COLOR = "(e) => getComputedStyle(e).color"
 
 
 def test_stay_note_text(page, site):
@@ -48,7 +48,7 @@ def test_stay_note_text(page, site):
 
 def test_stay_note_under_drawing(page, site):
     """FR-28: the note sits directly under the drawing, after #views and before #warnings,
-    also with a warning showing and with the guide open; its colour is not the warnings'."""
+    also with a warning showing and with the guide open; its color is not the warnings'."""
     page.set_viewport_size({"width": 1280, "height": 800})
     open_ready(page, site)
     note, views, warnings = (page.locator(s) for s in ("#stay-note", "#views", "#warnings"))
@@ -66,7 +66,7 @@ def test_stay_note_under_drawing(page, site):
             n, v, w = (e.evaluate(BOX) for e in (note, views, warnings))
             assert n["top"] >= v["bottom"]
             assert n["bottom"] <= w["top"]
-            assert note.evaluate(COLOUR) != warnings.evaluate(COLOUR)
+            assert note.evaluate(COLOR) != warnings.evaluate(COLOR)
         if tab == "#tab-side":
             screenshot(page, "stay-note-warnings")
         page.click("#close-guide")
@@ -99,7 +99,7 @@ def test_labels_clear_with_note(page, site):
 def test_stay_note_after_load_and_while_invalid(page, site, tmp_path):
     """FR-28: the note is page text, not part of the drawing. After a design file loads it
     shows on Side, Chainstays and Seat stays with the same text; while the input is invalid (the drawing is
-    greyed, its problems showing) it stays visible and unchanged."""
+    grayed, its problems showing) it stays visible and unchanged."""
     values = {**defaults(), "head_angle": 71.0}
     design = tmp_path / "loaded.sabcad.json"
     design.write_text(to_json(values), encoding="utf-8")

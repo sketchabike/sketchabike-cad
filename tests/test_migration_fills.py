@@ -138,8 +138,8 @@ def test_headline_numbers_are_those_of_the_straight_defaults():
 
 def _torus_clearance(frame, name, width, wheel_radius=340.0):
     """The least gap between a stay's surface and a tire of `width`, by the torus method: the
-    tire is a torus about the rear axle (axis along y), tube radius width/2, its centre circle
-    of radius R - width/2 in the mid-plane. A centre-line point's distance to the surface is
+    tire is a torus about the rear axle (axis along y), tube radius width/2, its center circle
+    of radius R - width/2 in the mid-plane. A center-line point's distance to the surface is
     hypot(rho - (R - w/2), y) - w/2, rho its distance from the axle axis in x-z; the gap is
     that minus the stay's local radius."""
     ax = frame.nodes["rear_axle"]

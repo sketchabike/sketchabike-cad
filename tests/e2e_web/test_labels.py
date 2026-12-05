@@ -153,7 +153,7 @@ def assert_readable_at_whole_view(svg) -> float:
 
 def zoom_in(page, svg, until_px: float, about: str | None = None) -> list[dict]:
     """Wheel-zoom in until the labels' true size is at least `until_px`; return the labels
-    then. The zoom is about the label starting with `about`, or the drawing's centre."""
+    then. The zoom is about the label starting with `about`, or the drawing's center."""
     area = (svg.locator("text", has_text=re.compile(f"^{re.escape(about)}")).bounding_box()
             if about else svg.bounding_box())
     page.mouse.move(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)

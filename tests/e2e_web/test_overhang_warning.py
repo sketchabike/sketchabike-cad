@@ -30,7 +30,7 @@ STALE = re.compile(r"\bstale\b")
 def test_overhang_note_shows_and_clears(page, site):
     """FR-5, FR-28: an inset of -3.27 is valid but warned. The page shows the core's warning
     line, "Warning: <message>", in an amber status note by the drawing, and the drawing
-    stays live: not greyed, the downloads enabled, and the numbers the core's for those
+    stays live: not grayed, the downloads enabled, and the numbers the core's for those
     values (the derived spacing at the BB, 48.0). A reply without warnings clears the note:
     one with problems (Head tube angle 95), and a valid one (inset 0.5)."""
     page.set_viewport_size({"width": 1280, "height": 800})

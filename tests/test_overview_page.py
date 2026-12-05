@@ -71,10 +71,10 @@ OUT = Path(__file__).resolve().parent.parent / "tmp" / "test-output"
 
 A4 = (297.0, 210.0)  # FR-17: landscape A4, mm
 TEXT = 3.0  # FR-17: text height on page 1, mm
-WIDTH_PT = {"outline": 0.35 * PT, "centre": 0.25 * PT, "dim": 0.18 * PT,
+WIDTH_PT = {"outline": 0.35 * PT, "center": 0.25 * PT, "dim": 0.18 * PT,
             "ref": 0.18 * PT}  # FR-21
 HEADING = re.compile(r"Overview - not to scale \(1:(\d+)\)")  # FR-17
-DRAWING = ("Centre", "SteeringAxis", "Outline", "Axle", "Dim")  # side view groups (FR-18)
+DRAWING = ("Center", "SteeringAxis", "Outline", "Axle", "Dim")  # side view groups (FR-18)
 
 # The side page's cases (both layouts, the published frames, range ends), the defaults, and
 # a design with all three warnings, whose title block band is four rows taller (FR-21).
@@ -209,13 +209,13 @@ def test_overview_scale_is_smallest_that_fits(name):
 
 @pytest.mark.parametrize("name", list(CASES))
 def test_overview_drawn_at_its_scale(name):
-    """FR-17: page 1 is drawn at the 1:N its heading states: each main tube's centre line
+    """FR-17: page 1 is drawn at the 1:N its heading states: each main tube's center line
     is its model length divided by N (0.01 mm)."""
     frame, _, streams = _render(name)
     n = _n(streams[0])
     paths = pdf_tools.stroked_paths(streams[0])
-    for tag, key in (("CentreTopTube", "top_tube"), ("CentreDownTube", "down_tube"),
-                     ("CentreSeatTube", "seat_tube"), ("CentreHeadTube", "head_tube")):
+    for tag, key in (("CenterTopTube", "top_tube"), ("CenterDownTube", "down_tube"),
+                     ("CenterSeatTube", "seat_tube"), ("CenterHeadTube", "head_tube")):
         [pts] = [pts for tags, _, _, pts in paths if tag in tags]
         drawn = math.dist(pts[0], pts[-1])
         assert drawn == pytest.approx(frame.numbers["tube_length:" + key] / n, abs=0.01), tag
@@ -253,7 +253,7 @@ def test_overview_labels_hw1():
 @pytest.mark.parametrize("name", list(CASES))
 def test_overview_dimension_text_along_line(name):
     """FR-18 on page 1 ("every page"), FR-17: each linear dimension's 3 mm label runs along
-    its line, upright, centred on it, on the side FR-18 says, its box the label gap clear of
+    its line, upright, centered on it, on the side FR-18 says, its box the label gap clear of
     the line, with the gap and the ticks grown with the text (LABEL_GAP and TICK x 3/3.5 on
     the paper); angle labels are horizontal. All ten linear dimensions are checked."""
     _, _, streams = _render(name)
@@ -262,14 +262,14 @@ def test_overview_dimension_text_along_line(name):
 
 def _style(tags) -> str:
     """The FR-21 style a page 1 path must have: dimensions and axle marks are drawn as
-    dimensions, centre lines and the steering axis as centre lines, the rest (tube
+    dimensions, center lines and the steering axis as center lines, the rest (tube
     outlines, the title block frame and the scale bar) as outlines."""
     if any(t.startswith("RefTire") for t in tags):
         return "ref"
     if any(t.startswith(("Dim", "Axle")) for t in tags):
         return "dim"
-    if any(t.startswith(("Centre", "SteeringAxis")) for t in tags):
-        return "centre"
+    if any(t.startswith(("Center", "SteeringAxis")) for t in tags):
+        return "center"
     return "outline"
 
 
@@ -277,14 +277,14 @@ def _style(tags) -> str:
 def test_overview_text_3mm_and_line_weights(name):
     """FR-17, FR-21: on page 1 every text (drawing labels, heading, title block) is 3 mm on
     the paper, and every stroked path has its FR-21 width on the paper: dimensions 0.18 mm,
-    centre lines 0.25 mm, outlines 0.35 mm, the tire's reference lines 0.18 mm."""
+    center lines 0.25 mm, outlines 0.35 mm, the tire's reference lines 0.18 mm."""
     _, _, streams = _render(name)
     runs = pdf_tools.text_runs(streams[0])
     assert len(runs) > 40  # labels, heading, title block
     for _, text, size, _, _ in runs:
         assert size == pytest.approx(TEXT, abs=1e-4), text
     paths = pdf_tools.stroked_paths(streams[0])
-    assert {_style(tags) for tags, _, _, _ in paths} == {"dim", "centre", "outline", "ref"}
+    assert {_style(tags) for tags, _, _, _ in paths} == {"dim", "center", "outline", "ref"}
     for tags, width, _, _ in paths:
         assert width == pytest.approx(WIDTH_PT[_style(tags)], abs=1e-3), tags
 
@@ -293,7 +293,7 @@ def test_overview_text_3mm_and_line_weights(name):
 def test_overview_text_clear(name):
     """FR-17, FR-18 legibility on page 1, at any N: no text (labels, heading, title block)
     overlaps another, a tube body, or any drawn line (dimension lines are broken behind
-    other labels; outlines and centre lines never are), as on the 1:1 page
+    other labels; outlines and center lines never are), as on the 1:1 page
     (test_side_page.test_text_clear); boxes from the content stream, shrunk 0.2 mm. Every
     text's box lies inside the page's 15 mm margins."""
     frame, _, streams = _render(name)
@@ -394,7 +394,7 @@ def test_every_number_in_the_title_block(name):
 @pytest.mark.parametrize("name", list(CASES))
 def test_overview_scale_bar(name):
     """FR-17, FR-20: page 1's title block has a 100 mm scale bar drawn at 1:N: a straight
-    bar 100/N mm long on the paper (0.01 mm), inside the title block, labelled
+    bar 100/N mm long on the paper (0.01 mm), inside the title block, labeled
     "100 mm at 1:N". The 1:1 ruler and the "Print at 100 %" note are not on page 1."""
     _, path, streams = _render(name)
     n = _n(streams[0])

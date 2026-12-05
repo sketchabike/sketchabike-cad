@@ -9,7 +9,7 @@ physically ends, is `taper_od + (od - taper_od) s / taper_length` up to s = tape
 (`sabcad.dropouts.tube_end`); every other tapered end is its node. The bore is that diameter
 less twice the wall. A tube is straight when `taper_length` is 0 or `taper_od` is `od`. For a
 bent tube (`Tube.bends`, sabcad.curves) s is measured along the developed length of its
-centre line.
+center line.
 """
 
 import math
@@ -58,7 +58,7 @@ def od_at(tube: Tube, d_from_node: float) -> float:
 
 
 def od_along(tube: Tube, s: float, length: float) -> float:
-    """The outside diameter at distance `s` along the centre line of a tube of developed
+    """The outside diameter at distance `s` along the center line of a tube of developed
     length `length`, measured from its dropout node (`tube.end`). A wrap-around seat stay is one
     tube with a dropout end at each end, each tapering from its own: `s` is measured from the
     nearer one."""
@@ -70,7 +70,7 @@ def od_along(tube: Tube, s: float, length: float) -> float:
 
 
 def developed_length(frame: Frame, tube: Tube) -> float:
-    """The length of the tube's centre line between its nodes, along its bends; a wrap-around
+    """The length of the tube's center line between its nodes, along its bends; a wrap-around
     seat stay's, the whole tube's, from one dropout node to the other, through the ring."""
     if not tube.bends and not tube.wrap_radius:
         return math.dist(frame.nodes[tube.start], frame.nodes[tube.end])
@@ -94,7 +94,7 @@ def end_od(values: dict, base: str, end: str) -> float:
 
 
 def od_at_point(nodes: dict, tube: Tube, point) -> float:
-    """The outside diameter where the tube's centre line passes `point`, a point on it: the
+    """The outside diameter where the tube's center line passes `point`, a point on it: the
     profile at `point`'s distance from `taper_node`. For a tube with no tang."""
     if tube.taper_node is None:
         return tube.od
@@ -168,7 +168,7 @@ def outline_profile(frame: Frame, tube: Tube, f0: float = 0.0,
 
 def radii_along(frame: Frame, tube: Tube, start: float, length: float):
     """The radii of the part of the tube that runs from `start` to `start + length` along its
-    centre line from its dropout node, as (distance from the part's far end, radius) pairs where
+    center line from its dropout node, as (distance from the part's far end, radius) pairs where
     the profile bends and at both ends, nearest first; None when the tube is straight. What
     a drawing of a part of a tube (a wrap-around seat stay's half, or its join) scales its
     outline by."""
@@ -185,7 +185,7 @@ def radii_along(frame: Frame, tube: Tube, start: float, length: float):
 
 def physical_length(frame: Frame, tube: Tube) -> float:
     """The tube's length between its physical ends: a stay or blade stops at its tang. A bent
-    tube's is along its centre line."""
+    tube's is along its center line."""
     if tube.wrap_radius:  # a tang at each end
         return developed_length(frame, tube) - 2 * _tang_cut(frame, tube)
     if tube.bends:

@@ -159,13 +159,13 @@ EXPECTED = {
     "bb_shell_width": (68.0, 60, 120, "Tubes"),
     "rear_old": (135, 90, 200, "Rear triangle"),
     "front_old": (100, 90, 200, "Front end"),
-    # FR-5: the chainstay inset at the BB shell face replaces the centre spacing there,
+    # FR-5: the chainstay inset at the BB shell face replaces the center spacing there,
     # which is derived (PRD 5.3, 5.4).
     "cs_inset_bb": (0.5, -20, 30, "Rear triangle"),
     # FR-11: rear O.L.D. + plate thickness, the stay ends on the plate mid-plane
     "cs_spacing_dropout": (141, 60, 200, "Rear triangle"),
     "ss_spacing_dropout": (141, 60, 200, "Rear triangle"),
-    # FR-5a: the seat stays' overlap on the tube they join replaces their centre spacing at
+    # FR-5a: the seat stays' overlap on the tube they join replaces their center spacing at
     # the top, which is derived; the top's style and cap angle.
     "ss_overlap": (8.0, 1, 60, "Rear triangle"),
     "ss_top_style": ("capped", None, None, "Rear triangle"),
@@ -222,7 +222,7 @@ def test_every_default_range_group(name):
 
 def test_chainstay_inset_replaces_spacing_input():
     """FR-5, PRD 5.2: the chainstay inset at the BB shell face is an input, "Chainstay inset
-    at BB shell face" in mm, with a hint giving its sign; the centre spacing at the BB is
+    at BB shell face" in mm, with a hint giving its sign; the center spacing at the BB is
     no longer an input (it is derived, PRD 5.3)."""
     p = params.by_name("cs_inset_bb")
     assert (p.label, p.unit, p.default, p.minimum, p.maximum, p.step, p.group) == (
@@ -263,7 +263,7 @@ def test_seat_stay_top_inputs():
 
 
 def test_top_spacing_is_not_an_input():
-    """FR-5a: the seat stays' centre spacing at the top is derived from the overlap, so it is
+    """FR-5a: the seat stays' center spacing at the top is derived from the overlap, so it is
     no longer an input."""
     with pytest.raises(KeyError):
         params.by_name("ss_spacing_top")

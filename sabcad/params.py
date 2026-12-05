@@ -190,14 +190,14 @@ PARAMS: tuple[Param, ...] = (
         hint="down the seat tube from the top tube joint; negative: up the extension"),
     _mm("hellenic_offset", "Hellenic seat stay offset", 120, 0, 300, "Rear triangle"),
     _mm("rear_old", "Rear O.L.D.", 135, 90, 200, "Rear triangle"),
-    # FR-5, PRD 5.4: the chainstay centre spacing at the BB is derived from this inset.
+    # FR-5, PRD 5.4: the chainstay center spacing at the BB is derived from this inset.
     _mm("cs_inset_bb", "Chainstay inset at BB shell face", 0.5, -20, 30, "Rear triangle",
         hint="positive: inside the shell face; negative: overhang"),
     _mm("cs_spacing_dropout", "Chainstay spacing at dropout", 141, 60, 200,
         "Rear triangle"),
     _mm("ss_spacing_dropout", "Seat stay spacing at dropout", 141, 60, 200,
         "Rear triangle"),
-    # FR-5a: the seat stay tops. The centre spacing at the top is derived from the overlap
+    # FR-5a: the seat stay tops. The center spacing at the top is derived from the overlap
     # (sabcad.stay_tops.top_spacing). The cap angle has its own range, not _deg's.
     _mm("ss_overlap", "Seat stay overlap", 8.0, 1, 60, "Rear triangle",
         hint="sideways overlap of each stay on the tube it joins"),

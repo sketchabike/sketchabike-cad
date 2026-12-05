@@ -37,7 +37,7 @@ PT = 72 / 25.4
 TODAY = "2026-12-01"
 OUT = Path(__file__).resolve().parent.parent / "tmp" / "test-output"
 
-WIDTH_PT = {"outline": 0.35 * PT, "centre": 0.25 * PT, "dim": 0.18 * PT}  # FR-21
+WIDTH_PT = {"outline": 0.35 * PT, "center": 0.25 * PT, "dim": 0.18 * PT}  # FR-21
 
 
 def _published_values(ref):
@@ -94,8 +94,8 @@ def _tagged(stream, tag):
 
 
 def _bb_on_page(stream):
-    """The BB centre on the page: the lower end of the seat tube centre line."""
-    [(_, _, _, pts)] = _tagged(stream, "CentreSeatTube")
+    """The BB center on the page: the lower end of the seat tube center line."""
+    [(_, _, _, pts)] = _tagged(stream, "CenterSeatTube")
     return min(pts, key=lambda p: p[1])
 
 
@@ -104,7 +104,7 @@ def _length(pts):
 
 
 def _circles(stream):
-    """(centre, radius) of every closed path whose points are all equidistant."""
+    """(center, radius) of every closed path whose points are all equidistant."""
     found = []
     for _, _, closed, pts in _paths(stream):
         if not closed or len(pts) < 12:
@@ -133,7 +133,7 @@ BOX = (-0.25, 1.0)  # a label's box, in text heights about its baseline (FR-21 t
 
 
 def _label_box(t: Text):
-    """The label's rotated box, from its fields: centred on its anchor along the baseline."""
+    """The label's rotated box, from its fields: centered on its anchor along the baseline."""
     assert t.anchor == "middle"
     w = text_width(t.text, t.size)
     c, s = math.cos(math.radians(t.angle_deg)), math.sin(math.radians(t.angle_deg))
@@ -141,7 +141,7 @@ def _label_box(t: Text):
     return pdf_tools.run_quad(start, t.angle_deg, w, t.size)
 
 
-def _centre(quad):
+def _center(quad):
     return (sum(p[0] for p in quad) / 4, sum(p[1] for p in quad) / 4)
 
 
@@ -198,7 +198,7 @@ ALONG_CASES = {
 def test_linear_dim_text_along_line(case):
     """FR-18 dimension text and placement: the text runs along the dimension line at its
     angle turned upright, in (-90, 90] degrees (a vertical dimension has vertical text); its
-    box centre lies on the line's perpendicular bisector, LABEL_GAP + half the box height
+    box center lies on the line's perpendicular bisector, LABEL_GAP + half the box height
     from the line (0.05 mm), on the side the text's top faces, unless the label is longer
     than the span and that side is the feature's: then on the other side."""
     a, b, offset, direction, text, A, B, angle, above = ALONG_CASES[case]
@@ -212,8 +212,8 @@ def test_linear_dim_text_along_line(case):
     t = math.radians(angle)
     along, up = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
     mid = ((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)
-    centre = _centre(_label_box(label))
-    rel = (centre[0] - mid[0], centre[1] - mid[1])
+    center = _center(_label_box(label))
+    rel = (center[0] - mid[0], center[1] - mid[1])
     assert _dot(rel, along) == pytest.approx(0, abs=0.05)
     height = (BOX[1] - BOX[0]) * label.size
     assert _dot(rel, up) == pytest.approx((1 if above else -1) * (LABEL_GAP + height / 2),
@@ -223,13 +223,13 @@ def test_linear_dim_text_along_line(case):
 @pytest.mark.parametrize("size", [3.5, 7.0])
 def test_along_label_any_size(size):
     """FR-18, FR-17: the placement holds for any text size: a 7 mm label on a horizontal
-    line has its box centre the label gap + half its own box height above the line's
+    line has its box center the label gap + half its own box height above the line's
     middle, the gap growing with the text (LABEL_GAP at 3.5 mm, twice that at 7 mm)."""
     label = along_label((0, 0), (100, 0), (1, 0), (0, 1), "100.0mm", size=size)
     assert label.size == size
-    centre = _centre(_label_box(label))
+    center = _center(_label_box(label))
     gap = LABEL_GAP * size / 3.5
-    assert centre == pytest.approx((50, gap + (BOX[1] - BOX[0]) * size / 2), abs=1e-9)
+    assert center == pytest.approx((50, gap + (BOX[1] - BOX[0]) * size / 2), abs=1e-9)
 
 
 @pytest.mark.parametrize("deg", [math.nextafter(-90.0, 0.0), math.nextafter(90.0, 180.0),
@@ -277,7 +277,7 @@ def test_angle_dim_and_axle_mark():
     r 3 mm circle and a 10 mm cross."""
     items = angle_dim((10.0, 20.0), 108.0, 180.0, 50.0, "72.0°")
     [arc] = [i for i in items if isinstance(i, Arc)]
-    assert (arc.centre, arc.r, arc.start_deg, arc.end_deg) == ((10.0, 20.0), 50.0, 108.0, 180.0)
+    assert (arc.center, arc.r, arc.start_deg, arc.end_deg) == ((10.0, 20.0), 50.0, 108.0, 180.0)
     [label] = [i for i in items if isinstance(i, Text)]
     assert label.angle_deg == 0  # FR-18: angle labels stay horizontal
     xmin, ymin, xmax, ymax = View("t", [label]).bbox()
@@ -285,7 +285,7 @@ def test_angle_dim_and_axle_mark():
     assert min(math.dist(c, (10.0, 20.0)) for c in corners) > 50.0
     mark = axle_mark((5.0, 7.0))
     [circle] = [i for i in mark if isinstance(i, Circle)]
-    assert (circle.centre, circle.r) == ((5.0, 7.0), 3.0)
+    assert (circle.center, circle.r) == ((5.0, 7.0), 3.0)
     cross = [i for i in mark if isinstance(i, Line)]
     assert sorted(math.dist(ln.a, ln.b) for ln in cross) == pytest.approx([10.0, 10.0])
     assert all(((ln.a[0] + ln.b[0]) / 2, (ln.a[1] + ln.b[1]) / 2) == pytest.approx((5.0, 7.0))
@@ -323,7 +323,7 @@ SIDE_READ_WHOLE = ("DimSeatAngle", "DimHeadAngle", "DimBbDrop", "DimStack", "Dim
 
 
 def test_side_labels(hw1):
-    """FR-18: page 2 carries every required dimension and angle, labelled exactly as FR-18
+    """FR-18: page 2 carries every required dimension and angle, labeled exactly as FR-18
     says, with HW-1's values (from the content stream); the horizontal and vertical ones
     read so in pdftotext too."""
     _, path, stream = hw1
@@ -409,7 +409,7 @@ TRUE_VIEW_DIM = re.compile(r"^Dim(SeatStay|Chainstay)(True|Developed|Tip|BendPos
 
 def check_dimension_text(stream) -> int:
     """FR-18: every linear dimension's label (in its Dim group) runs at its line's angle
-    turned upright (0.01 degree), vertical dimensions at 90; its box centre is on the line's
+    turned upright (0.01 degree), vertical dimensions at 90; its box center is on the line's
     perpendicular bisector, the label gap + half the box height from the line (0.05 mm), on
     the side the text's top faces, or, when the label is longer than the span and that
     side holds the features, on the other side. Angle labels are horizontal. Returns the
@@ -445,9 +445,9 @@ def check_dimension_text(stream) -> int:
         if tag in VERTICAL:
             assert angle == pytest.approx(90, abs=1e-9), tag
         w = text_width(text, size)
-        centre = _centre(pdf_tools.run_quad(origin, angle, w, size))
+        center = _center(pdf_tools.run_quad(origin, angle, w, size))
         mid = ((A[0] + B[0]) / 2, (A[1] + B[1]) / 2)
-        rel = (centre[0] - mid[0], centre[1] - mid[1])
+        rel = (center[0] - mid[0], center[1] - mid[1])
         t = math.radians(angle)
         along, up = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
         assert _dot(rel, along) == pytest.approx(0, abs=0.05), tag
@@ -461,12 +461,12 @@ def check_dimension_text(stream) -> int:
 @pytest.mark.parametrize("name", list(CASES))
 def test_chainstay_dimension_clear_of_bb_line(name):
     """FR-18 placement: the chainstay dimension line is at least 40 mm from the chainstay's
-    centre line (both ends), and its label's top is at least 3 mm below BB height, clear of
+    center line (both ends), and its label's top is at least 3 mm below BB height, clear of
     the BB drop dimension's extension line, which runs back from the BB at that height."""
     _, _, stream = _render(CASES[name], "side-" + name)
     A, B, _, _ = dimension_of([pts for tags, _, _, pts in _paths(stream)
                                if "DimChainstay" in tags])
-    [(_, _, _, stay)] = _tagged(stream, "CentreChainstay")
+    [(_, _, _, stay)] = _tagged(stream, "CenterChainstay")
     (x0, y0), (x1, y1) = stay[0], stay[-1]
     length = math.dist(stay[0], stay[-1])
     n = (-(y1 - y0) / length, (x1 - x0) / length)
@@ -488,7 +488,7 @@ def test_side_dimension_text_along_line(name):
 
 def test_vertical_label_where_a_reader_finds_it(hw1):
     """FR-18, FR-21: a reader (pdftotext -bbox) finds the vertical Stack label left of its
-    dimension line, between LABEL_GAP and LABEL_GAP + its box height from it, and centred
+    dimension line, between LABEL_GAP and LABEL_GAP + its box height from it, and centered
     on the line's middle (0.5 mm)."""
     _, path, stream = hw1
     [(A, B, _, _)] = [dimension_of([pts for tags, _, _, pts in pdf_tools.stroked_paths(stream)
@@ -511,7 +511,7 @@ def test_title_block(hw1):
     check_pdf(path, 4)
     text = pdf_tools.text(path, page=2)
     for s in ("HW-1", f"Date: {TODAY}", "Layout: diamond", f"Sketch-A-Bike CAD {__version__}",
-              "Print at 100 % / actual size", "Trail", "63.2", "Front centre", "598.1"):
+              "Print at 100 % / actual size", "Trail", "63.2", "Front center", "598.1"):
         assert s in text, s
 
 
@@ -573,47 +573,47 @@ def test_title_block_one_down_tube_row(hw1):
 
 
 def test_side_scale(hw1):
-    """FR-22: the top tube centre line, in PDF units, equals tube_length:top_tube."""
+    """FR-22: the top tube center line, in PDF units, equals tube_length:top_tube."""
     frame, _, stream = hw1
-    [(_, _, _, pts)] = _tagged(stream, "CentreTopTube")
+    [(_, _, _, pts)] = _tagged(stream, "CenterTopTube")
     assert _length(pts) == pytest.approx(frame.numbers["tube_length:top_tube"], abs=0.01)
     assert _length(pts) == pytest.approx(550.0, abs=0.01)  # HW-1 input
 
 
 @pytest.mark.parametrize("name", list(CASES))
-def test_every_centre_line_scale(name):
+def test_every_center_line_scale(name):
     """FR-22: every mid-plane tube and both fork blades and stays (projected to the side
     view) are drawn at their model length within 0.01 mm."""
     frame, _, stream = _render(CASES[name], "side-" + name)
     n = frame.nodes
     expected = {
-        "CentreTopTube": [frame.numbers["tube_length:top_tube"]],
-        "CentreDownTube": [frame.numbers["tube_length:down_tube"]],
-        "CentreSeatTube": [frame.numbers["tube_length:seat_tube"]],
-        "CentreHeadTube": [frame.numbers["tube_length:head_tube"]],
+        "CenterTopTube": [frame.numbers["tube_length:top_tube"]],
+        "CenterDownTube": [frame.numbers["tube_length:down_tube"]],
+        "CenterSeatTube": [frame.numbers["tube_length:seat_tube"]],
+        "CenterHeadTube": [frame.numbers["tube_length:head_tube"]],
     }
-    for tag, a, b in (("CentreChainstay", "cs_bb", "cs_dropout"),
-                      ("CentreSeatStay", "ss_top", "ss_dropout"),
-                      ("CentreForkBlade", "fork_crown", "fork_dropout")):
+    for tag, a, b in (("CenterChainstay", "cs_bb", "cs_dropout"),
+                      ("CenterSeatStay", "ss_top", "ss_dropout"),
+                      ("CenterForkBlade", "fork_crown", "fork_dropout")):
         expected[tag] = [math.dist(_side(n[f"{a}_{s}"]), _side(n[f"{b}_{s}"])) for s in "lr"]
     if CASES[name].get("ss_top_style") == "wraparound":
         # One tube round the seat tube, from dropout to dropout (FR-5a): not a straight run from
         # the top node, so its length is checked in tests/test_wrap_render.py.
-        del expected["CentreSeatStay"]
+        del expected["CenterSeatStay"]
     for tag, lengths in expected.items():
         [(_, width, _, pts)] = _tagged(stream, tag)
-        assert width == pytest.approx(WIDTH_PT["centre"], abs=1e-3), tag
+        assert width == pytest.approx(WIDTH_PT["center"], abs=1e-3), tag
         for length in lengths:
             assert _length(pts) == pytest.approx(length, abs=0.01), tag
 
     # Steering axis beyond the head tube: crown race -> head tube bottom (lower_stack)
-    # ends at the head tube centre line's bottom; head tube top -> steerer top
+    # ends at the head tube center line's bottom; head tube top -> steerer top
     # (steerer_length_above) starts at its top. Skipped when the input is zero.
-    [(_, _, _, ht)] = _tagged(stream, "CentreHeadTube")
+    [(_, _, _, ht)] = _tagged(stream, "CenterHeadTube")
     ht_bottom, ht_top = sorted((ht[0], ht[-1]), key=lambda p: p[1])
     axis = _tagged(stream, "SteeringAxis")
     for _, width, _, _ in axis:
-        assert width == pytest.approx(WIDTH_PT["centre"], abs=1e-3)
+        assert width == pytest.approx(WIDTH_PT["center"], abs=1e-3)
     segments = [(a, b) for _, _, _, pts in axis for a, b in zip(pts, pts[1:])]
     for end, key in ((ht_bottom, "lower_stack"), (ht_top, "steerer_length_above")):
         expected_length = CASES[name][key]
@@ -626,14 +626,14 @@ def test_every_centre_line_scale(name):
 
 
 def test_hellenic_side(hw2):
-    """FR-18, PRD 5.4: HW-2 renders and its seat stay centre line ends at the hand-worked
+    """FR-18, PRD 5.4: HW-2 renders and its seat stay center line ends at the hand-worked
     Hellenic junction (on the top tube), not on the seat tube."""
     _, path, stream = hw2
     check_pdf(path, 4)
     assert "Layout: hellenic" in pdf_tools.text(path, page=2)
     bx, by = _bb_on_page(stream)
     jx, jz = HW2["seat_stay_junction"]
-    [(_, _, _, pts)] = _tagged(stream, "CentreSeatStay")
+    [(_, _, _, pts)] = _tagged(stream, "CenterSeatStay")
     ends = [(x - bx, y - by) for x, y in (pts[0], pts[-1])]
     assert min(math.dist(e, (jx, jz)) for e in ends) < 0.01
     rx, rz = HW2["nodes"]["rear_axle"]
@@ -646,7 +646,7 @@ def test_hellenic_side(hw2):
 @pytest.mark.parametrize("tapered", [False, True])
 @pytest.mark.parametrize("name", ["HW-1", "HW-2"])
 def test_outlines_at_od(name, tapered):
-    """FR-18: each drawn tube has two outline lines parallel to its centre line at
+    """FR-18: each drawn tube has two outline lines parallel to its center line at
     +-OD/2 (0.01 mm); the fork blade and stays are drawn in projection at their OD. The
     default stays taper (PRD 5.2), and with them each also has two parallel lines at +-the
     end diameter/2, between the dropout node and the tube end; the HW cases are straight, so
@@ -663,15 +663,15 @@ def test_outlines_at_od(name, tapered):
           "ForkBlade": values["fork_blade_od"]}
     end_od = {"Chainstay": values["chainstay_taper_od"], "SeatStay": values["seat_stay_taper_od"]}
     for tube, d in od.items():
-        [(_, _, _, centre)] = _tagged(stream, "Centre" + tube)
-        (x0, y0), (x1, y1) = centre[0], centre[-1]
-        length = math.dist(centre[0], centre[-1])
+        [(_, _, _, center)] = _tagged(stream, "Center" + tube)
+        (x0, y0), (x1, y1) = center[0], center[-1]
+        length = math.dist(center[0], center[-1])
         ux, uy = (x1 - x0) / length, (y1 - y0) / length
         offsets = []
         for _, width, _, pts in _tagged(stream, "Outline" + tube):
             assert width == pytest.approx(WIDTH_PT["outline"], abs=1e-3), tube
             (ax, ay), (bx, by) = pts[0], pts[-1]
-            # parallel to the centre line within the stream's rounding (1e-4 pt, 4e-5 mm a coordinate)
+            # parallel to the center line within the stream's rounding (1e-4 pt, 4e-5 mm a coordinate)
             if len(pts) != 2 or abs((bx - ax) * uy - (by - ay) * ux) > 2e-4:
                 continue  # not parallel: an end cap
             da = (ax - x0) * -uy + (ay - y0) * ux
@@ -694,11 +694,11 @@ def test_axle_marks(hw1):
     lines = [pts for _, _, closed, pts in _paths(stream) if not closed and len(pts) == 2]
     for axle in ("rear_axle", "front_axle"):
         ax, az = HW1["nodes"][axle]
-        centre = (bx + ax, by + az)
-        assert any(math.dist(c, centre) < 0.01 for c, _ in marks), axle
+        center = (bx + ax, by + az)
+        assert any(math.dist(c, center) < 0.01 for c, _ in marks), axle
         cross = [p for p in lines if _length(p) == pytest.approx(10.0, abs=0.01)
                  and math.dist(((p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2),
-                               centre) < 0.01]
+                               center) < 0.01]
         assert len(cross) == 2, axle
 
 
@@ -711,19 +711,19 @@ def test_no_wheels(hw1):
 
 
 def test_line_weights(hw1):
-    """FR-21: outlines 0.35 mm, centre lines 0.25 mm dash-dot, dimensions 0.18 mm."""
+    """FR-21: outlines 0.35 mm, center lines 0.25 mm dash-dot, dimensions 0.18 mm."""
     _, _, stream = hw1
     widths = {float(w) for w in re.findall(r"([\d.]+) w\b", stream)}
-    for style in ("outline", "centre", "dim"):
+    for style in ("outline", "center", "dim"):
         assert any(w == pytest.approx(WIDTH_PT[style], abs=1e-3) for w in widths), style
     for tags, width, _, _ in _paths(stream):
         if any(t.startswith("Dim") for t in tags):
             assert width == pytest.approx(WIDTH_PT["dim"], abs=1e-3), tags
-        elif any(t.startswith("Centre") for t in tags):
-            assert width == pytest.approx(WIDTH_PT["centre"], abs=1e-3), tags
+        elif any(t.startswith("Center") for t in tags):
+            assert width == pytest.approx(WIDTH_PT["center"], abs=1e-3), tags
         elif any(t.startswith("Outline") for t in tags):
             assert width == pytest.approx(WIDTH_PT["outline"], abs=1e-3), tags
-    assert re.search(r"0\.7087 w \[[\d. ]+\] 0 d", stream)  # centre lines are dashed
+    assert re.search(r"0\.7087 w \[[\d. ]+\] 0 d", stream)  # center lines are dashed
 
 
 # --- legibility (FR-18) -----------------------------------------------------------------
@@ -733,7 +733,7 @@ _overlap = pdf_tools.overlap
 
 
 def _tube_quads(frame, values, origin, k: float = 1.0):
-    """Side-view body of every tube (centre line +- OD/2) on the page, mm, for a drawing
+    """Side-view body of every tube (center line +- OD/2) on the page, mm, for a drawing
     at scale k (1/N on the overview) whose BB is at `origin`."""
     n = frame.nodes
     bodies = [("st_tt", "tt_ht", "top_tube_od"), ("bb", "dt_ht", "down_tube_od"),
@@ -794,11 +794,11 @@ def check_breaks(stream, clear: float = 1.0) -> int:
 def test_break_dim_lines():
     """FR-18: a dimension or extension line is broken where it would pass behind another
     group's label, leaving BREAK_CLEAR (1.2 mm at 3.5 mm text, scaled with the text) clear
-    around the label's box; a line of the label's own group, and outlines and centre lines,
+    around the label's box; a line of the label's own group, and outlines and center lines,
     are never broken."""
     label = Text((50, 0), "WB", anchor="middle")  # box x 46.5..53.5, y -0.875..3.5
     x0, x1 = 50 - text_width("WB") / 2 - 1.2, 50 + text_width("WB") / 2 + 1.2
-    across = [Line((0, 1), (100, 1), style) for style in ("dim", "centre", "outline")]
+    across = [Line((0, 1), (100, 1), style) for style in ("dim", "center", "outline")]
     own = Marked("DimC", [Line((0, 21), (100, 21), "dim"), Text((50, 20), "WB", anchor="middle")])
     broken = break_dim_lines([Marked("DimA", [label]), Marked("DimB", across), own])
     assert broken[0] == Marked("DimA", [label])

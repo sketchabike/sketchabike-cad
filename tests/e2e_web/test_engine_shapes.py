@@ -21,7 +21,7 @@ import pytest
 from conftest import STL_TIMEOUT_MS, open_ready, serve_bridge
 from test_files import bounding_box, triangles, volume
 
-from sabcad.tube_shape import Bend, centre_line
+from sabcad.tube_shape import Bend, center_line
 from sabcad_3d.stl import check_stl
 
 pytestmark = [pytest.mark.web, pytest.mark.pythonscad]
@@ -45,9 +45,9 @@ def along(phi, distance):
     return (distance * math.sin(math.radians(phi)), -distance * math.cos(math.radians(phi)))
 
 
-def disc(centre, r):
-    # The FN points of a disc of radius r around `centre`.
-    x, y = centre
+def disc(center, r):
+    # The FN points of a disc of radius r around `center`.
+    x, y = center
     return [(x + r * math.cos(2 * math.pi * i / FN), y + r * math.sin(2 * math.pi * i / FN))
             for i in range(FN)]
 
@@ -128,10 +128,10 @@ export(probe, str(out / "probe.stl"))
 BENT_PROBE = '''\
 from pythonscad import export
 
-from sabcad.tube_shape import Bend, centre_line
+from sabcad.tube_shape import Bend, center_line
 from sabcad_3d.solids import tube_solid
 
-path = centre_line((0.0, 0.0, 0.0), (600.0, 0.0, 0.0),
+path = center_line((0.0, 0.0, 0.0), (600.0, 0.0, 0.0),
                    [Bend(200.0, 40.0, 0.0, 300.0), Bend(420.0, 30.0, 90.0, 250.0)],
                    (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 tube = tube_solid((600.0, 0.0, 0.0), (0.0, 0.0, 0.0), 16.0, 0.8, taper=(False, 12.5, 250.0, 0.0),
@@ -224,7 +224,7 @@ def test_engine_builds_hollow_tapered_tube(page, site, tmp_path):
 
 def test_engine_builds_hollow_bent_tube(page, site, tmp_path):
     """PRD 3D conventions (bent tubes): the browser engine builds a hollow tube swept along
-    a centre line, a polyhedron of rings (faces wound outward) less the bore's, as the native
+    a center line, a polyhedron of rings (faces wound outward) less the bore's, as the native
     module does. The probe runs in the engine first (an error there fails as "engine error"),
     then here. The two STL files agree: volume within 0.5 mm³, bounding box within 0.001 mm;
     and the volume is the shell area times the developed length (Pappus, taper included),
@@ -247,7 +247,7 @@ def test_engine_builds_hollow_bent_tube(page, site, tmp_path):
     assert volume(downloaded) == pytest.approx(volume(expected), abs=0.5)
     assert bounding_box(downloaded) == pytest.approx(bounding_box(expected), abs=0.001)
 
-    path = centre_line((0.0, 0.0, 0.0), (600.0, 0.0, 0.0),
+    path = center_line((0.0, 0.0, 0.0), (600.0, 0.0, 0.0),
                        [Bend(200.0, 40.0, 0.0, 300.0), Bend(420.0, 30.0, 90.0, 250.0)],
                        (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
     steps = 20000

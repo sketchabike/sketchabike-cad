@@ -140,7 +140,7 @@ def download(page, button: str):
 
 
 # The frame's state, which a file request must leave as it was (FR-30, FR-32): the four
-# buttons' disabled states, the frame's own problems (null while hidden) and the greying.
+# buttons' disabled states, the frame's own problems (null while hidden) and the graying.
 FRAME = """() => ({
   disabled: ['download-pdf', 'download-stl', 'save-json', 'load-json'].map(
     (id) => document.getElementById(id).disabled),

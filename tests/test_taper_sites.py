@@ -93,7 +93,7 @@ def test_stay_top_uses_top_end_od(layout):
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
 def test_receiver_od_at_joint(layout):
     """FR-5a: the stay-top checks use the receiving tube's OD where the stay joins it, the
-    profile at the top node's place on its centre line, not its plain OD."""
+    profile at the top node's place on its center line, not its plain OD."""
     tube = RECEIVER[layout]
     end = {"seat_tube": "top", "top_tube": "seat"}[tube]
     values = dict(straight_defaults(), layout=layout, **{f"{tube}_taper_end": end,

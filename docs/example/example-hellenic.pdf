@@ -78,7 +78,7 @@ BT /F1 8.5039 Tf 315.1843 96.378 Td (Seat tube c-c) Tj ET
 BT /F1 8.5039 Tf 389.8658 96.378 Td (520.0) Tj ET
 BT /F1 8.5039 Tf 315.1843 79.3701 Td (Down tube length) Tj ET
 BT /F1 8.5039 Tf 389.8658 79.3701 Td (615.4) Tj ET
-BT /F1 8.5039 Tf 315.1843 62.3622 Td (Front centre) Tj ET
+BT /F1 8.5039 Tf 315.1843 62.3622 Td (Front center) Tj ET
 BT /F1 8.5039 Tf 389.8658 62.3622 Td (598.1) Tj ET
 BT /F1 8.5039 Tf 433.8198 164.4094 Td (Wheelbase) Tj ET
 BT /F1 8.5039 Tf 531.6576 164.4094 Td (1008.1) Tj ET
@@ -106,28 +106,28 @@ BT /F1 8.5039 Tf 580.3398 96.378 Td (Fork blade tube, true 3D) Tj ET
 BT /F1 8.5039 Tf 681.4857 96.378 Td (372.8) Tj ET
 BT /F1 8.5039 Tf 580.3398 79.3701 Td (Steerer length) Tj ET
 BT /F1 8.5039 Tf 681.4857 79.3701 Td (182.0) Tj ET
-/CentreTopTube BMC
+/CenterTopTube BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 319.627 462.8952 m
 514.1442 474.8127 l
 S
 EMC
-/CentreDownTube BMC
+/CenterDownTube BMC
 373.4971 286.6942 m
 523.9987 444.4838 l
 S
 EMC
-/CentreSeatTube BMC
+/CenterSeatTube BMC
 373.4971 286.6942 m
 317.5551 469.6722 l
 S
 EMC
-/CentreHeadTube BMC
+/CenterHeadTube BMC
 527.2835 434.3741 m
 511.9543 481.5525 l
 S
 EMC
-/CentreChainstay BMC
+/CenterChainstay BMC
 373.4971 286.6942 m
 354.4076 290.018 l
 352.7798 290.3012 l
@@ -156,7 +156,7 @@ EMC
 226.7597 311.4973 l
 S
 EMC
-/CentreSeatStay BMC
+/CenterSeatStay BMC
 362.0672 465.4954 m
 315.8534 412.3123 l
 315.6102 412.0326 l
@@ -173,7 +173,7 @@ EMC
 226.7597 311.4973 l
 S
 EMC
-/CentreForkBlade BMC
+/CenterForkBlade BMC
 528.5974 430.3303 m
 550.8859 366.6117 l
 551.3744 365.251 l
@@ -2186,7 +2186,7 @@ BT /F1 9.9213 Tf 56.6929 180 Td (Example Hellenic) Tj ET
 BT /F1 9.9213 Tf 56.6929 162.9921 Td (Date: 2026-12-05) Tj ET
 BT /F1 9.9213 Tf 56.6929 145.9843 Td (Layout: hellenic) Tj ET
 BT /F1 9.9213 Tf 56.6929 128.9764 Td (Sketch-A-Bike CAD 0.1.0) Tj ET
-BT /F1 9.9213 Tf 56.6929 60.9449 Td (Stays are drawn centre to centre to the axle; cut them to fit the dropout \(see the dropout view, page 3\).) Tj ET
+BT /F1 9.9213 Tf 56.6929 60.9449 Td (Stays are drawn center to center to the axle; cut them to fit the dropout \(see the dropout view, page 3\).) Tj ET
 /ScaleRuler BMC
 196.4154 157.3228 m
 479.88 157.3228 l
@@ -2240,7 +2240,7 @@ BT /F1 9.9213 Tf 526.1443 111.9685 Td (Seat tube c-c) Tj ET
 BT /F1 9.9213 Tf 611.8554 111.9685 Td (520.0) Tj ET
 BT /F1 9.9213 Tf 526.1443 94.9606 Td (Down tube length) Tj ET
 BT /F1 9.9213 Tf 611.8554 94.9606 Td (615.4) Tj ET
-BT /F1 9.9213 Tf 526.1443 77.9528 Td (Front centre) Tj ET
+BT /F1 9.9213 Tf 526.1443 77.9528 Td (Front center) Tj ET
 BT /F1 9.9213 Tf 611.8554 77.9528 Td (598.1) Tj ET
 BT /F1 9.9213 Tf 659.3556 180 Td (Wheelbase) Tj ET
 BT /F1 9.9213 Tf 772.0824 180 Td (1008.1) Tj ET
@@ -2268,28 +2268,28 @@ BT /F1 9.9213 Tf 825.0987 111.9685 Td (Fork blade tube, true 3D) Tj ET
 BT /F1 9.9213 Tf 941.6849 111.9685 Td (372.8) Tj ET
 BT /F1 9.9213 Tf 825.0987 94.9606 Td (Steerer length) Tj ET
 BT /F1 9.9213 Tf 941.6849 94.9606 Td (182.0) Tj ET
-/CentreTopTube BMC
+/CenterTopTube BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 1640.6924 2753.0835 m
 3196.8296 2848.4237 l
 S
 EMC
-/CentreDownTube BMC
+/CenterDownTube BMC
 2071.6529 1343.4753 m
 3275.6654 2605.7919 l
 S
 EMC
-/CentreSeatTube BMC
+/CenterSeatTube BMC
 2071.6529 1343.4753 m
 1624.117 2807.2992 l
 S
 EMC
-/CentreHeadTube BMC
+/CenterHeadTube BMC
 3301.9441 2524.9147 m
 3179.3105 2902.3418 l
 S
 EMC
-/CentreChainstay BMC
+/CenterChainstay BMC
 2071.6529 1343.4753 m
 1918.9367 1370.066 l
 1905.9141 1372.331 l
@@ -2318,7 +2318,7 @@ EMC
 897.7536 1541.9005 l
 S
 EMC
-/CentreSeatStay BMC
+/CenterSeatStay BMC
 1980.2132 2773.885 m
 1610.5029 2348.4198 l
 1608.5579 2346.1824 l
@@ -2335,7 +2335,7 @@ EMC
 897.7536 1541.9005 l
 S
 EMC
-/CentreForkBlade BMC
+/CenterForkBlade BMC
 3312.4555 2492.5638 m
 3490.7633 1982.815 l
 3494.6712 1971.9297 l
@@ -4721,7 +4721,7 @@ S
 S
 EMC
 /seatstayalong BMC
-/CentreSeatStayAlongL BMC
+/CenterSeatStayAlongL BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 1592.1056 3114.8884 m
 1282.4142 2636.6887 l
@@ -4820,7 +4820,7 @@ S
 615.63 1788.9976 l
 S
 EMC
-/CentreSeatStayAlongR BMC
+/CenterSeatStayAlongR BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 1531.2032 3168.3991 m
 1096.8277 2799.7507 l
@@ -5401,7 +5401,7 @@ s
 EMC
 EMC
 /chainstayalong BMC
-/CentreChainstayAlongL BMC
+/CenterChainstayAlongL BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 1960.003 682.9458 m
 1816.6416 764.8802 l
@@ -5584,7 +5584,7 @@ S
 814.1687 1044.6943 l
 S
 EMC
-/CentreChainstayAlongR BMC
+/CenterChainstayAlongR BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 1941.0701 570.9371 m
 1778.7438 540.6734 l
@@ -6306,7 +6306,7 @@ BT /F1 9.9213 Tf 56.6929 180 Td (Example Hellenic) Tj ET
 BT /F1 9.9213 Tf 56.6929 162.9921 Td (Date: 2026-12-05) Tj ET
 BT /F1 9.9213 Tf 56.6929 145.9843 Td (Layout: hellenic) Tj ET
 BT /F1 9.9213 Tf 56.6929 128.9764 Td (Sketch-A-Bike CAD 0.1.0) Tj ET
-BT /F1 9.9213 Tf 56.6929 60.9449 Td (Stays are drawn centre to centre to the axle; cut them to fit the dropout \(see the dropout view, page 3\).) Tj ET
+BT /F1 9.9213 Tf 56.6929 60.9449 Td (Stays are drawn center to center to the axle; cut them to fit the dropout \(see the dropout view, page 3\).) Tj ET
 /ScaleRuler BMC
 196.4154 157.3228 m
 479.88 157.3228 l
@@ -6360,7 +6360,7 @@ BT /F1 9.9213 Tf 526.1443 111.9685 Td (Seat tube c-c) Tj ET
 BT /F1 9.9213 Tf 611.8554 111.9685 Td (520.0) Tj ET
 BT /F1 9.9213 Tf 526.1443 94.9606 Td (Down tube length) Tj ET
 BT /F1 9.9213 Tf 611.8554 94.9606 Td (615.4) Tj ET
-BT /F1 9.9213 Tf 526.1443 77.9528 Td (Front centre) Tj ET
+BT /F1 9.9213 Tf 526.1443 77.9528 Td (Front center) Tj ET
 BT /F1 9.9213 Tf 611.8554 77.9528 Td (598.1) Tj ET
 BT /F1 9.9213 Tf 659.3556 180 Td (Wheelbase) Tj ET
 BT /F1 9.9213 Tf 772.0824 180 Td (1008.1) Tj ET
@@ -7129,14 +7129,14 @@ S
 79.3679 240.6975 l
 s
 EMC
-/CentreChainstaySide BMC
+/CenterChainstaySide BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 100.6299 302.3168 m
 198.4684 285.9809 l
 324.3052 264.9702 l
 S
 EMC
-/CentreSeatStaySide BMC
+/CenterSeatStaySide BMC
 100.6299 302.3168 m
 157.1738 365.7712 l
 251.4972 471.6225 l
@@ -7628,7 +7628,7 @@ EMC
 S
 BT /F1 9.9213 Tf 269.7228 362.2714 Td (57.8\260) Tj ET
 EMC
-/CentreChainstayDeveloped BMC
+/CenterChainstayDeveloped BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 604.324 835.0866 m
 1812.458 835.0866 l
@@ -8057,7 +8057,7 @@ S
 1647.3329 875.0551 l
 S
 EMC
-/CentreChainstayBend BMC
+/CenterChainstayBend BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 604.324 452.9821 m
 703.0443 462.8541 l
@@ -8087,7 +8087,7 @@ EMC
 1803.4377 452.9821 l
 S
 EMC
-/CentreChainstayBendChord BMC
+/CenterChainstayBendChord BMC
 604.324 452.9821 m
 1803.4377 452.9821 l
 S
@@ -8331,7 +8331,7 @@ EMC
 BT /F1 9.9213 Tf 1171.2532 581.1024 Td (R300.0mm, turn 4.8\260) Tj ET
 BT /F1 9.9213 Tf 1539.7571 671.811 Td (R300.0mm, turn 14.2\260) Tj ET
 EMC
-/CentreSeatStayDeveloped BMC
+/CenterSeatStayDeveloped BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 2091.4882 707.5197 m
 3741.63 707.5197 l
@@ -8787,7 +8787,7 @@ S
 3171.8991 738.7008 l
 S
 EMC
-/CentreSeatStayBend BMC
+/CenterSeatStayBend BMC
 0.7087 w [17.0079 4.252 1.4173 4.252] 0 d
 2091.4882 445.0114 m
 2176.354 450.4428 l
@@ -8805,7 +8805,7 @@ EMC
 3739.1786 445.0114 l
 S
 EMC
-/CentreSeatStayBendChord BMC
+/CenterSeatStayBendChord BMC
 2091.4882 445.0114 m
 3739.1786 445.0114 l
 S
@@ -9070,7 +9070,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 841.8898 595.2756] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
 endobj
 11 0 obj
-<< /Length 8196 >>
+<< /Length 8197 >>
 stream
 0 G 0 g
 0.9921 w [] 0 d
@@ -9095,7 +9095,7 @@ BT /F1 8.5039 Tf 180.5046 96.378 Td (Seat tube c-c) Tj ET
 BT /F1 8.5039 Tf 255.1861 96.378 Td (520.0) Tj ET
 BT /F1 8.5039 Tf 180.5046 79.3701 Td (Down tube length) Tj ET
 BT /F1 8.5039 Tf 255.1861 79.3701 Td (615.4) Tj ET
-BT /F1 8.5039 Tf 180.5046 62.3622 Td (Front centre) Tj ET
+BT /F1 8.5039 Tf 180.5046 62.3622 Td (Front center) Tj ET
 BT /F1 8.5039 Tf 255.1861 62.3622 Td (598.1) Tj ET
 BT /F1 8.5039 Tf 299.1402 164.4094 Td (Wheelbase) Tj ET
 BT /F1 8.5039 Tf 396.978 164.4094 Td (1008.1) Tj ET
@@ -9145,7 +9145,7 @@ BT /F1 8.5039 Tf 113.4085 525.5433 Td (\33028.6\3270.9) Tj ET
 BT /F1 8.5039 Tf 186.2107 525.5433 Td (\227) Tj ET
 BT /F1 8.5039 Tf 298.6583 525.5433 Td (540.0) Tj ET
 BT /F1 8.5039 Tf 368.1184 525.5433 Td (527.5) Tj ET
-BT /F1 8.5039 Tf 397.8992 525.5433 Td (mitre 90.0\260 to \33038.0) Tj ET
+BT /F1 8.5039 Tf 397.8992 525.5433 Td (miter 90.0\260 to \33038.0) Tj ET
 BT /F1 8.5039 Tf 482.5984 525.5433 Td (square) Tj ET
 BT /F1 8.5039 Tf 600.8457 525.5433 Td (\227) Tj ET
 BT /F1 8.5039 Tf 617.8535 525.5433 Td (\227) Tj ET
@@ -9159,8 +9159,8 @@ BT /F1 8.5039 Tf 113.4085 510.2362 Td (\33028.6\3270.8) Tj ET
 BT /F1 8.5039 Tf 186.2107 510.2362 Td (\227) Tj ET
 BT /F1 8.5039 Tf 298.6583 510.2362 Td (550.0) Tj ET
 BT /F1 8.5039 Tf 368.1184 510.2362 Td (539.1) Tj ET
-BT /F1 8.5039 Tf 397.8992 510.2362 Td (mitre 76.5\260 to \33028.6) Tj ET
-BT /F1 8.5039 Tf 482.5984 510.2362 Td (mitre 75.5\260 to \33036.0) Tj ET
+BT /F1 8.5039 Tf 397.8992 510.2362 Td (miter 76.5\260 to \33028.6) Tj ET
+BT /F1 8.5039 Tf 482.5984 510.2362 Td (miter 75.5\260 to \33036.0) Tj ET
 BT /F1 8.5039 Tf 588.0728 510.2362 Td (180.0) Tj ET
 BT /F1 8.5039 Tf 617.8535 510.2362 Td (\227) Tj ET
 42.5197 506.8346 m
@@ -9172,8 +9172,8 @@ BT /F1 8.5039 Tf 113.4085 494.9291 Td (\33031.8\3270.9) Tj ET
 BT /F1 8.5039 Tf 186.2107 494.9291 Td (\227) Tj ET
 BT /F1 8.5039 Tf 298.6583 494.9291 Td (615.4) Tj ET
 BT /F1 8.5039 Tf 368.1184 494.9291 Td (596.6) Tj ET
-BT /F1 8.5039 Tf 397.8992 494.9291 Td (mitre 90.0\260 to \33038.0) Tj ET
-BT /F1 8.5039 Tf 482.5984 494.9291 Td (mitre 61.6\260 to \33036.0) Tj ET
+BT /F1 8.5039 Tf 397.8992 494.9291 Td (miter 90.0\260 to \33038.0) Tj ET
+BT /F1 8.5039 Tf 482.5984 494.9291 Td (miter 61.6\260 to \33036.0) Tj ET
 BT /F1 8.5039 Tf 592.8009 494.9291 Td (90.0) Tj ET
 BT /F1 8.5039 Tf 617.8535 494.9291 Td (\227) Tj ET
 42.5197 491.5276 m
@@ -9199,7 +9199,7 @@ BT /F1 8.5039 Tf 186.2107 464.315 Td (dropout over 250.0 mm) Tj ET
 BT /F1 8.5039 Tf 298.6583 464.315 Td (426.2) Tj ET
 BT /F1 8.5039 Tf 368.1184 464.315 Td (375.8) Tj ET
 BT /F1 8.5039 Tf 397.8992 464.315 Td (square at tang) Tj ET
-BT /F1 8.5039 Tf 482.5984 464.315 Td (mitre 69.8\260 to \33038.0) Tj ET
+BT /F1 8.5039 Tf 482.5984 464.315 Td (miter 69.8\260 to \33038.0) Tj ET
 BT /F1 8.5039 Tf 600.8457 464.315 Td (\227) Tj ET
 BT /F1 8.5039 Tf 617.8535 464.315 Td (188.3\226213.6; 293.7\226368.0) Tj ET
 42.5197 460.9134 m
@@ -9245,7 +9245,7 @@ BT /F1 8.5039 Tf 617.8535 418.3937 Td (\227) Tj ET
 42.5197 414.9921 m
 799.3701 414.9921 l
 S
-BT /F1 8.5039 Tf 42.5197 395.1496 Td (Lengths along the tube's centre line; no cutting allowance. Long point: the farthest point of a mitred end.) Tj ET
+BT /F1 8.5039 Tf 42.5197 395.1496 Td (Lengths along the tube's center line; no cutting allowance. Long point: the farthest point of a mitered end.) Tj ET
 endstream
 endobj
 12 0 obj
@@ -9265,9 +9265,9 @@ xref
 0000123313 00000 n 
 0000176746 00000 n 
 0000176884 00000 n 
-0000185133 00000 n 
+0000185134 00000 n 
 trailer
 << /Size 13 /Root 1 0 R /Info 12 0 R >>
 startxref
-185214
+185215
 %%EOF

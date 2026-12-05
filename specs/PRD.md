@@ -5,7 +5,7 @@ follow it, and it is meant to be complete enough to rebuild the software from.
 
 Marking: **[U]** = a user requirement, decided by the author. **[P]** = a proposed design
 detail, open to revision. **[B]** = left to the builder. **[A]** = an assumed value: a
-guess, visualisation-grade, not checked on the bench.
+guess, visualization-grade, not checked on the bench.
 
 ## 1. Purpose
 
@@ -37,7 +37,7 @@ product.
 - Fit-first input (stack/reach as inputs). First release takes builder dimensions only;
   stack and reach are derived and shown. Fit-first is a **firm** future feature, so the
   first release must not make it hard (section 8). **[U]**
-- Mitre templates: use a separate mitre template generator, such as
+- Miter templates: use a separate miter template generator, such as
   https://miter.sketchabike.com/ (source: https://github.com/sketchabike/miter-template);
   the README links to it. **[U]**
 - Tiling or plotting the PDF: the user's job. **[U]**
@@ -45,7 +45,7 @@ product.
 - BikeCAD export: later, but a **firm** future requirement (jigs need it); a separate tool
   is acceptable. **[U]**
 - Curved fork blades, bent stays: later. **[U]** / **[P]**
-- Tube catalogue: later; tube sizes are typed. **[U]**
+- Tube catalog: later; tube sizes are typed. **[U]**
 - Drawing wheels and tires: never; axle positions only. **[U]**
 - Cargo, recumbent and other layouts: later. **[U]**
 - 3MF export, structural analysis, weight, rider fit, components. **[P]**
@@ -72,13 +72,14 @@ product.
   raises nothing.
 - No third-party Python dependencies in the core, because importing pip packages in the
   web engine's Python is unverified. **[P]**
-- Units: millimetres and degrees. **[P]**
-- Licence: everything in the repository is open source under GPL-2.0-or-later: the core,
+- Units: millimeters and degrees. **[P]**
+- Text uses US spelling. **[U]**
+- License: everything in the repository is open source under GPL-2.0-or-later: the core,
   the command line, the web page, and the build and deployment files. These
   are the same terms as PythonSCAD and OpenSCAD, on which it is built. GPL is chosen over a
-  permissive licence so that no licences are mixed and upstream's goals are honoured
-  **[U]**. Third-party files keep their own licences: three.js is MIT, vendored with its
-  licence in `web/vendor/three/`; the PythonSCAD engine that the web page serves is GPL,
+  permissive license so that no licenses are mixed and upstream's goals are honored
+  **[U]**. Third-party files keep their own licenses: three.js is MIT, vendored with its
+  license in `web/vendor/three/`; the PythonSCAD engine that the web page serves is GPL,
   and the page's footer links its exact source (FR-33) **[U]**. Every source file written
   for this project starts with two lines, in that file type's comment form:
   `Copyright (C) 2026 Reagen Ward`, then `SPDX-License-Identifier: GPL-2.0-or-later`. This
@@ -122,27 +123,27 @@ They are checked against BikeCAD's conventions when the BikeCAD format is examin
 
 ### 5.1 Coordinates
 
-- Origin at the BB centre. x forward, z up, y to the rider's left. Frame mid-plane is y = 0.
+- Origin at the BB center. x forward, z up, y to the rider's left. Frame mid-plane is y = 0.
 - Angles are measured from horizontal, where horizontal is parallel to the line through
-  both axle centres when both wheel radii are equal. With unequal radii, horizontal is the
+  both axle centers when both wheel radii are equal. With unequal radii, horizontal is the
   ground line; axle heights are the wheel radii.
 
 ### 5.2 Inputs (builder dimensions)
 
 | Name | Meaning | Default |
 |---|---|---|
-| `seat_angle` | Seat tube centre line angle | 73.0° |
-| `seat_tube_length` | BB centre to top of seat tube, along its centre line | 540 |
-| `seat_tube_extension` | Top of seat tube above the seat tube/top tube centre-line intersection | 20 |
-| `top_tube_length` | Actual centre-to-centre: seat tube/top tube intersection to top tube/head tube intersection | 550 |
+| `seat_angle` | Seat tube center line angle | 73.0° |
+| `seat_tube_length` | BB center to top of seat tube, along its center line | 540 |
+| `seat_tube_extension` | Top of seat tube above the seat tube/top tube center-line intersection | 20 |
+| `top_tube_length` | Actual center-to-center: seat tube/top tube intersection to top tube/head tube intersection | 550 |
 | `head_angle` | Steering axis angle | 72.0° |
 | `head_tube_length` | Head tube top face to bottom face, along the axis | 140 |
 | `top_tube_head_offset` | Head tube top face to top tube/head tube intersection, along the axis | 20 |
 | `down_tube_head_offset` | Head tube bottom face to down tube/head tube intersection, along the axis | 30 |
-| `bb_drop` | Rear axle centre height minus BB centre height | 70 |
-| `chainstay_length` | BB centre to rear axle centre, straight line | 420 |
-| `fork_length` | Front axle centre to crown race seat, straight line | 370 |
-| `fork_rake` | Perpendicular distance from front axle centre to the steering axis | 45 |
+| `bb_drop` | Rear axle center height minus BB center height | 70 |
+| `chainstay_length` | BB center to rear axle center, straight line | 420 |
+| `fork_length` | Front axle center to crown race seat, straight line | 370 |
+| `fork_rake` | Perpendicular distance from front axle center to the steering axis | 45 |
 | `lower_stack` | Crown race seat to head tube bottom face, along the axis | 12 |
 | `rear_wheel_radius`, `front_wheel_radius` | Outside radius of wheel plus tire; used for BB height and trail only | 340, 340 |
 | `layout` | `diamond` or `hellenic` | diamond |
@@ -155,10 +156,10 @@ BB shell OD and width. Defaults: common steel sizes **[B]**.
 
 Rear-triangle and fork inputs **[P]**: rear O.L.D. (default 135), front O.L.D. (100) — the
 spacing between the dropout plates' inner faces (FR-11);
-chainstay inset at the BB shell face (FR-5; the centre spacing at the BB is derived from
-it, 5.4), chainstay centre spacing at the dropout, seat
-stay centre spacing at the dropout, seat stay overlap, top style and cap angle (FR-5a), fork
-blade centre spacing at the crown, steerer length above the head tube, dropout plate
+chainstay inset at the BB shell face (FR-5; the center spacing at the BB is derived from
+it, 5.4), chainstay center spacing at the dropout, seat
+stay center spacing at the dropout, seat stay overlap, top style and cap angle (FR-5a), fork
+blade center spacing at the crown, steerer length above the head tube, dropout plate
 thickness. Defaults **[B]**. The rear and front dropout styles (FR-11).
 
 Defaults and ranges of the tube and rear-triangle inputs (implemented in
@@ -244,17 +245,17 @@ The tube's chord runs from its dropout node (`Tube.end`) to its far node (`Tube.
 k is the point at `pos` mm from the dropout node along the chord, moved by `offset` mm along
 the unit vector at `plane` degrees about the chord: `cos(plane)` `out` + `sin(plane)` `up`, both
 perpendicular to the chord (`sabcad.curves.bend_axes`). For a stay, `out` is horizontal,
-perpendicular to the chord and away from the centre plane (the left stay's points left), and
+perpendicular to the chord and away from the center plane (the left stay's points left), and
 `up` is chord x `out`, turned to have a positive z; plane 0 is plan-outward and 90 side-view
 up. For a fork blade, `up` is the part of the rake direction (perpendicular to the steering
 axis, forward) that is perpendicular to the chord, so it points away from the steering axis in
-the fork's plane, and `out` is perpendicular to the chord and `up`, away from the centre plane;
+the fork's plane, and `out` is perpendicular to the chord and `up`, away from the center plane;
 plane 90, the default, bends a blade in its side plane (rake and fork length do not change). A
-point with offset 0 is absent, whatever its other inputs. The centre line (`sabcad.tube_shape`)
+point with offset 0 is absent, whatever its other inputs. The center line (`sabcad.tube_shape`)
 is the polyline dropout node, the points that bend in `pos` order, far node, each interior
 vertex rounded by a tangent arc of its radius (tangent length R tan(turn / 2)). With every
 offset 0 a tube is its chord, and nothing differs from a design before curves. The tube
-diameter profile (above) is measured along the developed length of the centre line, from the
+diameter profile (above) is measured along the developed length of the center line, from the
 tube's physical end: a tang's end for a stay or blade at its dropout, as above, otherwise its
 node; the physical length of a bent tube is its developed length less the tang. The node
 positions (5.3) never depend on the bends.
@@ -278,36 +279,36 @@ Derived numbers and their definitions:
 
 | Number | Definition |
 |---|---|
-| `stack`, `reach` | Vertical and horizontal distance from BB centre to head tube top centre |
-| `effective_top_tube` | Horizontal distance from the seat tube line (at head-tube-top height) to the head tube top centre = reach + stack / tan(seat_angle) |
-| `top_tube_slope` | Angle of the top tube centre line above horizontal, degrees (positive rising to the front) |
-| `seat_tube_ctc` | BB centre to the seat tube/top tube intersection = seat_tube_length − seat_tube_extension |
-| `down_tube_length` | BB centre to the down tube/head tube intersection |
-| `front_center` | Straight-line distance BB centre to front axle centre |
-| `wheelbase` | Horizontal distance between the axle centres |
+| `stack`, `reach` | Vertical and horizontal distance from BB center to head tube top center |
+| `effective_top_tube` | Horizontal distance from the seat tube line (at head-tube-top height) to the head tube top center = reach + stack / tan(seat_angle) |
+| `top_tube_slope` | Angle of the top tube center line above horizontal, degrees (positive rising to the front) |
+| `seat_tube_ctc` | BB center to the seat tube/top tube intersection = seat_tube_length − seat_tube_extension |
+| `down_tube_length` | BB center to the down tube/head tube intersection |
+| `front_center` | Straight-line distance BB center to front axle center |
+| `wheelbase` | Horizontal distance between the axle centers |
 | `trail` | Ground trail: (front_wheel_radius·cos(head_angle) − fork_rake) / sin(head_angle) |
 | `bb_height` | rear_wheel_radius − bb_drop |
-| `tube_length:<tube>` | Centre-line length of each tube between its end nodes (true 3D for stays and blades); for a bent stay or blade, the developed length along its curve (5.2); for a wrap-around (FR-5a), both seat stays' value is the developed length of the whole wrap tube, from one dropout end to the other, ring included |
+| `tube_length:<tube>` | Center-line length of each tube between its end nodes (true 3D for stays and blades); for a bent stay or blade, the developed length along its curve (5.2); for a wrap-around (FR-5a), both seat stays' value is the developed length of the whole wrap tube, from one dropout end to the other, ring included |
 | `chord_length:<tube>` | Each stay's and blade's node-to-node distance (true 3D), equal to its `tube_length` when straight; not listed in the numbers table or the title block |
-| `cs_spacing_bb` | Chainstay centre spacing at the BB, derived from `cs_inset_bb` (5.4); shown as "Chainstay spacing at BB" in the numbers table and the title block |
-| `ss_spacing_top` | Seat stay centre spacing at the top: receiving tube OD + `seat_stay_od` − 2·`ss_overlap` (FR-5a); shown as "Seat stay spacing at top" |
+| `cs_spacing_bb` | Chainstay center spacing at the BB, derived from `cs_inset_bb` (5.4); shown as "Chainstay spacing at BB" in the numbers table and the title block |
+| `ss_spacing_top` | Seat stay center spacing at the top: receiving tube OD + `seat_stay_od` − 2·`ss_overlap` (FR-5a); shown as "Seat stay spacing at top" |
 | `ss_overlap` | The `ss_overlap` input, echoed as "Seat stay overlap" beside the spacing |
 | `seat_stay_tip` | The seat stay's length to its tip, from the dropout end to the farthest point of its top end (FR-5a); drawn on page 3 only, not listed. For a bent stay it is measured along the curve: the developed length plus what the tip adds beyond the top node for a straight stay along the stay's end leg (its last straight piece). Not defined for a wrap-around, whose top is not cut: absent |
 
 These definitions were checked by hand against the published charts in
-`specs/reference-frames.md` (front centre, wheelbase, trail and effective top tube agree
+`specs/reference-frames.md` (front center, wheelbase, trail and effective top tube agree
 within 1.5 mm on every frame).
 
 ### 5.4 Rear triangle and fork in 3D **[P]**
 
-- Chainstays and seat stays are straight along their centre lines (their diameter may taper,
+- Chainstays and seat stays are straight along their center lines (their diameter may taper,
   5.2), one each side, mirrored
-  about y = 0, running between their centre spacings. At the BB the spacing is derived:
+  about y = 0, running between their center spacings. At the BB the spacing is derived:
   it is the spacing at which each chainstay's joint on the shell lies `cs_inset_bb` inside
   the shell face. The joint is the curve where the chainstay's outer surface leaves the
   shell's outer cylinder, and the inset is measured at its furthest point along the shell
   axis. The spacing is derived on the chord, so a bent chainstay (5.2) moves no node, and
-  its tube is mitred to the shell along its end leg there (3D conventions), not along the
+  its tube is mitered to the shell along its end leg there (3D conventions), not along the
   chord; the inset the joint gives then differs a little from `cs_inset_bb` **[P]**.
   Found numerically to 1e-6 mm. These are FR-5 problems, each naming the inputs
   involved **[P]**:
@@ -337,10 +338,10 @@ IDs are stable; every test names the requirement it covers.
   lengths or diameters; wall ≥ OD/2; angles outside 45°–89°; no solution in 5.3 step 5;
   `bb_drop` ≥ `chainstay_length`; offsets that place an intersection outside its tube;
   Hellenic seat stays that cannot clear the seat tube: invalid **[U]** when the shortest 3D
-  distance between a seat stay's centre line (`ss_top` to `ss_dropout`) and the seat tube's
-  centre line (`bb` to `seat_tube_top`, extension included) is less than
+  distance between a seat stay's center line (`ss_top` to `ss_dropout`) and the seat tube's
+  center line (`bb` to `seat_tube_top`, extension included) is less than
   (`seat_tube_od` + `seat_stay_od`)/2, i.e. the tubes touch or cross where the stays pass
-  the seat tube (for tubes that taper, each tube's OD is taken where the two centre lines
+  the seat tube (for tubes that taper, each tube's OD is taken where the two center lines
   are closest, and the worse side is reported); reported against `ss_overlap`, `top_tube_od`, `ss_spacing_dropout`,
   `hellenic_offset`, `seat_tube_od` and `seat_stay_od`; a chainstay inset the geometry
   cannot reach, or chainstays too short or too wide for a defined joint (5.4), the
@@ -348,23 +349,23 @@ IDs are stable; every test names the requirement it covers.
   `bb`); when it tapers there, each of these problems names `chainstay_taper_od` in place of
   `chainstay_od`, in its inputs and its text. **[P]**
   Also invalid **[U]**: the front axle's horizontal distance ahead of
-  the BB centre is not greater than `front_wheel_radius` (the front wheel would hit the BB
+  the BB center is not greater than `front_wheel_radius` (the front wheel would hit the BB
   and down tube); reported against `top_tube_length` and the front-end inputs. This catches
   top tubes that only just reach the head tube and solve into a nonsense frame.
   Also invalid **[U]**: `top_tube_head_offset` + `down_tube_head_offset`
   ≥ `head_tube_length` (the top tube would join the head tube at or below the down tube);
-  reported against all three. And **[U]**: a rear stay dropout end (centre spacing/2)
+  reported against all three. And **[U]**: a rear stay dropout end (center spacing/2)
   outside its plate, i.e. not within [rear_old/2, rear_old/2 + dropout_thickness];
   reported against the stay spacing, `rear_old` and `dropout_thickness`.
   And **[U]**: seat stay tops that do not reach the tube they join (the seat tube on a
   diamond, the top tube on a Hellenic): every stay overlaps its tube by at least 1 mm, so
-  the mitre (3D conventions) has something to cut. Below 1 mm is the `ss_overlap` input's
+  the miter (3D conventions) has something to cut. Below 1 mm is the `ss_overlap` input's
   lower bound (FR-5a), refused by its range check. A stay can also pass the tube's far side:
   its overlap is then receiving tube OD + `seat_stay_od` − `ss_overlap`, so an `ss_overlap`
   above that tube's OD + `seat_stay_od` − 1 is refused, naming `ss_overlap`, that tube's OD
   and `seat_stay_od` (43.6 mm at the defaults) **[U]**. The stay's OD there is its OD at
   its top end (`seat_stay_taper_od` when it tapers at `top`), and the tube's is its OD where
-  the stays join it, its profile at the stay top node's place on its centre line; for a tube
+  the stays join it, its profile at the stay top node's place on its center line; for a tube
   that tapers that needs the solved frame, so the check runs after the solve, with the same
   text and the taper inputs also named **[P]**.
   And **[P]**, for a diamond seat stay (any top style) wherever `seat_stay_offset` puts it
@@ -377,10 +378,10 @@ IDs are stable; every test names the requirement it covers.
     (...)." The solid's top is the rim of its end plane through the top node: a capped stay's
     cap at its full extent (`ss_cap_angle`), a butted stay's square end, or a wrap-around's
     ring tube (its radius above the ring's plane). The check counts the end's full rim,
-    including any part that the mitre to the seat tube later removes: it is conservative, and
-    may refuse a few extreme designs whose mitred top is actually lower;
+    including any part that the miter to the seat tube later removes: it is conservative, and
+    may refuse a few extreme designs whose mitered top is actually lower;
   - the stay's solid within 1 mm of the BB shell's outer surface (a cylinder of
-    `bb_shell_od` and `bb_shell_width`, centred on the BB): "The seat stay's solid is G mm from
+    `bb_shell_od` and `bb_shell_width`, centered on the BB): "The seat stay's solid is G mm from
     the BB shell's outer surface; it must be at least 1 mm clear of it (...).";
   the offset beyond the seat tube (above) and the near-parallel refusal (FR-5a) apply to a
   negative offset as they do to a positive one. A wrap-around above the top tube is also
@@ -410,11 +411,11 @@ IDs are stable; every test names the requirement it covers.
     tube, where the turn is well under 180° **[P]**;
   - the join's corner V (FR-5a) closer to the seat tube's axis than R_st + r_ss −
     `ss_overlap`, the half of the tube's OD plus the half of the stay's, less the overlap (a
-    guard: with a round ring V's centre is √((s/2)² + t²), never less than s/2, which is that
+    guard: with a round ring V's center is √((s/2)² + t²), never less than s/2, which is that
     distance);
   - the wrap's surface (the ring, the joins and the stay's legs, each at its outside diameter
     there) cutting into the top tube, or within 1 mm of the down tube, the least distance
-    between centre lines less the two radii. The wrap may touch the top tube, or be brazed to
+    between center lines less the two radii. The wrap may touch the top tube, or be brazed to
     it: it is refused there only at a surface distance below 0, "The wrap-around seat stay cuts
     into the top tube by G mm; it may touch it but not cut in (...)". The down tube keeps its
     1 mm: "The wrap-around seat stay overlaps the down tube by G mm; it needs at least 1 mm
@@ -453,8 +454,8 @@ IDs are stable; every test names the requirement it covers.
     outside diameter there, D mm (<t>_bend<k>_radius, <t>_od, and the taper inputs when it
     tapers)." (equal is allowed);
   - left and right bent tubes closer than their outside diameters plus 1 mm, the least
-    distance between the two centre lines against the mean of their diameters where they are
-    closest, plus 1 mm: "The {tubes} pass G mm apart (centre lines); they need at least N mm
+    distance between the two center lines against the mean of their diameters where they are
+    closest, plus 1 mm: "The {tubes} pass G mm apart (center lines); they need at least N mm
     (outside diameter plus 1 mm) (the bends' inputs, <t>_od)." Straight tubes are never refused
     by this (the seat stays may meet or cross at the top by design, FR-5a);
   - the rules that measure a tube's length use its developed length: a taper no longer than the
@@ -468,19 +469,19 @@ IDs are stable; every test names the requirement it covers.
   warning does (below).
   And, with a dropout style other than `plate` (FR-11), these rules (the bend rule only for a bent tube), each problem naming the
   style input first and worded in one place **[P]**:
-  - A rear stay or fork blade whose centre-line length is at most its tang distance + 1 mm
+  - A rear stay or fork blade whose center-line length is at most its tang distance + 1 mm
     (absurd frames only), naming the inputs that set that length, as the seat stay rules do:
     "The {chainstays|seat stays|fork blades} are L mm long; the {rear|front} dropout's D mm
     tang needs more than D+1 mm ({inputs})."
   - A bent stay or blade whose first arc starts no more than its tang distance + 1 mm from its
-    dropout node, measured along its centre line (the same margin as the rule above), so that
+    dropout node, measured along its center line (the same margin as the rule above), so that
     the tang always lies on the first straight leg: "The {chainstays|seat stays|fork
     blades}' first bend starts A mm from the dropout along the tube; the {rear|front}
     dropout's D mm tang needs more than D+1 mm ({rear|front}_dropout,
     {t}_bend{k}_pos, {t}_bend{k}_radius, {t}_bend{k}_offset)." k is the bend nearest the
     dropout. Checked only for a tube neither of the two other rules refused: one problem per
     tube pair, in the order F1, F2, this one. A `plate` dropout has no tang, so no such rule **[P]**.
-  - An axle slot that runs into a stay or blade: in the side plane, the slot's centre segment
+  - An axle slot that runs into a stay or blade: in the side plane, the slot's center segment
     comes within half the slot width + 1.5 mm of a tang circle or of a tube's band (OD wide,
     from its tube end to its far node): "The {rear|front} dropout's axle slot runs into the
     {chainstay|seat stay|fork blade}: it must clear it by 1.5 mm ({style input}, {inputs
@@ -492,14 +493,14 @@ IDs are stable; every test names the requirement it covers.
   - Not rules: the slot against the hanger (both are constants), and a stay over the hanger
     eye (the hole is cut last). FR-5's rule that a stay end lies within its plate is
     unchanged. The dropouts add no warning: a plate too thick for its stay to hide shows in
-    3D, unwarned, as the shapes are visualisation-grade (FR-11).
+    3D, unwarned, as the shapes are visualization-grade (FR-11).
   Not invalid, but warned **[U]**: a chainstay that overhangs the BB shell. Some designs
   want the overhang, so the design still builds. This holds even when a chainstay's whole
   joint lies past the face and the stay does not touch the shell. Such a design is allowed
   with the same warning, not refused **[U]**.
   - The user sets it directly with a chainstay inset at the shell face, which replaces the
-    centre spacing as an input: positive sits inside the face, negative overhangs it. The
-    centre spacing at the BB becomes a derived number **[U]**.
+    center spacing as an input: positive sits inside the face, negative overhangs it. The
+    center spacing at the BB becomes a derived number **[U]**.
   - The overhang is measured as the furthest point of the chainstay's joint on the shell,
     along the shell's axis, past the face plane **[P]**.
   - The warning names the overhang in mm and the inputs involved. It shows on the web page,
@@ -507,11 +508,11 @@ IDs are stable; every test names the requirement it covers.
     **[U]**. In the title block each warning takes its own full-width rows below the
     numbers, wrapped at word boundaries to the block's width, never widening it. The band
     grows by those rows (FR-21) **[P]**.
-  - In 3D an overhanging chainstay is shown as mitred, not trimmed: its end follows the
+  - In 3D an overhanging chainstay is shown as mitered, not trimmed: its end follows the
     shell's round past the face, as brazed **[U]**. A flush trim was ruled out (2026-12-02).
     Because the stays splay outward, they pass the face plane behind the joint even with
     no overhang. And at a real overhang a flush cut opens the stay's bore.
-  - The default design sits just inside the faces, the equivalent of about 40 mm centre
+  - The default design sits just inside the faces, the equivalent of about 40 mm center
     spacing with the other defaults **[U]**. The old default, 48 mm, overhung by 3.3 mm.
   - The default inset is 0.5 mm **[U]**.
   - The design file format moves to version 2 with the new input. A version-1 file is
@@ -530,13 +531,13 @@ IDs are stable; every test names the requirement it covers.
   - Every OD here is read where it applies **[P]**: the stay's at its top end (its
     `seat_stay_taper_od` when `seat_stay_taper_end` is `top`, else `seat_stay_od`), for the
     spacing, the cap reach, the tip and both warnings; the receiving tube's at the joint,
-    its profile (5.2) at the stay top node's place on its centre line. Straight tubes have
+    its profile (5.2) at the stay top node's place on its center line. Straight tubes have
     one OD, so nothing changes for them.
   - The stays' overlap on the tube they join becomes a direct input, replacing
-    `ss_spacing_top`; the centre spacing at the top becomes a derived number **[U]**. Overlap
+    `ss_spacing_top`; the center spacing at the top becomes a derived number **[U]**. Overlap
     is measured sideways at the stay top: (receiving tube OD + `seat_stay_od`)/2 − spacing/2.
     The default, 8.0 mm, reproduces the earlier default spacing of 28.6 mm, with each stay's
-    centre line on the tube's surface **[P]**.
+    center line on the tube's surface **[P]**.
   - The top style is chosen per design: a flat cap or butted (no cap) **[U]**, or, on the
     diamond layout only, a wrap-around **[U]**. Fastback follows as piece 2 **[U]**.
   - Wrap-around (`wraparound`) **[P]**: the two seat stays are one continuous tube. Each stay
@@ -553,7 +554,7 @@ IDs are stable; every test names the requirement it covers.
     point t before L along that direction, with t = ρ·tan(θ/2) for the join radius ρ and θ the
     turn from the stay's last straight leg into it. That leg runs to V, not to L, so its
     direction (and θ) depends on t: the corner is the fixed point, found by iteration to 1e-12
-    mm (at the defaults θ is 40.6°, t 11.1 mm, V's centre 18.1 mm from the axis; with the stay
+    mm (at the defaults θ is 40.6°, t 11.1 mm, V's center 18.1 mm from the axis; with the stay
     aimed at L, as a first estimate, 39.7°, 10.8 and 17.9). The path is G1 from the left
     dropout end to the right one, and its developed length is the two legs plus ρθ for each
     join plus πs/2.
@@ -586,7 +587,7 @@ IDs are stable; every test names the requirement it covers.
     band grows as needed (FR-21), and page 1 stays A4 **[U]**.
   - `ss_overlap` ranges 1-60 mm; below 1 mm is refused, and so is an overlap that passes the
     tube's far side by more than the 1 mm rule allows (FR-5) **[P]**.
-  - A seat stay within 1° of parallel to the tube it joins has no defined mitre or tip and
+  - A seat stay within 1° of parallel to the tube it joins has no defined miter or tip and
     is refused, naming the inputs that set the angles. Only absurd frames reach it, e.g.
     the stays' sideways spread closed with the largest tubes. For instance seat angle 45°,
     `chainstay_length` 99, `bb_drop` 70, `cs_inset_bb` −10, `seat_tube_od` 60,
@@ -596,7 +597,7 @@ IDs are stable; every test names the requirement it covers.
 ### 6.2 Numbers
 
 - FR-6. Every derived number in 5.3 is shown on the web page (the numbers table, FR-28),
-  each labelled with its unit, updated on every change. **[U]** Stack and reach always
+  each labeled with its unit, updated on every change. **[U]** Stack and reach always
   shown. **[U]** Long lines, such as warnings, wrap at word boundaries and are always shown
   whole **[P]**.
 - FR-7. Retired with the desktop app (the numbers dock); the ID is kept so that the others
@@ -604,12 +605,12 @@ IDs are stable; every test names the requirement it covers.
 
 ### 6.3 3D model
 
-- FR-8. Round tubes at outside diameter on the solved centre lines; hollow when wall is given. **[U]**
+- FR-8. Round tubes at outside diameter on the solved center lines; hollow when wall is given. **[U]**
 - FR-9. BB shell at its real width and OD; head tube at its real OD and length. **[U]**
 - FR-10. Straight-blade fork, blades raked at the crown, with steerer and a simple crown. **[U]**
 - FR-11. Simple plate dropouts at both axle positions at the set spacings. **[U]**
   Plate definition **[U]** (a builder expects O.L.D. to be the inside spacing): one plate per side at each axle, `dropout_thickness` thick along y, 40 mm along
-  x and 30 mm along z, centred on the axle in x and z. The plates' INNER faces sit at
+  x and 30 mm along z, centered on the axle in x and z. The plates' INNER faces sit at
   y = ±O.L.D./2 (`rear_old` at the rear, `front_old` at the front), so the gap between the
   plates equals O.L.D.; each plate extends outward by `dropout_thickness`. Stays end on the
   plate mid-plane: the rear chainstay and seat stay dropout ends use their own spacing
@@ -625,7 +626,7 @@ IDs are stable; every test names the requirement it covers.
     end are a later piece (section 8).
   - A bent stay or blade (5.2) stops at its dropout node + the tang distance (chainstay 35 mm,
     seat stay 30 mm, fork blade 30 mm **[A]**) along its end leg at the dropout, the first
-    straight piece of its centre line, not along the chord; the tube ends square to that
+    straight piece of its center line, not along the chord; the tube ends square to that
     leg, and the tang radius and its hidden limit use that leg's inclination to the plate. The
     slot belongs to the plate and the axle, so it does not change. A fork blade bent in the
     side plane moves no node, so the rake and the fork's axle-to-crown length are unchanged
@@ -641,7 +642,7 @@ IDs are stable; every test names the requirement it covers.
   - Our own shapes: circles and slots only, nothing traced **[U]**. Reference drawings, and
     any copies or traced outlines of them, never enter the repository; the 3D model may be
     derived from references **[U]**.
-  - The constants marked **[A]** are guesses, visualisation-grade and not checked on the
+  - The constants marked **[A]** are guesses, visualization-grade and not checked on the
     bench, and stay so marked until they are checked **[U]**. Side-view angles are measured
     from straight down, + forward (model x); lengths in mm.
 
@@ -659,11 +660,11 @@ IDs are stable; every test names the requirement it covers.
 
   - Definitions **[P]**:
     - Tube end: the dropout node + d·u, where d is the tang distance and u the unit axis
-      toward the tube's other node. The tang circle is centred on its side projection.
+      toward the tube's other node. The tang circle is centered on its side projection.
     - Pieces: the body is the convex hull of the boss circles. Each tube's lobe is the hull of
       the boss circles and its tang circle. The hanger lobe is the hull of the boss and the
       eye boss.
-    - Cut-outs: the slot, a stadium from its closed-end centre along its run, and the eye
+    - Cut-outs: the slot, a stadium from its closed-end center along its run, and the eye
       hole. The material is the union of the pieces minus the cut-outs, the eye hole cut last.
     - Hidden limit: the largest tang radius whose plate section stays 0.2 mm inside the
       stay's outer surface along the whole tang (the 0.2 mm covers the 48-facet mesh). To
@@ -677,20 +678,20 @@ IDs are stable; every test names the requirement it covers.
   - One module (`sabcad.dropouts`) defines the shape, as convex pieces, for page 3 and the
     3D model; the same pieces build both, with no `hull()` **[P]**. The chainstay view of page 2
     keeps its 40 mm plate as a symbol for every style (FR-19a) **[U]**.
-- 3D conventions **[P]**: tubes are cylinders on their centre lines; a tapered tube (5.2) is
+- 3D conventions **[P]**: tubes are cylinders on their center lines; a tapered tube (5.2) is
   a cone from its `taper_od` at its tapered end over its `taper_length`, then a cylinder of
   its `od`, joined, and its bore is the same shape at 2 wall less (a bore running 1 mm past
   each open end). The taper starts where the tube physically ends: a stay or blade stopping
   at its tang tapers from the tang. A taper as long as the tube is a single cone. A tube
   with `taper_od` equal to `od`, or a length of 0, builds as the plain cylinder, so a
   design with every tube straight gives the same STL as before tapers **[P]**. **[U]** Every
-  tube end that joins another part is mitred to it: the tube is cut by that part's outer
+  tube end that joins another part is mitered to it: the tube is cut by that part's outer
   solid (the part's own shape on its axis, a cylinder, or the cone and cylinder of a tapered
   receiver, with the end diameters kept past its ends, long enough to clear the joint; the
   crown box for the fork blades). A flared head tube, say, is cut into by the down tube along
   the cone's surface. Seat tube, down tube and chainstays are cut by the BB shell; top tube
   and down tube by the head tube; the top tube's rear end by the seat tube; seat stay tops
-  by the seat tube (diamond) or the top tube (Hellenic). The cut changes no centre line or
+  by the seat tube (diamond) or the top tube (Hellenic). The cut changes no center line or
   derived number. Head tube, steerer and stay ends at the dropouts are not cut (stay ends
   lie on the plate, FR-5). Bores stay open, so a cut tube shows its bore at the joint and
   the receiving tube's wall is not breached. **[U]** Seat stay tops follow `ss_top_style`
@@ -699,7 +700,7 @@ IDs are stable; every test names the requirement it covers.
     the stay (its end leg at the top node, for a bent stay) at `ss_cap_angle` 0 and tilted
     toward level for a positive angle. Its bore
     stops one wall thickness short of that plane, measured normal to it, so the end that is
-    not mitred into the receiving tube is a closed flat cap. A solid stay has no bore to
+    not mitered into the receiving tube is a closed flat cap. A solid stay has no bore to
     stop.
   - Butted: the stay ends square at its top node (to its end leg there, for a bent stay) with
     the bore open, and the cap angle is ignored.
@@ -708,13 +709,13 @@ IDs are stable; every test names the requirement it covers.
     past). The PDF's length to tip is exact **[P]**.
   - Stay and blade ends at the dropouts: with a style other than `plate` (FR-11), each rear stay and fork blade runs from
     its other node to its tube end, where it ends square with its bore open, over the tang
-    **[U]** / **[P]**. With `plate` it runs to its node, as today. Its other end (mitre, cap,
-    crown) is unchanged, and no centre line or number changes **[U]**. For a bent stay or
+    **[U]** / **[P]**. With `plate` it runs to its node, as today. Its other end (miter, cap,
+    crown) is unchanged, and no center line or number changes **[U]**. For a bent stay or
     blade (5.2) the end features follow the end leg at each end: the tube end at the tang, the
-    cap or butt plane, and the half of the tube a mitre cuts (the BB shell, the crown) **[P]**.
-  - A bent tube's body (5.2) is swept along its centre line, not a rod along its chord
+    cap or butt plane, and the half of the tube a miter cuts (the BB shell, the crown) **[P]**.
+  - A bent tube's body (5.2) is swept along its center line, not a rod along its chord
     **[P]**. The outer surface is a polyhedron of 48-sided rings (the facets of a straight
-    tube), each ring square to the centre line, its diameter the taper profile's at the
+    tube), each ring square to the center line, its diameter the taper profile's at the
     developed distance there (a tube's taper is measured along the curve); rings go at both
     ends of each leg, wherever the profile bends (a taper's start and end) and at most 3
     degrees of turn apart round each arc, so the chords of an arc lie under 0.06 mm inside
@@ -733,7 +734,7 @@ IDs are stable; every test names the requirement it covers.
     to the right dropout end, hollow, built once (the part is the left stay's, and there is no
     right one). Each end is a dropout end as any stay's: the tube ends square to its end leg at
     its tang, bore open, or at its node with `plate`; there is no top, so no cap, butt cut or
-    mitre. Each side tapers from its own dropout end, the profile measured along the developed
+    miter. Each side tapers from its own dropout end, the profile measured along the developed
     length from the nearer end, so the ring is at the large diameter. The volume is the shell
     area times the developed length less the two tangs (the tapers by their frusta), within
     0.2 %, and the extents are the drawings'. The page's engine builds it with the same
@@ -859,7 +860,7 @@ IDs are stable; every test names the requirement it covers.
     lines keep the FR-21 weights on the paper **[P]**. The page says "Overview - not to scale
     (1:N)", where N is the scale, rounded up to a whole number so the drawing fits **[P]**.
     It has the title block of FR-20, with a 100 mm scale bar drawn at the overview's scale and
-    labelled "100 mm at 1:N" in place of the 1:1 ruler, and the heading in place of the print
+    labeled "100 mm at 1:N" in place of the 1:1 ruler, and the heading in place of the print
     note, inside the title block **[P]**. Labels are laid out for the overview's own text size
     (3 × N mm in model units), not scaled up from the 1:1 layout; label gaps, dimension ticks
     and extension-line gaps grow in proportion to the text size so they read on paper, and the
@@ -873,10 +874,10 @@ IDs are stable; every test names the requirement it covers.
     stays' true-length views and the bend table. Each sized to fit its content at exactly 1:1.
     No tiling. **[U]**
   - Page 4: the cut list (FR-35), landscape A4. **[P]**
-- FR-18. Page 2, side elevation (1:1): tube centre lines, tube outlines at outside diameter
+- FR-18. Page 2, side elevation (1:1): tube center lines, tube outlines at outside diameter
   (a tapered tube's edges follow its profile, a polyline with a bend where the taper ends,
-  and a joint is trimmed on the receiving tube's profile edge; see 5.2; a bent tube's centre
-  line and both edges are its projection, the edges the centre line offset by the radius
+  and a joint is trimmed on the receiving tube's profile edge; see 5.2; a bent tube's center
+  line and both edges are its projection, the edges the center line offset by the radius
   there, parallel to the legs and concentric round the arcs, the profile measured along the
   developed length; a projected arc is a sampled polyline, since it is not a circle unless its
   plane faces the view; a dimension's clearance counts how far a bent tube reaches from its
@@ -886,31 +887,31 @@ IDs are stable; every test names the requirement it covers.
   Drawing conventions **[P]**: side view maps model x→x, z→y; one chainstay, seat
   stay and fork blade are drawn in projection; the steering axis is drawn in segments
   (rake foot → crown race → head tube bottom, head tube top → steerer top) so it never
-  overprints the head tube centre line; STA is measured at the BB and HTA at the rake foot
+  overprints the head tube center line; STA is measured at the BB and HTA at the rake foot
   point on the axis, both from the rear horizontal; dimensions are placed to clear tubes
   and each other. A dimension or extension line is broken where it would pass behind another
-  label, leaving 1 mm clear around the label; tube outlines and centre lines are never broken.
-  This holds on every page and on screen **[P]**. A centre-to-centre dimension's extension
-  lines start on the centre line; a dimension to a physical point starts at that point as
+  label, leaving 1 mm clear around the label; tube outlines and center lines are never broken.
+  This holds on every page and on screen **[P]**. A center-to-center dimension's extension
+  lines start on the center line; a dimension to a physical point starts at that point as
   drawn. The seat stay's length to tip (FR-5a) starts on the stay's edge on the side of the
   corner that reaches farther, at the tip's place along the axis. That is the corner itself
-  unless the tip lies on the mitre into the receiving tube, which the true-length view does not
+  unless the tip lies on the miter into the receiving tube, which the true-length view does not
   draw. For a square end it starts on the dimension's side **[P]**.
   A wrap-around seat stay (FR-5a) is drawn as one tube **[P]**: its first half from the axle,
   the stay, the join and half the ring, to the ring's front, where a half circle of the tube's
   radius closes the outline (the tube seen end-on; the other half lies exactly over this
   one). It is nearer the viewer than the seat tube, so the seat tube's outline lines are
-  hidden where the wrap covers them; its centre line is the projected centre line. The stay is
+  hidden where the wrap covers them; its center line is the projected center line. The stay is
   not trimmed to the seat tube, and no tip is shown. The top tube's dimension clears it.
   Dimension text **[U]** (from the builder drawings the author supplied, 2026-12-02): every
-  linear dimension's text runs parallel to its dimension line, centred along it and just
+  linear dimension's text runs parallel to its dimension line, centered along it and just
   outside it, turned so it reads left to right or bottom to top (never upside down); a
   vertical dimension has vertical text. Angle labels stay horizontal beside their arcs.
   Placement **[P]**: the text sits on the side of the line its top faces ("above" the line as
   read), as on the sample drawings; a label longer than its dimension's span moves to the
-  outer side (away from the part it measures), still centred; one already on the outer
+  outer side (away from the part it measures), still centered; one already on the outer
   side stays. The chainstay dimension sits at least 40 mm below the stay, further when its
-  label would otherwise cross the BB-drop extension line. Stacked parallel dimensions (the seat stay's centre-to-centre length and its TIP length) are
+  label would otherwise cross the BB-drop extension line. Stacked parallel dimensions (the seat stay's center-to-center length and its TIP length) are
   24 mm apart, so their enlarged on-screen labels (FR-28) do not overlap at the whole-drawing
   view (Reset view) in a 1280 × 720 window: 22 mm is the smallest that clears every tested
   case, plus 2 mm of margin **[U]**.
@@ -935,17 +936,17 @@ IDs are stable; every test names the requirement it covers.
   (seat, top, head tube, chainstay, fork), the along views' spacings, the true-length stays,
   rake and BB drop. A short prefix only where a bare number would be ambiguous **[U]**:
   "Stack 549.9mm", "Reach 390.8mm", "WB 1008.1mm" and "O.L.D. 135.0mm", and on page 3 the
-  seat stay's length to its tip, "TIP 488.3mm", stacked beside its centre-to-centre length.
+  seat stay's length to its tip, "TIP 488.3mm", stacked beside its center-to-center length.
   A prefix has no descenders, so a label enlarged on screen about its anchor (FR-28) grows away
   from its line, or, for a label set in line with its dimension line beyond one end (FR-19a), along
   the line away from that end **[P]**. Angles are the value
   with "°" (e.g. "73.0°"). The title
-  block lists the derived numbers; 3D stay and blade lengths are labelled "Chainstay tube,
+  block lists the derived numbers; 3D stay and blade lengths are labeled "Chainstay tube,
   true 3D", "Seat stay tube, true 3D", "Fork blade tube, true 3D" so they cannot be
   confused with the mid-plane CS and Fork dimensions on the drawing.
 - FR-18a. The rear tire in the side view (the overview, page 2 and the Side tab) **[P]**: the
-  tire is a torus about the rear axle (axis along y), tube radius w/2, its centre circle of
-  radius R - w/2 in the centre plane, R = `rear_wheel_radius`, w = `rear_tire_width`. The side
+  tire is a torus about the rear axle (axis along y), tube radius w/2, its center circle of
+  radius R - w/2 in the center plane, R = `rear_wheel_radius`, w = `rear_tire_width`. The side
   view draws its two circles, radius R and R - w, as two `ref` arcs about the rear axle, only in
   the sector ahead of the axle between the chainstay's chord direction (axle to its BB end node)
   and the seat stay's (axle to its top end node), the sector that holds the seat tube and the BB;
@@ -965,23 +966,23 @@ IDs are stable; every test names the requirement it covers.
     in true shape. Model (x, z) maps to drawing (x, y) as on page 2: front to the right, seen
     from the drive side **[U]**.
   - It draws the right plate's outline (material, slot and the hanger eye's hole), the axle
-    mark, each stay's projected centre line from the axle to 80 mm out **[P]**, and each
+    mark, each stay's projected center line from the axle to 80 mm out **[P]**, and each
     stay's edges from its tube end (square) to that reach (open). The plate's outline is
     hidden inside a stay's band, as the stay is nearer the viewer. `plate` shows its
     rectangle, with the stays to the axle **[U]**.
-  - One dimension, θ: the angle between the chainstay and seat stay centre lines at the axle,
+  - One dimension, θ: the angle between the chainstay and seat stay center lines at the axle,
     in the side plane, its arc at about 60 mm **[P]**, its label horizontal with no prefix
     ("65.9°" at the defaults, "58.3°" Hellenic). It is the angle a builder matches when
     choosing a real dropout. No constant of FR-11 is dimensioned **[U]**.
   - The true-length views are unchanged, item for item: their stays are drawn to the dropout
-    end, centre to centre **[U]**.
+    end, center to center **[U]**.
   - The page grows by the view and its gap. The title block is unchanged on every page,
     with no style line, so pages 1 and 2 do not change with the style; the wider block may
     wrap a warning onto fewer rows on page 3 **[U]**.
   - The front dropout is not drawn: 3D only, until a page details the fork **[U]**.
   - The Chainstays tab (FR-28) shows the view first, with the PDF's items **[P]**.
   A bent stay (curves, 5.2) changes pages 2 and 3 so **[P]**: the along views (FR-19a) draw each
-  stay's projected centre line and edges; on page 3 the dropout view's stub follows the end leg and then the bend, its
+  stay's projected center line and edges; on page 3 the dropout view's stub follows the end leg and then the bend, its
   band for hiding the plate's lines made of convex pieces along it, and the stay angle is
   between the end legs; the stay's true-length view is its developed strip (the stay
   straightened, a tick at the start and end of each arc, the developed length, and for the seat
@@ -999,7 +1000,7 @@ IDs are stable; every test names the requirement it covers.
   chord lengths. The chord lengths are shown there and not in the title block (FR-21), whose
   tube lengths are the developed lengths. A design with no bends has no table.
   A wrap-around seat stay (FR-5a) changes pages 2 and 3 so **[P]**:
-  - the seat stay view of page 2 (FR-19a) draws the whole wrap tube as one centre line and
+  - the seat stay view of page 2 (FR-19a) draws the whole wrap tube as one center line and
     outline, from one dropout end to the other, ring included, and the dropout view's stub
     follows its first half;
   - the stay's true-length view is the developed strip of the whole tube (its developed
@@ -1018,11 +1019,11 @@ IDs are stable; every test names the requirement it covers.
     dropout node), radius (ρ, s/2, ρ) and turn (θ, 180, θ), and the tube's developed length;
     position, offset, plane and chord are "-", as the chord of every row of that tube;
   - the strip (and the table, on the page) go in a second row under the other views, since
-    the whole wrap is a metre or more long; the Seat stays tab does the same. No other design's
+    the whole wrap is a meter or more long; the Seat stays tab does the same. No other design's
     layout changes.
 - FR-19a. The stays along themselves: each stay pair drawn square onto its own plane, beside the
   side view, so that the stays' lengths and spacings are true. **[P]**
-  - **Plane.** A pair mirrors itself across the centre plane, so its two chords are coplanar.
+  - **Plane.** A pair mirrors itself across the center plane, so its two chords are coplanar.
     The plane holds the pair's side-view stay line (the dropout node to the far node) and the y
     axis. The far node is `ss_top_l` / `ss_top_r` for the seat stays, `cs_bb_l` / `cs_bb_r` for
     the chainstays; for a wrap-around seat stay (FR-5a) it is the join's corner V
@@ -1038,12 +1039,12 @@ IDs are stable; every test names the requirement it covers.
     (n up and back, away from the rear wheel); the chainstay view is below the chainstay line
     (n down). The rider's left stay (+y) is drawn nearer the side view (first-angle
     projection).
-  - **Content.** Both stays' centre lines and edges at the outside diameter, following the taper
-    profile (FR-21). A bent stay is its projection: its centre line and edges as the curve
+  - **Content.** Both stays' center lines and edges at the outside diameter, following the taper
+    profile (FR-21). A bent stay is its projection: its center line and edges as the curve
     seen in the plane. A wrap-around seat stay is drawn whole, ring included. The stays' ends
     are drawn square, with no seat tube, top tube or cap detail. The chainstay view also draws
     the BB shell (a rectangle, `bb_shell_width` along y by `bb_shell_od` across the stays) and
-    the two dropout plates (a 40 mm symbol, its thickness `dropout_thickness`, centred at the
+    the two dropout plates (a 40 mm symbol, its thickness `dropout_thickness`, centered at the
     plate's mid-plane), and no seat stay; the seat stay view draws the seat stays only.
   - **Dimensions.** On the far side of the stays from the side view, so that they never reach
     toward it **[P]**:
@@ -1068,9 +1069,9 @@ IDs are stable; every test names the requirement it covers.
     Side tab holds the seat stay view with the side view, and the Chainstays tab holds the
     chainstay view with the dropout view and the chainstays' true-length view.
   - **Tire section.** Each along view's plane holds the rear axle line and d, and meets the
-    tire's torus in two circles of radius w/2 whose centres are R - w/2 either side of the axle
-    along d, in the centre plane (y = 0). The one ahead of the axle, towards the stays' far end,
-    is drawn, as one `ref` circle at the mapped centre with radius w/2 (the map is a rigid
+    tire's torus in two circles of radius w/2 whose centers are R - w/2 either side of the axle
+    along d, in the center plane (y = 0). The one ahead of the axle, towards the stays' far end,
+    is drawn, as one `ref` circle at the mapped center with radius w/2 (the map is a rigid
     motion of the plane, so the circle is exact); the one behind meets no stay. It is a view
     item, so the offset below keeps it 30 mm from the side view, but it is added after the
     dimensions are placed and moves none of them.
@@ -1085,7 +1086,7 @@ IDs are stable; every test names the requirement it covers.
   and the same height as before. The PDF document info carries `Sketch-A-Bike CAD` as Creator
   and Producer. **[P]**
   Pages 2 and 3 (not page 1) also carry a plain note row under the block's other rows, in the
-  same text as the number rows: "Stays are drawn centre to centre to the axle; cut them to fit
+  same text as the number rows: "Stays are drawn center to center to the axle; cut them to fit
   the dropout (see the dropout view, page 3)." It wraps like a warning, never widens the block,
   and applies with every rear dropout style. **[P]**
 - FR-21. Page layout is deterministic **[P]**:
@@ -1093,7 +1094,7 @@ IDs are stable; every test names the requirement it covers.
   - margin 15 mm on all sides; title block band 50 mm high along the bottom, full width; its frame is 45 mm high, leaving the band's top 5 mm empty so drawings never touch the frame **[P]**. 50 mm is the minimum: the band grows by one row for each extra number row (the number columns grow downward, never adding a column) for each warning row (FR-5) and, on pages 2 and 3, for each row of the note (FR-20), and on page 1 (fixed A4) the drawing area shrinks to match, which can change the overview scale **[U]**. With the PRD defaults page 1 is at 1:8 (derived) **[P]**; the page widens if a narrow drawing would leave the title block too little room **[P]**;
   - page width and height = content bounding box + margins + title block, rounded up to whole mm;
   - maximum 5000 mm per side; larger is an error;
-  - line weights: outlines 0.35 mm, centre lines 0.25 mm dash-dot, dimensions 0.18 mm, and the rear tire's reference lines (style `ref`) 0.18 mm continuous;
+  - line weights: outlines 0.35 mm, center lines 0.25 mm dash-dot, dimensions 0.18 mm, and the rear tire's reference lines (style `ref`) 0.18 mm continuous;
   - text: Helvetica (a standard PDF font), 3.5 mm; encoded as WinAnsi (Windows-1252), so
     every character of that set prints (including "…", "–", "’", "€" and "°"); any other
     character prints as "?" **[P]**.
@@ -1104,8 +1105,8 @@ IDs are stable; every test names the requirement it covers.
 - FR-23. Written by our own dependency-free PDF writer; PythonSCAD's PDF export is not used. **[U]**
 - FR-35. Page 4, the cut list **[P]**: landscape A4 (297 × 210 mm), with page 1's title block
   (without the scale section: no ruler, no scale bar), the table above it, and under the table the
-  note "Lengths along the tube's centre line; no cutting allowance. Long point: the farthest
-  point of a mitred end." All its text is 3 mm, the title block's size on that page; it is never
+  note "Lengths along the tube's center line; no cutting allowance. Long point: the farthest
+  point of a mitered end." All its text is 3 mm, the title block's size on that page; it is never
   smaller, and a cell too long for its column wraps at its spaces within the cell. The table
   has one row for each of the seat tube, top tube, down tube, head tube, chainstay (Qty 2),
   seat stay (Qty 2), fork blade (Qty 2) and steerer, the left and right sharing a row (a
@@ -1117,19 +1118,19 @@ IDs are stable; every test names the requirement it covers.
   columns, in order:
   - Tube; Qty; Size, `Ø<od>×<wall>`, or `Ø<od>→<taper od>×<wall>` for a tapered tube (the PDF's
     font has no arrow, so it draws "->" there); Taper, `<end> over <length> mm` or `—`;
-  - C-C (mm), the centre-to-centre length (developed for a bent tube); Cut length (mm), the
-    distance between the two ends' long points along the centre line (developed for a bent tube);
-  - End A, the end nearer the BB or the dropout, and End B: `mitre <angle>° to Ø<receiver od>`,
+  - C-C (mm), the center-to-center length (developed for a bent tube); Cut length (mm), the
+    distance between the two ends' long points along the center line (developed for a bent tube);
+  - End A, the end nearer the BB or the dropout, and End B: `miter <angle>° to Ø<receiver od>`,
     `cap <angle>°`, `square at tang` or `square`;
-  - Twist (deg), the angle about the tube's axis between its two mitres, for a tube mitred at
-    both ends (it is 0 or 180 when both mitres lie in one plane, and not limited to those: a
+  - Twist (deg), the angle about the tube's axis between its two miters, for a tube mitered at
+    both ends (it is 0 or 180 when both miters lie in one plane, and not limited to those: a
     down tube's is 90), else `—`; Bends, `start–end; start–end`, the arcs' developed mm from the
     dropout end, or `—`.
-  The long point of a mitred end is the point of the cut nearest the node along the tube's end
+  The long point of a mitered end is the point of the cut nearest the node along the tube's end
   leg, the deepest material: the smallest distance from the node to where the tube's outer
   surface meets the receiver's. For a cap it is the cap plane's farthest point, for a tang end
-  the tube's physical end, and for a free end the tube's end. A mitre that is undefined,
-  because the tube lies within 1 degree of parallel to its receiver, reads `mitre undefined
+  the tube's physical end, and for a free end the tube's end. A miter that is undefined,
+  because the tube lies within 1 degree of parallel to its receiver, reads `miter undefined
   (nearly parallel to Ø<od>)`, its row's Cut length and Twist are `—`, and the PDF is made all
   the same. Numbers have one decimal. Pages 1 to 3 are unchanged by the cut list.
   The cut list is also an output of its own, a CSV (UTF-8, `,` separated, `\n` line ends,
@@ -1141,7 +1142,7 @@ IDs are stable; every test names the requirement it covers.
 ### 6.6 Documentation **[U]**
 
 - FR-24. The README is a user guide that stands alone. It covers, in this order:
-  - what the tool is, and what it does and does not do (for mitre templates it links the
+  - what the tool is, and what it does and does not do (for miter templates it links the
     generator named in section 2). It leads with a link to the live site,
     https://cad.sketchabike.com, then points to running the page from source or hosting it
     yourself, and to the command line. It never links a site that is not up;
@@ -1154,9 +1155,9 @@ IDs are stable; every test names the requirement it covers.
     pip module is needed only for the STL);
   - development: running the tests, the engine's provenance, and how to build and serve the
     web version yourself (6.7);
-  - limits and plans (FR-11: the dropouts are simple, visualisation-grade shapes
+  - limits and plans (FR-11: the dropouts are simple, visualization-grade shapes
     from guessed constants, not a specification; more styles come later);
-  - the licence.
+  - the license.
 
   Every command it documents has been run.
 - FR-25. The README shows what the tool produces:
@@ -1186,7 +1187,7 @@ from a link with nothing to install.
     file. No Python is shown and no code is edited.
   - The page runs the unchanged core (`sabcad`, `sabcad_3d`) in the upstream PythonSCAD
     WebAssembly engine (CPython 3.14, Manifold backend) in a Web Worker, called only through
-    the engine's embedding API. No trust or authorisation prompt ever appears.
+    the engine's embedding API. No trust or authorization prompt ever appears.
   - Geometry, validation and drawing are not re-implemented in JavaScript.
   - The page never loads the engine, or anything else, from a third-party host at run time.
   - The only Python the page calls is a bridge package, `sabcad_web`, whose functions are
@@ -1219,7 +1220,7 @@ from a link with nothing to install.
     the PDF line width, dashes scaled alike), so they stay visible at any zoom; the SVG
     itself keeps the PDF's mm widths. **[P]**
   - A plain note line under the Side, Chainstays and Seat stays drawings (not amber, hidden on the 3D tab, after
-    the views and before any warnings) reads "Stays are drawn centre to centre to the axle; cut
+    the views and before any warnings) reads "Stays are drawn center to center to the axle; cut
     them to fit the dropout (see the dropout view)." It shows with every dropout style. The
     PDF's note on pages 2 and 3 says the same, with "page 3" added (FR-20, FR-30). **[U]**
   - On screen, every drawing label is shown at least 9 px tall, so the dimensions read at
@@ -1243,7 +1244,7 @@ from a link with nothing to install.
     so a stale drawing, number list or file never replaces a newer one. **[P]**
   - The frame numbers (FR-6) are the labels and values of `sabcad.numbers.numbers_text`,
     in its order, under the drawing.
-  - While the input is invalid, the last valid drawing stays, greyed, and the problems show
+  - While the input is invalid, the last valid drawing stays, grayed, and the problems show
     in red above the numbers, with the core's text.
 - FR-29. 3D tab **[P]**: shows the solid STL (three.js, vendored at a pinned version, with
   orbit controls and a spinner while it renders). It is re-rendered shortly after typing
@@ -1288,10 +1289,10 @@ from a link with nothing to install.
       file:", then one "- <problem>" line per problem.
     - A traceback, a malformed reply or a page error during a load or download shows in the
       "Internal error" box, with the cause under Details.
-    - Neither changes the frame's state: validity, greying, buttons and the frame's own
+    - Neither changes the frame's state: validity, graying, buttons and the frame's own
       problems stay as they were. Both clear at the next load or download, and on any change
       to the form.
-    - An update's internal error still greys the frame and disables the downloads until the
+    - An update's internal error still grays the frame and disables the downloads until the
       next good update.
     - If the engine stops during a file request, the engine's "stopped unexpectedly" view
       with Retry is the message, and the button returns to idle.
@@ -1397,10 +1398,10 @@ from a link with nothing to install.
   - The footer shows "Sketch-A-Bike CAD <version>"; "Engine: PythonSCAD <x.y.z>, Python <x.y.z>" once
     the engine is ready; and "engine files of <date>, sha256 <first 12 hex digits of the
     engine's .wasm>" (the full hash on hover), all from `version.json` except the running
-    engine's versions. It links, each in a new tab, the repository ("Source"), the licence
-    ("Licence: GPL-2.0-or-later"), the PythonSCAD source of the exact engine served, at its
-    release tag ("PythonSCAD source (GPL-2.0)", from `version.json`) and the mitre-template
-    generator of section 2 ("Mitre templates"). If
+    engine's versions. It links, each in a new tab, the repository ("Source"), the license
+    ("License: GPL-2.0-or-later"), the PythonSCAD source of the exact engine served, at its
+    release tag ("PythonSCAD source (GPL-2.0)", from `version.json`) and the miter-template
+    generator of section 2 ("Miter templates"). If
     `version.json` is missing or incomplete the footer says "The versions could not load:"
     with the cause, in red.
   - Desktop layout: the top bar (Load JSON, Save JSON, PDF, STL, "? Guide", "Menu ▾"), the
@@ -1468,7 +1469,7 @@ from a link with nothing to install.
 2. Cut list (may be a companion). **[U]**
 3. Curved fork blades. **[U]**
 4. Cargo and other layouts. **[U]**
-5. Tube catalogue. **[U]**
+5. Tube catalog. **[U]**
 6. Fit-first input mode: a **firm** future feature. **[U]** Known design points for it:
    - In fit mode head tube length (or fork length) is derived, not input, because stack
      plus the front-end inputs would otherwise over-constrain the frame (builder check).

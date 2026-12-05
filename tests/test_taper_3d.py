@@ -4,7 +4,7 @@
 """The 3D model follows each tube's taper (PRD 5.2, 3D conventions, FR-5, FR-9).
 
 A tapered tube is a cone from its tapered end over `taper_length`, then a cylinder, its bore
-the same shape at OD - 2 wall. A tube that receives a mitre is cut by its real shape. The
+the same shape at OD - 2 wall. A tube that receives a miter is cut by its real shape. The
 expected volumes come from the frustum formula and from comparing built solids, not from the
 model code.
 """
@@ -123,11 +123,11 @@ def _stl_volume(tris):
     return total / 6
 
 
-def test_flare_receiver_mitre():
+def test_flare_receiver_miter():
     """Review Focus 2: a head tube 44 mm flared to 56 mm at its bottom over 100 mm, with the
-    down tube mitred into it near the bottom. The mitre follows the cone: it removes
-    material only within the cone (lengthened to clear the joint), the down tube's mitred
-    end touches the cone's surface without entering it, and the volume the mitre removes
+    down tube mitered into it near the bottom. The miter follows the cone: it removes
+    material only within the cone (lengthened to clear the joint), the down tube's mitered
+    end touches the cone's surface without entering it, and the volume the miter removes
     lies between those of a straight 44 and a straight 56 receiver."""
     values = dict(straight_defaults(), head_tube_od=44.0, head_tube_taper_od=56.0,
                   head_tube_taper_length=100.0)
@@ -155,14 +155,14 @@ def test_flare_receiver_mitre():
             | cylinder(d1=56, d2=44, h=run, fn=FN)
             | cylinder(d=44, h=length - run + big, fn=FN).translate([0, 0, run]))
     cone = solids._aim(cone, bottom, top)
-    mitred = part_solids(flared, values)["down_tube"]
+    mitered = part_solids(flared, values)["down_tube"]
     # Nothing of the down tube remains inside the cone (to the faceting tolerance), and
     # everything that was cut away was inside it.
-    assert _volume(mitred & cone) < 1.0
+    assert _volume(mitered & cone) < 1.0
     # (Looked at near the head tube: the other end of the down tube is cut by the BB shell.)
     near_head = cube(300, center=True).translate(list(n["dt_ht"]))
-    assert _volume(((uncut - mitred) & near_head) - cone) < 1.0
-    assert _volume((uncut - mitred) & near_head) > 1.0
+    assert _volume(((uncut - mitered) & near_head) - cone) < 1.0
+    assert _volume((uncut - mitered) & near_head) > 1.0
 
 
 def test_degenerate_taper_3d():

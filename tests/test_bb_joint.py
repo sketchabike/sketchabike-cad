@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Reagen Ward
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-"""BB joint geometry tests: the chainstay inset at the shell face, and the centre spacing at
+"""BB joint geometry tests: the chainstay inset at the shell face, and the center spacing at
 the BB that gives it (PRD 5.4, FR-5)."""
 
 import itertools
@@ -60,7 +60,7 @@ def _strictly_decreasing(values: list[float]) -> bool:
 
 @pytest.mark.parametrize("spacing, inset", [(48, -3.2714), (41.13, -0.0021), (40, 0.5355)])
 def test_inset_matches_independent_measurement(spacing, inset):
-    """PRD 5.4, FR-5: the inset at the shell face for a given centre spacing at the BB."""
+    """PRD 5.4, FR-5: the inset at the shell face for a given center spacing at the BB."""
     assert chainstay_inset(spacing, **GEOMETRY) == pytest.approx(inset, abs=0.01)
 
 
@@ -102,7 +102,7 @@ def test_inset_moves_with_the_frame():
 
 @pytest.mark.parametrize("inset, spacing", [(0.5, 40.0747), (0, 41.1255), (-3.27, 47.9971)])
 def test_spacing_for_default_inset(inset, spacing):
-    """PRD 5.4, FR-5: the centre spacing at the BB that gives a requested inset."""
+    """PRD 5.4, FR-5: the center spacing at the BB that gives a requested inset."""
     assert spacing_for_inset(inset, **GEOMETRY) == pytest.approx(spacing, abs=0.01)
 
 
