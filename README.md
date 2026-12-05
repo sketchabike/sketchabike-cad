@@ -24,11 +24,15 @@ it.
 
 ![The Side tab with the default diamond frame](docs/img/web-side.png)
 
-The Rear tab shows the rear triangle in plan, with the chainstay and seat stay at their true
-lengths, and the rear dropout at its left. Here the seat stays are butted with a 12 mm overlap,
-so the design carries a warning under the drawing:
+The Chainstays tab shows the rear dropout, the chainstays drawn along themselves (their true
+lengths and the spacings between them, with the O.L.D.) and the chainstay at its true length:
 
-![The Rear tab with butted seat stays and a warning under the drawing](docs/img/web-rear-warning.png)
+![The Chainstays tab with the default diamond frame](docs/img/web-chainstays.png)
+
+The Seat stays tab shows the seat stay at its true length. Here the seat stays are butted with
+a 12 mm overlap, so the design carries a warning under the drawing:
+
+![The Seat stays tab with butted seat stays and a warning under the drawing](docs/img/web-seatstays-warning.png)
 
 The 3D tab shows the solid model that the STL button downloads:
 
@@ -39,11 +43,13 @@ marked "not to scale", with a title block of derived numbers and a scale bar.
 
 ![PDF page 1: overview of the side elevation](docs/img/web-pdf-page-1.png)
 
-Pages 2 and 3 print at 1:1: the side elevation
-([image](docs/example/example-diamond-page-2.png)) and the rear triangle
-([image](docs/example/example-diamond-page-3.png)). Page 3 has the chainstay and seat stay at
-their true lengths, the seat stay's length to its tip, for a capped top its cap angle, and the
-rear dropout seen from the drive side (see [Dropouts](#dropouts)). Page 4 is the cut list
+Pages 2 and 3 print at 1:1: the side elevation, with the seat stays and the chainstays drawn
+along themselves beside it ([image](docs/example/example-diamond-page-2.png)), and the rear
+triangle's details ([image](docs/example/example-diamond-page-3.png)). Page 2 has each pair of
+stays at its true length, with the spacings between them at both ends and the O.L.D. Page 3 has
+the chainstay and seat stay at their true lengths, the seat stay's length to its tip, for a
+capped top its cap angle, and the rear dropout seen from the drive side (see
+[Dropouts](#dropouts)). Page 4 is the cut list
 ([image](docs/example/example-diamond-page-4.png)): a table of each tube's size, lengths, end
 cuts, twist and bends. The full-size example PDFs, their cut lists as CSV and the design files
 they came from:
@@ -66,7 +72,9 @@ input to a printed drawing.
 with its unit. Hover over an input for its range. The drawing and the numbers follow as you
 type.
 
-**Views.** The Side and Rear tabs show the same drawings as the PDF, without the title blocks.
+**Views.** The Side, Chainstays and Seat stays tabs show the same drawings as pages 2 and 3 of
+the PDF, without the title blocks: the side view with the seat stay view; the dropout view, the
+chainstay view and the chainstays at their true length; the seat stays at their true length.
 Wheel or pinch to zoom, drag to pan, and "Reset view" shows the whole drawing again. The 3D tab shows
 the model; it needs a browser with WebGL 2, and without it the drawings and downloads still
 work.
@@ -161,7 +169,7 @@ back to their tangs; no node or number moves, so every derived number and every 
 is the same for every style. "Plate (simple block)" is the plain block the earlier versions
 drew.
 
-Page 3 of the PDF and the web page's Rear tab show the rear dropout at 1:1 from the drive
+Page 3 of the PDF and the web page's Chainstays tab show the rear dropout at 1:1 from the drive
 side, with its axle slot, the chainstay and seat stay ends and one dimension: the stay angle
 θ, between the chainstay and seat stay centre lines at the axle. The shapes are
 visualisation-grade: simple outlines built from circles and slots, from constants that are
@@ -288,7 +296,7 @@ visit; a plain static server sends about 36 MB.
 
 ### The README's screenshots
 
-`tools/readme_shots.py` takes the four images in `docs/img/` with Chromium at 1280 x 800. Point
+`tools/readme_shots.py` takes the five images in `docs/img/` with Chromium at 1280 x 800. Point
 it at a page with `--url` or `SABCAD_WEB_URL`, or give it `SABCAD_ENGINE_DIR` and it builds and
 serves the page itself:
 
