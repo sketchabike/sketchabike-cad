@@ -41,6 +41,8 @@ sabcad/validate.py:887 profile: receiving tube OD at the stay top's joint point
 sabcad/dropouts.py:324 straight od: tube_band of a straight tube, the rectangle's width
 
 # Drawings: they draw the profile (sabcad.tapers.outline_profile); the OD is the line's fallback.
+sabcad/drawing/compose.py:22 inputs: BB shell OD, not a tube
+sabcad/drawing/compose.py:24 inputs: BB shell OD, not a tube
 sabcad/drawing/rear.py:283 straight od: a straight stay's body, drawn at its own od (no profile)
 sabcad/drawing/rear.py:285 straight od: a tapered stay's body, r is replaced by its widest profile radius
 sabcad/drawing/rear.py:563 straight od: a bent stay's bend-plane body, r is replaced by its widest profile radius when it tapers

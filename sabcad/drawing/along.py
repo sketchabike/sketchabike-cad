@@ -15,29 +15,39 @@ the left dropout node's y, and D the offset that keeps the whole view ALONG_CLEA
 view. The rider's left stay (+y) is the nearer to the side view. The map is linear (plus the
 fixed shift), so bent, tapered and wrap-around stays are drawn by the machinery of the side view
 and the plan (sabcad.drawing.side), through it.
+
+The view is dimensioned on the far side of the stays from the side view: its length, spacings and
+bend stations (_dimensions). D counts them: it is found exactly (clear_offset), not by search.
 """
 
 import math
-from collections import defaultdict
 from typing import Callable
 
-from sabcad.drawing.primitives import (Arc, Circle, Line, Marked, Point, Polyline, Text, View,
-                                       arc_points, text_box, translate)
+from sabcad.drawing.dims import linear_dim, mm_label, upright
+from sabcad.drawing.primitives import (TEXT_SIZE, Arc, Circle, Line, Marked, Point, Polyline,
+                                       Text, View, arc_points, text_box, translate)
+from sabcad.drawing.rear import TRUE_LABEL_GAP
 from sabcad.drawing.side import _Body, _outline, _tube_body
 from sabcad.dropouts import PLATE_LENGTH, plate_mid
 from sabcad.model import Frame
 from sabcad.wrap import tube_wrap
 
 ALONG_CLEAR = 30.0  # mm: every item of an along view this far from every item of the side view
+# The stacked length and station rows' spacing, and the first row's distance from the stay's
+# geometry: the smallest at which every tab's labels clear at its whole-drawing view (FR-28,
+# tests/test_tabs_fit.py).
+ALONG_STEP = 30.0
+ALONG_LABEL_GAP = TRUE_LABEL_GAP  # a label this far from its dimension line or its end
+ALONG_LABEL_SIZE = 9.0 / 0.55  # mm: a label's size at the whole-drawing view (9 px at 0.55 px/mm)
 _SLACK = 1e-6  # mm: float noise allowed in the clearance
-_CELL = 60.0  # mm: the search's grid
+_CHUNK = 8  # segments in a run, in the search for D
 
 
 def seat_stay_along(frame: Frame, side: View) -> View:
     """The seat stays in their common plane, beside `side`: above and behind the side view's
     seat stay line (n up and back)."""
     return _view(frame, side, "seat_stay_along", "seat_stay", "SeatStay", up=True,
-                 extra=lambda project, point, d2, n: ([], None))
+                 extra=lambda project, point, d2, n: ([], None, [], 0.0))
 
 
 def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickness: float,
@@ -63,7 +73,10 @@ def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickn
                      for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
             items.append(Marked(f"OutlineChainstayAlongDropout{side_tag}",
                                 [Polyline(plate, "outline", True)]))
-        return items, shell
+        old = [(rear_old, "Old", "O.L.D. ", *(point((axle[0] - PLATE_LENGTH / 2 * d2[0], y,
+                                                     axle[2] - PLATE_LENGTH / 2 * d2[1]))
+                                              for y in (rear_old / 2, -rear_old / 2)))]
+        return items, shell, old, PLATE_LENGTH / 2
 
     return _view(frame, side, "chainstay_along", "chainstay", "Chainstay", up=False, extra=extra)
 
@@ -72,7 +85,9 @@ def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
           extra: Callable) -> View:
     """The view of the stay pair `pair` (tag `tag`): its stays, then what `extra` adds; moved
     clear of `side` along n, up and back (`up`) or down. `extra(project, point, d2, n)` gives
-    (more items, the body the stays' outlines end on or None)."""
+    (more items, the body the stays' outlines end on or None, the extra spacings behind the
+    dropouts as (span, tag, label prefix, point, point), how far behind the dropout node the
+    dropout spacing's extension lines start)."""
     nodes = frame.nodes
     tubes = {t.name: t for t in frame.tubes}
     left = tubes[f"{pair}_l"]
@@ -99,7 +114,7 @@ def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
         return (q[0] + shift[0], q[1] + shift[1])
 
     origin = (-shift[0], -shift[1])
-    added, shell = extra(project, point, d2, n)
+    added, shell, spans, foot = extra(project, point, d2, n)
 
     items: list = []
     for t in (left, tubes[f"{pair}_r"]):
@@ -111,8 +126,101 @@ def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
         items.append(Marked(f"Centre{tag}Along{suffix}", body.centre_items()))
         items.append(Marked(f"Outline{tag}Along{suffix}", _outline(body, start=shell)))
     items += added
+    items += _dimensions(frame, left, tag, point, d2, n, items, spans, foot)
     offset = clear_offset(items, side.items, n)
     return View(name, [translate(i, offset * n[0], offset * n[1]) for i in items])
+
+
+# --- the dimensions ----------------------------------------------------------------
+
+
+def _unit(a: Point, b: Point) -> Point:
+    d = math.dist(a, b)
+    return ((b[0] - a[0]) / d, (b[1] - a[1]) / d)
+
+
+def _add(p: Point, d: Point, k: float = 1.0) -> Point:
+    return (p[0] + k * d[0], p[1] + k * d[1])
+
+
+def _toward(direction: Point, side: Point, distance: float) -> float:
+    """The `distance` of a linear_dim's line from its first point, signed to lie on the side
+    of `side` (linear_dim's positive side is the left normal of the direction)."""
+    left = (-direction[1], direction[0])
+    return distance if left[0] * side[0] + left[1] * side[1] > 0 else -distance
+
+
+def _dim(a: Point, b: Point, offset: float, label: str, finish: bool | None = None) -> list:
+    """linear_dim's dimension of a to b (its label beside the line, ALONG_LABEL_GAP clear of
+    it), or with its label in line with the dimension line, beyond its first end (beyond its
+    last if `finish`): for a span shorter than the label, which on screen is enlarged (FR-28)
+    and would cross the extension lines. The label's middle is on the line at the size it has
+    at the whole-drawing view."""
+    if finish is None:
+        return linear_dim(a, b, offset, label, gap=ALONG_LABEL_GAP)
+    items = linear_dim(a, b, offset, label)[:-1]
+    u = _unit(a, b)
+    start = _add(a, (-u[1] * offset, u[0] * offset))
+    end = _add(start, u, math.dist(a, b))
+    out, o = (end, u) if finish else (start, (-u[0], -u[1]))
+    angle = upright(math.degrees(math.atan2(u[1], u[0])))
+    t = (math.cos(math.radians(angle)), math.sin(math.radians(angle)))
+    up = (-t[1], t[0])
+    at = _add(_add(out, o, ALONG_LABEL_GAP), up, -0.375 * ALONG_LABEL_SIZE)
+    anchor = "start" if t[0] * o[0] + t[1] * o[1] > 0 else "end"
+    return items + [Text(at, label, size=TEXT_SIZE, anchor=anchor, angle_deg=angle)]
+
+
+def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Point,
+                geometry: list, spans: list, foot: float) -> list:
+    """The view's dimensions, drawn where the view is first built (D = 0), on the far side of
+    the stays from the side view: the length and the stations stacked ALONG_STEP apart past the
+    far stay's geometry, along its chord; the spacings square to the axis behind the dropouts
+    (stacked, smallest innermost, with `spans`) and beyond the far end. The values come from
+    the frame: its nodes and the bends' inputs, never from the drawing."""
+    nodes = frame.nodes
+    mirror = lambda p: (p[0], -p[1], p[2])  # noqa: E731
+    wrap = bool(left.wrap_radius)
+    a3 = nodes[left.end]
+    far3 = tube_wrap(nodes, left).corner if wrap else nodes[left.start]
+    a_l, a_r = point(a3), point(mirror(a3))
+    f_l, f_r = point(far3), point(mirror(far3))
+    chord = math.dist(a3, far3)
+    bends = [(k, b) for k, b in enumerate(left.bends, 1) if b.offset != 0]
+    pts = [q for seg in _segments(geometry) for q in seg]
+    out: list = []
+
+    # Rows along the far stay's chord, beyond everything drawn.
+    u = _unit(a_r, f_r)
+    normal = (-u[1], u[0]) if (-u[1] * n[0] + u[0] * n[1]) > 0 else (u[1], -u[0])
+    edge = max((q[0] - a_r[0]) * normal[0] + (q[1] - a_r[1]) * normal[1] for q in pts)
+    level = edge + ALONG_STEP
+    rows = [(f"Station{k}", b.pos, mm_label(b.pos)) for k, b in sorted(bends, key=lambda kb: kb[1].pos)]
+    rows.append(("Length", chord, ("Chord " if bends else "") + mm_label(chord)))
+    for name, span, label in rows:
+        end = (a_r[0] + span * u[0], a_r[1] + span * u[1])
+        out.append(Marked(f"Dim{tag}Along{name}",
+                          _dim(a_r, end, _toward(u, n, level), label, False)))
+        level += ALONG_STEP
+
+    # Spacings across the axis, behind the dropouts and beyond the far end.
+    along = [q[0] * d2[0] + q[1] * d2[1] for q in pts]
+
+    def across(a: Point, b: Point, at: float, label: str, finish: bool | None = None) -> list:
+        direction = _unit(a, b)
+        flow = -direction[1] * d2[0] + direction[0] * d2[1]  # the left normal's d2 component
+        return _dim(a, b, (at - (a[0] * d2[0] + a[1] * d2[1])) / flow, label, finish)
+
+    behind = min(along) - ALONG_STEP
+    back = (-foot * d2[0], -foot * d2[1])  # the feature, behind the dropout node
+    nodes_l, nodes_r = (_add(a_l, back), _add(a_r, back))
+    for span, name, prefix, p, q in sorted(
+            [(2 * a3[1], "SpacingDropout", "", nodes_l, nodes_r), *spans], key=lambda s: s[0]):
+        out.append(Marked(f"Dim{tag}Along{name}", across(p, q, behind, prefix + mm_label(span))))
+        behind -= ALONG_STEP
+    out.append(Marked(f"Dim{tag}AlongSpacingFar",
+                      across(f_l, f_r, max(along) + ALONG_STEP, mm_label(2 * far3[1]), True)))
+    return out
 
 
 # --- the offset ------------------------------------------------------------------
@@ -164,7 +272,7 @@ def _seg_dist(s: tuple[Point, Point], t: tuple[Point, Point]) -> float:
 
 
 def _line_hi(points: list[Point]) -> float:
-    """The largest v at which the hull of `points` (u, v) meets the line u = 0, -inf if none."""
+    """The highest v at which the hull of `points` (u, v) meets the line u = 0, -inf if none."""
     best = -math.inf
     for ui, vi in points:
         for uj, vj in points:
@@ -173,64 +281,76 @@ def _line_hi(points: list[Point]) -> float:
     return best
 
 
-def _clear_from(s: tuple[Point, Point], t: tuple[Point, Point], clear: float) -> float:
-    """How far to move the segment s along v (the second coordinate) to be `clear` away from t
-    for good: the end of the interval of moves that bring them closer than `clear`. That
-    interval is where the line u = 0 meets the set of points within `clear` of the
-    parallelogram t - s, a convex set, so the union of the hulls of its pieces' meetings."""
+def _forbidden_end(s: tuple[Point, Point], t: tuple[Point, Point], clear: float) -> float:
+    """The end of the interval of moves D of the segment s along v (the second coordinate) that
+    bring it nearer than `clear` to t. The moves are where the line u = 0 meets the set of
+    points within `clear` of the parallelogram t - s, which is convex, so the union of its
+    pieces' meetings is one interval, and its end is the highest of theirs."""
     q = [[(tp[0] - sp[0], tp[1] - sp[1]) for sp in s] for tp in t]
     corners = [q[0][0], q[0][1], q[1][1], q[1][0]]
     best = _line_hi(corners)
     for (pu, pv), (qu, qv) in zip(corners, corners[1:] + corners[:1]):
-        if abs(pu) <= clear:
+        if abs(pu) <= clear:  # the disc about the corner
             best = max(best, pv + math.sqrt(clear * clear - pu * pu))
         ex, ey = qu - pu, qv - pv
         length = math.hypot(ex, ey)
-        if length > 0:
+        if length > 0:  # the band about the edge
             nx, ny = -ey / length * clear, ex / length * clear
             best = max(best, _line_hi([(pu + nx, pv + ny), (qu + nx, qv + ny),
                                        (qu - nx, qv - ny), (pu - nx, pv - ny)]))
     return best
 
 
+def _chunks(segs: list, size: int = _CHUNK) -> list[tuple]:
+    """The segments in runs of `size`, each with its box (lo_u, hi_u, lo_v, hi_v)."""
+    out = []
+    for i in range(0, len(segs), size):
+        run = segs[i:i + size]
+        us = [p[0] for seg in run for p in seg]
+        vs = [p[1] for seg in run for p in seg]
+        out.append(((min(us), max(us), min(vs), max(vs)), run))
+    return out
+
+
 def clear_offset(items, side_items, n: Point, clear: float = ALONG_CLEAR) -> float:
     """The smallest D >= 0 with `items` moved by D n at least `clear` from every item of
-    `side_items` (segment to segment; texts as their boxes). The items' lines are at D = 0 where
-    given. The search moves D up to the end of the interval a too-close pair forbids, then
-    looks again, so it only works on the pairs that are in the way."""
+    `side_items` (segment to segment; texts as their boxes).
+
+    The items move rigidly along n, so each pair of segments forbids one interval of D
+    (_forbidden_end). Where D is inside a pair's interval it moves to its end, which no free
+    value is skipped by; it stops when no pair is closer than `clear`. The segments are taken
+    in runs, whose boxes keep most pairs from being looked at, and a run pair that D has passed
+    for good is dropped."""
     u = (-n[1], n[0])  # (u, v): u across n, v along it
 
     def uv(seg):
         return tuple((p[0] * u[0] + p[1] * u[1], p[0] * n[0] + p[1] * n[1]) for p in seg)
 
-    grid: dict[tuple[int, int], list] = defaultdict(list)
-    for seg in map(uv, _segments(side_items)):
-        lo_u, hi_u = sorted((seg[0][0], seg[1][0]))
-        lo_v, hi_v = sorted((seg[0][1], seg[1][1]))
-        boxed = (seg, lo_u, lo_v, hi_u, hi_v)
-        for i in range(int(lo_u // _CELL), int(hi_u // _CELL) + 1):
-            for j in range(int(lo_v // _CELL), int(hi_v // _CELL) + 1):
-                grid[i, j].append(boxed)
-    mine = list(map(uv, _segments(items)))
-    offset = 0.0
-    while True:
-        moved = offset
-        for s in mine:
-            lo_u, hi_u = sorted((s[0][0], s[1][0]))
-            lo_v, hi_v = sorted((s[0][1] + offset, s[1][1] + offset))
-            lo_u, hi_u, lo_v, hi_v = lo_u - clear, hi_u + clear, lo_v - clear, hi_v + clear
-            shifted = tuple((p[0], p[1] + offset) for p in s)
-            seen: set = set()
-            for i in range(int(lo_u // _CELL), int(hi_u // _CELL) + 1):
-                for j in range(int(lo_v // _CELL), int(hi_v // _CELL) + 1):
-                    for boxed in grid.get((i, j), ()):
-                        t, t_lo_u, t_lo_v, t_hi_u, t_hi_v = boxed
-                        if (t_hi_u < lo_u or t_lo_u > hi_u or t_hi_v < lo_v or t_lo_v > hi_v
-                                or id(t) in seen):
-                            continue
-                        seen.add(id(t))
-                        if _seg_dist(shifted, t) < clear - _SLACK:
-                            moved = max(moved, offset + _clear_from(shifted, t, clear))
-        if moved <= offset:
-            return offset
-        offset = moved
+    theirs = _chunks(list(map(uv, _segments(side_items))))
+    pairs = []  # (their box, my box, highest D either can forbid, my segments, their segments)
+    for mine_box, mine in _chunks(list(map(uv, _segments(items)))):
+        for box, run in theirs:
+            if box[1] + clear < mine_box[0] or box[0] - clear > mine_box[1]:
+                continue
+            high = box[3] + clear - mine_box[2]
+            if high > 0:
+                pairs.append((box, mine_box, high, mine, run))
+    offset, moved = 0.0, True
+    while moved:
+        moved = False
+        pairs = [p for p in pairs if p[2] > offset]  # D only grows
+        for (t_lo_u, t_hi_u, t_lo_v, t_hi_v), (m_lo_u, m_hi_u, m_lo_v, m_hi_v), _, mine, run \
+                in pairs:
+            gap_u = max(t_lo_u - m_hi_u, m_lo_u - t_hi_u, 0.0)
+            gap_v = max(t_lo_v - m_hi_v - offset, m_lo_v + offset - t_hi_v, 0.0)
+            if gap_u * gap_u + gap_v * gap_v >= clear * clear:
+                continue
+            for s in mine:
+                shifted = tuple((p[0], p[1] + offset) for p in s)
+                for t in run:
+                    if _seg_dist(shifted, t) < clear - _SLACK:
+                        end = offset + _forbidden_end(shifted, t, clear)
+                        if end > offset:
+                            offset, moved = end, True
+                            shifted = tuple((p[0], p[1] + offset) for p in s)
+    return offset

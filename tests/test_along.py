@@ -8,16 +8,20 @@ checked by brute force over every pair of segments.
 """
 
 import math
+import re
 
+import pdf_tools
 import pytest
 from fit import CASES as FIT_CASES
 from fit import frame_of
 from test_side_page import CASES as SIDE_CASES
+from test_strip_label import clearance
 
 from sabcad.curves import path_of
-from sabcad.drawing.along import ALONG_CLEAR, chainstay_along, seat_stay_along
+from sabcad.drawing.along import ALONG_CLEAR, ALONG_STEP, chainstay_along, seat_stay_along
 from sabcad.drawing.primitives import (Arc, Circle, Line, Marked, Polyline, Text, View,
                                        arc_points, text_box)
+from sabcad.drawing.rear import STACK_STEP
 from sabcad.drawing.side import side_view
 from sabcad.dropouts import PLATE_LENGTH, plate_mid
 from sabcad.params import defaults
@@ -272,7 +276,10 @@ def test_chainstay_view_has_shell_and_plates():
     bb_shell_od), and the two dropout plates (PLATE_LENGTH by dropout_thickness, centred
     plate_mid either side of the plane); no seat stays."""
     values, frame, side, seat, chain = built("fit defaults")
-    tags = {i.tag for i in chain.items}
+    tags = {i.tag for i in chain.items if not i.tag.startswith("Dim")}
+    assert {i.tag for i in chain.items if i.tag.startswith("Dim")} == {
+        "DimChainstayAlongLength", "DimChainstayAlongSpacingDropout",
+        "DimChainstayAlongSpacingFar", "DimChainstayAlongOld"}
     assert tags == {"CentreChainstayAlongL", "CentreChainstayAlongR", "OutlineChainstayAlongL",
                     "OutlineChainstayAlongR", "OutlineChainstayAlongBbShell",
                     "OutlineChainstayAlongDropoutL", "OutlineChainstayAlongDropoutR"}
@@ -331,3 +338,163 @@ def test_bent_stay_is_its_projection(name, pair):
                 m1, m2 = lo + (hi - lo) / 3, hi - (hi - lo) / 3
                 lo, hi = (lo, m2) if gap(m1, p) < gap(m2, p) else (m1, hi)
             assert gap((lo + hi) / 2, p) < 0.01
+
+
+# --- the dimensions (FR-19a) ---------------------------------------------------------
+
+TAG = {"seat_stay": "SeatStay", "chainstay": "Chainstay"}
+
+
+def dims(view, pair, name):
+    """The Marked groups `Dim<Stay>Along<name>` of the view (a regex for the name)."""
+    return [m for m in view.items if isinstance(m, Marked)
+            and re.fullmatch(f"Dim{TAG[pair]}Along{name}", m.tag)]
+
+
+def one_dim(view, pair, name):
+    (m,) = dims(view, pair, name)
+    return m
+
+
+def label_of(m):
+    return next(i for i in m.items if isinstance(i, Text)).text
+
+
+def lines_of(m):
+    return [i for i in m.items if isinstance(i, Line)]
+
+
+def line_along(m, direction):
+    """The one line of the dimension parallel to `direction`: its dimension line."""
+    out = [ln for ln in lines_of(m)
+           if abs((ln.b[0] - ln.a[0]) * direction[1] - (ln.b[1] - ln.a[1]) * direction[0])
+           < 1e-6 * math.dist(ln.a, ln.b)]
+    assert len(out) == 1
+    return out[0]
+
+
+def span_of(m, direction):
+    ln = line_along(m, direction)
+    return math.dist(ln.a, ln.b)
+
+
+def bends_of(plane):
+    return [(i, b) for i, b in enumerate(plane.left.bends, 1) if b.offset != 0]
+
+
+def far_chord(view, pair, plane):
+    """The far (right) stay's drawn chord: (dropout end, unit direction to the far end)."""
+    dl, dr, fl, fr = ends(view, pair, plane)
+    run = math.dist(dr, fr)
+    return dr, ((fr[0] - dr[0]) / run, (fr[1] - dr[1]) / run)
+
+
+@pytest.mark.parametrize("name,pair", ARGS)
+def test_length_label(name, pair):
+    """FR-19a: bare mm_label(chord) for a straight stay, "Chord " + mm_label(chord) for a bent
+    one; chord = 3D dropout node to far node (V for a wrap-around); the drawn dimension's span
+    equals it within 0.01 mm."""
+    _, frame, side, view, plane = pick(name, pair)
+    chord = math.dist(plane.a, plane.far)
+    want = f"{chord:.1f}mm"
+    m = one_dim(view, pair, "Length")
+    assert label_of(m) == ("Chord " + want if bends_of(plane) else want)
+    _, u = far_chord(view, pair, plane)
+    assert span_of(m, u) == pytest.approx(chord, abs=0.01)
+
+
+@pytest.mark.parametrize("name,pair", ARGS)
+def test_spacing_labels(name, pair):
+    """FR-19a: the dropout spacing is mm_label(2 * y of the dropout node), the far spacing
+    ss_spacing_top / cs_spacing_bb, both square to the axis, bare."""
+    _, frame, side, view, plane = pick(name, pair)
+    far = frame.numbers["ss_spacing_top" if pair == "seat_stay" else "cs_spacing_bb"]
+    for tag, want in (("SpacingDropout", 2 * plane.a[1]), ("SpacingFar", far)):
+        m = one_dim(view, pair, tag)
+        assert label_of(m) == f"{want:.1f}mm"
+        assert span_of(m, plane.n) == pytest.approx(want, abs=0.01)
+
+
+@pytest.mark.parametrize("name,pair", ARGS)
+def test_stations(name, pair):
+    """FR-19a: one station per bend with offset != 0, label mm_label(bend.pos), its extension
+    feet at the dropout node and pos (within 0.01) from it along the drawn chord; BENT's
+    plane-90 seat stay bend included."""
+    _, frame, side, view, plane = pick(name, pair)
+    bends = bends_of(plane)
+    assert len(dims(view, pair, r"Station\d+")) == len(bends)
+    start, u = far_chord(view, pair, plane)
+    for k, bend in bends:
+        m = one_dim(view, pair, f"Station{k}")
+        assert label_of(m) == f"{bend.pos:.1f}mm"
+        feet = []
+        for ln in lines_of(m):  # the extension lines: square to the chord
+            if abs((ln.b[0] - ln.a[0]) * u[0] + (ln.b[1] - ln.a[1]) * u[1]) < 1e-6:
+                foot = min((ln.a, ln.b), key=lambda p: abs((p[0] - start[0]) * -u[1]
+                                                           + (p[1] - start[1]) * u[0]))
+                feet.append((foot[0] - start[0]) * u[0] + (foot[1] - start[1]) * u[1])
+        assert sorted(feet) == pytest.approx([0.0, bend.pos], abs=0.01)
+        assert span_of(m, u) == pytest.approx(bend.pos, abs=0.01)
+
+
+def test_old_on_chainstay_view():
+    """FR-19: the chainstay view keeps today's plan's O.L.D. dimension: "O.L.D. 135.0mm" at the
+    defaults, its span rear_old, across the axis; the seat stay view has none."""
+    values, frame, side, seat, chain = built("fit defaults")
+    plane = Plane(frame, "chainstay")
+    m = one_dim(chain, "chainstay", "Old")
+    assert label_of(m) == "O.L.D. 135.0mm"
+    assert span_of(m, plane.n) == pytest.approx(values["rear_old"], abs=0.01)
+    assert not dims(seat, "seat_stay", "Old")
+
+
+@pytest.mark.parametrize("name,pair", ARGS)
+def test_dimensions_on_far_side(name, pair):
+    """FR-19a: every point of every dimension is farther from the side view (along n) than the
+    near stay's dropout node, to a tick's reach; and the length and station rows' dimension
+    lines are beyond all the view's geometry, across the chord."""
+    _, frame, side, view, plane = pick(name, pair)
+    dl, _, _, _ = ends(view, pair, plane)
+
+    def level(p):
+        return p[0] * plane.n[0] + p[1] * plane.n[1]
+
+    dim_items = [m for m in view.items if m.tag.startswith("Dim")]
+    geometry = [m for m in view.items if not m.tag.startswith("Dim")]
+    assert dim_items
+    for m in dim_items:
+        for p in (q for s in segments([m]) for q in s):
+            assert level(p) >= level(dl) - 1.5
+    chord_dir = far_chord(view, pair, plane)[1]
+    normal = (-chord_dir[1], chord_dir[0])
+    if normal[0] * plane.n[0] + normal[1] * plane.n[1] < 0:
+        normal = (-normal[0], -normal[1])
+    edge = max((q[0] * normal[0] + q[1] * normal[1]) for s in segments(geometry) for q in s)
+    rows = dims(view, pair, "Length") + dims(view, pair, r"Station\d+")
+    for m in rows:
+        line = line_along(m, chord_dir)
+        for p in (line.a, line.b):
+            assert p[0] * normal[0] + p[1] * normal[1] > edge
+
+
+@pytest.mark.parametrize("name,pair", ARGS)
+def test_labels_clear_in_print(name, pair):
+    """FR-18: each along-view label is at least 0.5 mm from every line of its view, and no
+    two labels overlap (true size)."""
+    _, frame, side, view, plane = pick(name, pair)
+    labels = [i for m in view.items for i in m.items if isinstance(i, Text)]
+    assert labels
+    lines = [s for m in view.items for it in m.items if not isinstance(it, Text)
+             for s in segments([it])]
+    boxes = [text_box(t) for t in labels]
+    for t, box in zip(labels, boxes):
+        for s in lines:
+            assert clearance(box, s) >= 0.5, (t.text, s)
+    for i, a in enumerate(boxes):
+        for b in boxes[i + 1:]:
+            assert not pdf_tools.overlap(a, b)
+
+
+def test_row_step_is_at_least_the_stack_step():
+    """FR-19a: the stacked rows are no closer than the stacked dimensions of FR-18."""
+    assert ALONG_STEP >= STACK_STEP

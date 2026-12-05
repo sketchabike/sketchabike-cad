@@ -1009,8 +1009,28 @@ IDs are stable; every test names the requirement it covers.
     y by `bb_shell_od` across the stays) and the two dropout plates (FR-19's 40 mm symbol, its
     thickness `dropout_thickness`, centred at the plate's mid-plane), and no seat stay; the
     seat stay view draws the seat stays only.
-  - **Offset.** D is the smallest offset that keeps every item of the view at least 30 mm from
-    every item of the side view (segment to segment; texts as their boxes).
+  - **Dimensions.** On the far side of the stays from the side view, so that they never reach
+    toward it **[P]**:
+    - the length, from the dropout node to the far node (V for a wrap-around), along the far
+      stay's chord, at least 30 mm (`ALONG_STEP`, no less than the stacked rows' step of FR-18)
+      beyond everything the view draws;
+    - the spacing at the dropouts and the spacing at the far end, each square to the view's axis
+      and between the two stays' nodes, behind the dropouts and beyond the far end; the chainstay
+      view stacks today's "O.L.D." dimension with the dropout spacing, the smaller span nearer;
+    - a station for each bend point with offset other than 0: from the dropout node along the
+      chord to the chord's point at the bend's `pos`, with `pos` as its value, stacked
+      `ALONG_STEP` apart beyond the far stay, the shorter nearer, the length outermost.
+    The values come from the frame (node distances, the bend inputs, `rear_old`), never from
+    the drawing. Label text: a straight stay's length is bare, "487.5mm"; a bent stay's reads
+    "Chord 480.2mm", since the title block's tube length is the developed length; spacings and
+    stations are bare, the O.L.D. "O.L.D. 135.0mm". The length's and the stations' labels stand
+    in line with their dimension line, before its dropout end, and the far spacing's past its
+    far end, so that a label enlarged on screen (FR-28) grows away from the line and no extension
+    line crosses it; the other labels are beside their lines, 6 mm clear.
+  - **Offset.** D is the smallest offset that keeps every item of the view, its dimensions and
+    their labels included, at least 30 mm from every item of the side view (segment to segment;
+    texts as their boxes), found exactly: each pair of segments forbids one interval of D, and
+    D is the first value at or beyond 0 outside their union.
 - FR-20. Every 1:1 page (pages 2 and 3; the overview per FR-17, the cut list per FR-35) carries a 100 mm scale-check ruler, the note "Print at 100 % / actual
   size", and a title block: design name, date, layout, the product name and tool version, and the derived numbers. **[P]**
   The title block's fourth line reads `Sketch-A-Bike CAD <version>` (for example
