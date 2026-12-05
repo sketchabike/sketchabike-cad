@@ -132,7 +132,7 @@ def _v4_file(tmp_path):
     """A version-4 file, the defaults without taper or bend keys, as format 4 wrote them, and the
     values it migrates to: every taper straight."""
     values = {k: v for k, v in defaults().items()
-              if "_taper_" not in k and "_bend" not in k and k != "ss_wrap_radius"}
+              if "_taper_" not in k and "_bend" not in k and k not in ("ss_wrap_radius", "rear_tyre_width")}
     path = tmp_path / "old.sabcad.json"
     path.write_text(json.dumps({"format_version": 4, "values": values}), encoding="utf-8")
     migrated = {**defaults(), **STRAIGHT_CURVES}  # the format-6 bend values, not today's
@@ -143,7 +143,7 @@ def _v4_file(tmp_path):
 
 
 def test_v4_file_round_trip(page, site, tmp_path):
-    """FR-13, FR-30: a version-4 file loads straight, saves as format 7, and loading the
+    """FR-13, FR-30: a version-4 file loads straight, saves as format 8, and loading the
     saved file gives the same drawing."""
     path, migrated = _v4_file(tmp_path)
     open_ready(page, site)
@@ -154,7 +154,7 @@ def test_v4_file_round_trip(page, site, tmp_path):
     first = side_is(page, migrated)
     saved = Path(download(page, "Save JSON").path())
     text = saved.read_text(encoding="utf-8")
-    assert json.loads(text)["format_version"] == 7
+    assert json.loads(text)["format_version"] == 8
     assert text == to_json(migrated)
     page.goto(site)
     wait_text(page, "#numbers", core_text(migrated))
@@ -185,7 +185,7 @@ def _v4_autosave(**changed) -> dict:
     """What autosave stored before tapers: the form's values without the taper keys."""
     values = {**defaults(), **changed}
     return {k: v for k, v in values.items()
-            if "_taper_" not in k and "_bend" not in k and k != "ss_wrap_radius"}
+            if "_taper_" not in k and "_bend" not in k and k not in ("ss_wrap_radius", "rear_tyre_width")}
 
 
 def _as_shown(values: dict) -> dict:

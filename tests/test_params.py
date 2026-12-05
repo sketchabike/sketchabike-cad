@@ -24,7 +24,7 @@ TUBE_NAMES = [
 REAR_FORK_NAMES = [
     "rear_old", "front_old", "cs_inset_bb", "cs_spacing_dropout",
     "ss_spacing_dropout", "ss_overlap", "ss_top_style", "ss_cap_angle", "ss_wrap_radius",
-    "fork_blade_spacing_crown",
+    "rear_tyre_width", "fork_blade_spacing_crown",
     "steerer_length_above", "dropout_thickness", "rear_dropout", "front_dropout",
 ]
 TAPER_NAMES = [
@@ -171,6 +171,7 @@ EXPECTED = {
     "ss_top_style": ("capped", None, None, "Rear triangle"),
     "ss_cap_angle": (0.0, -30, 60, "Rear triangle"),
     "ss_wrap_radius": (30.0, 10, 200, "Rear triangle"),
+    "rear_tyre_width": (60.0, 20, 130, "Rear triangle"),
     "fork_blade_spacing_crown": (70, 30, 150, "Front end"),
     "steerer_length_above": (30, 0, 300, "Front end"),
     "dropout_thickness": (6, 2, 20, "Rear triangle"),

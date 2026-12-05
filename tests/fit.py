@@ -61,6 +61,12 @@ CASES = {"defaults": defaults(),
          "B hellenic": {**defaults(), **B_BENDS, "layout": "hellenic"},
          **{f"dropout {style}": {**defaults(), "rear_dropout": style} for style in REAR_DROPOUTS},
          "BENT": {**defaults(), **BENT},
+         # the rear tyre's lines are obstacles to every label (FR-28); 60 is the default's
+         "tyre 20": {**defaults(), "rear_tyre_width": 20.0},
+         "tyre 130": {**defaults(), "rear_tyre_width": 130.0},
+         "tyre 130 hellenic": {**defaults(), "rear_tyre_width": 130.0, "layout": "hellenic"},
+         "tyre 130 wraparound": {**defaults(), "rear_tyre_width": 130.0,
+                                 "ss_top_style": "wraparound"},
          **{name: {**defaults(), **changes} for name, changes in WRAPS.items()},
          **{name: {**defaults(), **changes} for name, changes in CROWDED.items()}}
 

@@ -7,7 +7,7 @@ It is closed on load; its fields are a grid of one row per tube and bend point (
 position, offset, plane, radius) whose inputs keep their ids and full labels; on a phone each
 row's fields stack under its name. Typing in it changes the drawing and the 3D model. A format-5
 design file or autosave (no bend keys) and a format-4 one load straight and are written as
-format 7, each equal to the core's migration (Review Focus 5).
+format 8, each equal to the core's migration (Review Focus 5).
 """
 
 import json
@@ -190,10 +190,12 @@ def test_invalid_bend_while_closed_shows_problem_only(page, site):
 # --- formats 7 and older: files and autosaves ----------------------------------------------------------
 
 def _old_values(version: int, **changed) -> dict:
-    """The form's values as a file or autosave of `version` held them: none has the wrap join
-    radius (format 7); before 6 no bend keys; for version 4 no taper keys either."""
+    """The form's values as a file or autosave of `version` held them: none has the tyre width
+    (format 8); before 7 no wrap join radius; before 6 no bend keys; for version 4 no taper keys
+    either."""
     values = {**defaults(), **changed}
-    drop = {6: (), 5: ("_bend",), 4: ("_bend", "_taper_")}[version] + ("ss_wrap_radius",)
+    drop = {7: (), 6: ("ss_wrap_radius",), 5: ("_bend", "ss_wrap_radius"),
+            4: ("_bend", "_taper_", "ss_wrap_radius")}[version] + ("rear_tyre_width",)
     return {k: v for k, v in values.items() if not any(d in k for d in drop)}
 
 
@@ -215,7 +217,7 @@ def _seed(page, site, values: dict) -> None:
 
 
 def test_v5_file_round_trip(page, site, tmp_path):
-    """FR-13, FR-30, Review Focus 5: a format-5 file loads straight, saves as format 7, equal
+    """FR-13, FR-30, Review Focus 5: a format-5 file loads straight, saves as format 8, equal
     to the core's migration, and loading the saved file gives the same drawing."""
     old = _old_values(5)
     migrated = _core(5, old)
@@ -228,7 +230,7 @@ def test_v5_file_round_trip(page, site, tmp_path):
     first = side_is(page, migrated)
     saved = Path(download(page, "Save JSON").path())
     text = saved.read_text(encoding="utf-8")
-    assert json.loads(text)["format_version"] == 7
+    assert json.loads(text)["format_version"] == 8
     assert text == to_json(migrated)
     page.goto(site)
     wait_text(page, "#numbers", core_text(migrated))
@@ -237,9 +239,9 @@ def test_v5_file_round_trip(page, site, tmp_path):
     assert side_is(page, migrated) == first
 
 
-def test_v6_file_saves_as_format_7(page, site, tmp_path):
+def test_v6_file_saves_as_format_8(page, site, tmp_path):
     """FR-13: a format-6 file (no wrap join radius) loads, gets the radius at its default, and
-    is saved as format 7, equal to the core's migration."""
+    is saved as format 8, equal to the core's migration."""
     old = _old_values(6, seat_stay_od=15.0)
     migrated = _core(6, old)
     assert migrated["ss_wrap_radius"] == BY_NAME["ss_wrap_radius"].default == 30
@@ -252,8 +254,25 @@ def test_v6_file_saves_as_format_7(page, site, tmp_path):
     assert saved.read_text(encoding="utf-8") == to_json(migrated)
 
 
-def test_v4_file_saves_as_format_7(page, site, tmp_path):
-    """FR-13: a format-4 file passes through every migration and is saved as format 7."""
+def test_v7_file_gets_a_25_mm_tyre_and_saves_as_format_8(page, site, tmp_path):
+    """FR-13: a format-7 file loads with the tyre at 25 mm, whatever the default is, draws it so,
+    and is saved as format 8, equal to the core's migration."""
+    old = _old_values(7, seat_stay_od=15.0)
+    migrated = _core(7, old)
+    assert migrated["rear_tyre_width"] == 25.0 != BY_NAME["rear_tyre_width"].default
+    path = tmp_path / "v7.sabcad.json"
+    path.write_text(json.dumps({"format_version": 7, "values": old}), encoding="utf-8")
+    open_ready(page, site)
+    load(page, path)
+    wait_text(page, "#numbers", core_text(migrated))
+    side_is(page, migrated)
+    assert field(page, "Rear tyre width (mm)").input_value() == "25.00"
+    saved = Path(download(page, "Save JSON").path())
+    assert saved.read_text(encoding="utf-8") == to_json(migrated)
+
+
+def test_v4_file_saves_as_format_8(page, site, tmp_path):
+    """FR-13: a format-4 file passes through every migration and is saved as format 8."""
     old = _old_values(4, chainstay_od=23.5)
     migrated = _core(4, old)
     path = tmp_path / "v4.sabcad.json"
@@ -262,18 +281,19 @@ def test_v4_file_saves_as_format_7(page, site, tmp_path):
     load(page, path)
     wait_text(page, "#numbers", core_text(migrated))
     saved = Path(download(page, "Save JSON").path())
-    assert json.loads(saved.read_text(encoding="utf-8"))["format_version"] == 7
+    assert json.loads(saved.read_text(encoding="utf-8"))["format_version"] == 8
     assert saved.read_text(encoding="utf-8") == to_json(migrated)
 
 
-@pytest.mark.parametrize("version", [6, 5, 4])
+@pytest.mark.parametrize("version", [7, 6, 5, 4])
 def test_old_autosave_is_upgraded(page, site, version):
-    """FR-31, FR-13, Review Focus 5: values autosaved before the wrap radius (format 6), before curves
-    (format 5) or before tapers (format 4) are restored, not dropped: no "unreadable" note,
-    every tube straight, the wrap radius at its default,
-    and the form's values and the stored ones equal the core's migration of the same values."""
+    """FR-31, FR-13, Review Focus 5: values autosaved before the tyre width (format 7), before
+    the wrap radius (format 6), before curves (format 5) or before tapers (format 4) are
+    restored, not dropped: no "unreadable" note, the tyre 25 mm wide (not today's 60), and the
+    form's values and the stored ones equal the core's migration of the same values."""
     old = _old_values(version, chainstay_od=23.5, seat_stay_od=15.0)
     migrated = _core(version, old)
+    assert migrated["rear_tyre_width"] == 25.0
     if version <= 5:  # the frozen format-6 values, not today's defaults
         assert {k: migrated[k] for k in CURVE_KEYS} == FROZEN_CURVES
     else:  # a format-6 set carries its own bend values
@@ -287,7 +307,7 @@ def test_old_autosave_is_upgraded(page, site, version):
     side_is(page, migrated)
 
 
-@pytest.mark.parametrize("version", [6, 5, 4])
+@pytest.mark.parametrize("version", [7, 6, 5, 4])
 def test_old_autosave_with_a_missing_key_is_dropped(page, site, version):
     """FR-31: only the exact old sets are upgraded: one with another key missing is dropped
     with the note, and the defaults are shown."""

@@ -657,25 +657,28 @@ V6_KEYS = [p.name for p in PARAMS if p.name != "ss_wrap_radius"]
 
 
 def _v6(**changes):
-    values = {k: v for k, v in straight_defaults().items() if k != "ss_wrap_radius"}
+    """The values of a version-6 file: no wrap radius (format 7), no tyre width (format 8)."""
+    values = {k: v for k, v in straight_defaults().items()
+              if k not in ("ss_wrap_radius", "rear_tyre_width")}
     values.update(changes)
     return values
 
 
-def test_format_is_7():
-    assert design_io.FORMAT_VERSION == 7
-    assert json.loads(design_io.to_json(straight_defaults()))["format_version"] == 7
+def test_wrap_radius_is_in_the_current_format():
+    assert design_io.FORMAT_VERSION == 8  # 7 added the radius, 8 the tyre width
+    assert json.loads(design_io.to_json(straight_defaults()))["format_version"] == 8
     assert json.loads(design_io.to_json(straight_defaults()))["values"]["ss_wrap_radius"] == 30.0
 
 
 def test_v6_file_migrates_with_the_default_radius():
-    """FR-13: a version-6 file gains ss_wrap_radius = 30, keeps its own values, and saves as
-    version 7."""
+    """FR-13: a version-6 file gains ss_wrap_radius = 30 (and the tyre width, 25), keeps its own
+    values, and saves as the current version."""
     v6 = _v6(seat_angle=72.5, seat_stay_bend1_offset=4.0, ss_top_style="butted")
     loaded = design_io.from_json(json.dumps({"format_version": 6, "values": v6}))
     assert loaded["ss_wrap_radius"] == 30.0
-    assert {k: v for k, v in loaded.items() if k != "ss_wrap_radius"} == v6
-    assert json.loads(design_io.to_json(loaded))["format_version"] == 7
+    assert loaded["rear_tyre_width"] == 25.0
+    assert {k: v for k, v in loaded.items() if k not in ("ss_wrap_radius", "rear_tyre_width")} == v6
+    assert json.loads(design_io.to_json(loaded))["format_version"] == 8
 
 
 def test_v6_file_with_the_wrap_key_is_refused():
@@ -703,7 +706,7 @@ def test_v4_and_v5_files_migrate_through_to_7():
     via4 = design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
     via5 = design_io.from_json(json.dumps({"format_version": 5, "values": v5}))
     assert via4["ss_wrap_radius"] == via5["ss_wrap_radius"] == 30.0
-    assert via5 == straight_defaults()
+    assert via5 == dict(straight_defaults(), rear_tyre_width=25.0)
     assert via4["ss_wrap_radius"] == 30.0 and via4["seat_stay_bend1_offset"] == 0.0
     for old, values in ((4, v4), (5, v5)):  # the wrap key is unknown to the older files
         with pytest.raises(design_io.DesignError) as err:

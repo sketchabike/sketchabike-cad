@@ -187,6 +187,7 @@ Every number input in this section, lengths and angles alike, has step 0.01 (FR-
 | `ss_top_style` | capped (choices: capped, butted, wraparound; labels "Capped", "Butted", "Wrap-around"; wraparound is diamond only; FR-5a) | - |
 | `ss_cap_angle` | 0 (degrees from square to the stay; + tilts toward level; ignored when butted or wrap-around; FR-5a) | −30 to 60 |
 | `ss_wrap_radius` | 30 (label "Seat stay wrap join radius"; the radius of the bend where each stay turns into the ring; used only by a wrap-around; group Rear triangle; FR-5a) | 10-200 |
+| `rear_tyre_width` | 60 (label "Rear tyre width"; the rear tyre's width, drawn only: its two circles in the side view and its section in the stays' along views (FR-19, FR-19a); never dimensioned, never in the STL or 3D, never refused or warned; group Rear triangle, after the rear dropout style) | 20-130 |
 | `fork_blade_spacing_crown` | 70 | 30-150 |
 | `steerer_length_above` | 30 | 0-300 |
 | `dropout_thickness` | 6 | 2-20 |
@@ -750,7 +751,7 @@ IDs are stable; every test names the requirement it covers.
 
 ### 6.4 Design files and command line
 
-- FR-13. A design is a JSON file: format version (7; a version-4, version-5 or version-6 file is migrated,
+- FR-13. A design is a JSON file: format version (8; a version-4, -5, -6 or -7 file is migrated,
   below; other versions are refused, FR-5;
   version 2 added `cs_inset_bb` with the chainstay spacing at the BB derived; version 3
   replaced `ss_spacing_top` with `ss_overlap` and added `ss_top_style` and `ss_cap_angle`,
@@ -782,7 +783,13 @@ IDs are stable; every test names the requirement it covers.
   migrates on through 6 to 7, in order. A version-6 file that already carries
   `ss_wrap_radius`, a version-5 one that carries it or a bend key, and a version-4 one that
   carries a taper, bend or wrap key, report each as an unknown key. A file below version 4 is
-  refused, "format_version: expected 7, got 3", and nothing converts it **[P]**.
+  refused, "format_version: expected 8, got 3", and nothing converts it **[P]**.
+  Version 8 adds `rear_tyre_width` (5.2). A version-7 file is migrated by the core (and so in
+  the browser): it gains `rear_tyre_width` = 25 (`MIGRATION_FILLS[8]`, whatever the default is
+  today), so it solves and builds as before and draws a 25 mm tyre besides, and saves as
+  version 8; older files migrate on through each version in order. A version-7 file that
+  carries `rear_tyre_width` reports it as an unknown key, and a version-8 file without it as
+  missing **[P]**.
   Its other fields:
   `design_name` (text, FR-15c/FR-20),
   layout, every input in 5.2. Neutral
@@ -861,8 +868,8 @@ IDs are stable; every test names the requirement it covers.
     3.5 mm text all of these equal the 1:1 values **[P]**. The page is always
     297 × 210 mm: a design name too long for its title block slot is shortened with "…" on
     this page only; the 1:1 pages show it in full **[P]**.
-  - Page 2: the side elevation (FR-18), unchanged, with the stays drawn along themselves
-    beside it (FR-19a). Page 3: the rear triangle's details (FR-19): the dropout view, the
+  - Page 2: the side elevation (FR-18) with the rear tyre's two arcs (FR-19), with the stays
+    drawn along themselves beside it, each with the tyre's section (FR-19a). Page 3: the rear triangle's details (FR-19): the dropout view, the
     stays' true-length views and the bend table. Each sized to fit its content at exactly 1:1.
     No tiling. **[U]**
   - Page 4: the cut list (FR-35), landscape A4. **[P]**
@@ -936,6 +943,15 @@ IDs are stable; every test names the requirement it covers.
   block lists the derived numbers; 3D stay and blade lengths are labelled "Chainstay tube,
   true 3D", "Seat stay tube, true 3D", "Fork blade tube, true 3D" so they cannot be
   confused with the mid-plane CS and Fork dimensions on the drawing.
+- FR-18a. The rear tyre in the side view (pages 2, the Side tab; not the overview) **[P]**: the
+  tyre is a torus about the rear axle (axis along y), tube radius w/2, its centre circle of
+  radius R - w/2 in the centre plane, R = `rear_wheel_radius`, w = `rear_tyre_width`. The side
+  view draws its two circles, radius R and R - w, as two `ref` arcs about the rear axle, only in
+  the sector ahead of the axle between the chainstay's chord direction (axle to its BB end node)
+  and the seat stay's (axle to its top end node), the sector that holds the seat tube and the BB;
+  nothing is drawn outside the rear triangle's sector, so the along views do not move. A tyre wider than
+  the wheel radius has no inner arc. The tyre is never dimensioned, has no dashed outline or
+  legend, is not in the STL or the 3D view, and never refuses or warns.
 - FR-19. Page 3, rear triangle details (1:1): the dropout side view, a true-length view of one
   chainstay and one seat stay, each in its own plane, with true length and angles dimensioned,
   and the bend table. The stays' spacings, the O.L.D. and the BB shell are in the along views
@@ -1051,6 +1067,13 @@ IDs are stable; every test names the requirement it covers.
   - **Where.** Both views are on page 2, drawn with the side view (FR-17). On screen (FR-28) the
     Side tab holds the seat stay view with the side view, and the Chainstays tab holds the
     chainstay view with the dropout view and the chainstays' true-length view.
+  - **Tyre section.** Each along view's plane holds the rear axle line and d, and meets the
+    tyre's torus in two circles of radius w/2 whose centres are R - w/2 either side of the axle
+    along d, in the centre plane (y = 0). The one ahead of the axle, towards the stays' far end,
+    is drawn, as one `ref` circle at the mapped centre with radius w/2 (the map is a rigid
+    motion of the plane, so the circle is exact); the one behind meets no stay. It is a view
+    item, so the offset below keeps it 30 mm from the side view, but it is added after the
+    dimensions are placed and moves none of them.
   - **Offset.** D is the smallest offset that keeps every item of the view, its dimensions and
     their labels included, at least 30 mm from every item of the side view (segment to segment;
     texts as their boxes), found exactly: each pair of segments forbids one interval of D, and
@@ -1070,7 +1093,7 @@ IDs are stable; every test names the requirement it covers.
   - margin 15 mm on all sides; title block band 50 mm high along the bottom, full width; its frame is 45 mm high, leaving the band's top 5 mm empty so drawings never touch the frame **[P]**. 50 mm is the minimum: the band grows by one row for each extra number row (the number columns grow downward, never adding a column) for each warning row (FR-5) and, on pages 2 and 3, for each row of the note (FR-20), and on page 1 (fixed A4) the drawing area shrinks to match, which can change the overview scale **[U]**. With the PRD defaults page 1 is at 1:8 (derived) **[P]**; the page widens if a narrow drawing would leave the title block too little room **[P]**;
   - page width and height = content bounding box + margins + title block, rounded up to whole mm;
   - maximum 5000 mm per side; larger is an error;
-  - line weights: outlines 0.35 mm, centre lines 0.25 mm dash-dot, dimensions 0.18 mm;
+  - line weights: outlines 0.35 mm, centre lines 0.25 mm dash-dot, dimensions 0.18 mm, and the rear tyre's reference lines (style `ref`) 0.18 mm continuous;
   - text: Helvetica (a standard PDF font), 3.5 mm; encoded as WinAnsi (Windows-1252), so
     every character of that set prints (including "…", "–", "’", "€" and "°"); any other
     character prints as "?" **[P]**.
@@ -1182,8 +1205,8 @@ from a link with nothing to install.
 
     | Tab | Shows |
     |---|---|
-    | Side | The side view and the seat stay view (FR-19a), laid out as on page 2 |
-    | Chainstays | The dropout view, the chainstay view (FR-19a) and the chainstays' true-length view, left to right, 60 mm apart |
+    | Side | The side view with the tyre's two arcs (FR-19) and the seat stay view with the tyre's section (FR-19a), laid out as on page 2 |
+    | Chainstays | The dropout view, the chainstay view with the tyre's section (FR-19a) and the chainstays' true-length view, left to right, 60 mm apart |
     | Seat stays | The seat stays' true-length view: strip, bend-plane views and wrap views; the wrap's second row below it |
 
     Each opens by a click or the arrow keys; "Reset view" restores the open tab's whole view. The views zoom and pan; the
@@ -1296,7 +1319,8 @@ from a link with nothing to install.
     (each tube straight, its end diameter its stored outside diameter), then the curves.
     Format 5 (every input but the Curves group's) gets the curves: every bend input at its
     format-6 value, offsets 0, so every tube is straight. Format 6 (every input but
-    `ss_wrap_radius`) gets `ss_wrap_radius` = 30. The key names come from the input groups
+    `ss_wrap_radius`) gets `ss_wrap_radius` = 30. Format 7 (every input but `rear_tyre_width`)
+    gets `rear_tyre_width` = 25. The key names come from the input groups
     of `params.json` and the values from its `migration_fills` (the core's frozen table,
     FR-13), never from the defaults, not from a list in the page. Each upgrade equals the
     core's migration (`sabcad.design_io`) of the same values **[P]**. Any other set that fails
@@ -1339,6 +1363,8 @@ from a link with nothing to install.
     the column headers are hidden. No input overflows the panel at 390 px, and every number
     input of an opened Curves section shows its widest value in full at every width down to
     320 px **[P]**.
+  - The Rear triangle group lists `rear_tyre_width` ("Rear tyre width") after the rear dropout
+    style, and changing it redraws the Side and Chainstays tabs **[P]**.
   - The Rear triangle group lists `ss_wrap_radius` ("Seat stay wrap join radius") right after
     the seat stay top style and cap angle, as the inputs' order in `sabcad.params` gives, and
     shows it for every top style, as it does the cap angle (the input is ignored unless the

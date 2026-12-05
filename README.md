@@ -46,7 +46,10 @@ marked "not to scale", with a title block of derived numbers and a scale bar.
 Pages 2 and 3 print at 1:1: the side elevation, with the seat stays and the chainstays drawn
 along themselves beside it ([image](docs/example/example-diamond-page-2.png)), and the rear
 triangle's details ([image](docs/example/example-diamond-page-3.png)). Page 2 has each pair of
-stays at its true length, with the spacings between them at both ends and the O.L.D. Page 3 has
+stays at its true length, with the spacings between them at both ends and the O.L.D., and the
+rear tyre ("Rear tyre width", in the Rear triangle group): its two circles in the side view and
+its section in each along view, as thin reference lines, to show the stays clear it. The tyre is
+only drawn: it is never dimensioned, never in the STL, and never refuses a design. Page 3 has
 the chainstay and seat stay at their true lengths, the seat stay's length to its tip, for a
 capped top its cap angle, and the rear dropout seen from the drive side (see
 [Dropouts](#dropouts)). Page 4 is the cut list

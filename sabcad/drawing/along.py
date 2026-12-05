@@ -30,6 +30,7 @@ from sabcad.drawing.rear import TRUE_LABEL_GAP
 from sabcad.drawing.side import _Body, _outline, _tube_body
 from sabcad.dropouts import PLATE_LENGTH, plate_mid
 from sabcad.model import Frame
+from sabcad.tyre import tyre_section
 from sabcad.wrap import tube_wrap
 
 ALONG_CLEAR = 30.0  # mm: every item of an along view this far from every item of the side view
@@ -44,17 +45,20 @@ _SLACK = 1e-6  # mm: float noise allowed in the clearance
 _CHUNK = 8  # segments in a run, in the search for D
 
 
-def seat_stay_along(frame: Frame, side: View) -> View:
+def seat_stay_along(frame: Frame, side: View, tyre: dict | None = None) -> View:
     """The seat stays in their common plane, beside `side`: above and behind the side view's
-    seat stay line (n up and back)."""
+    seat stay line (n up and back). Given the design's values as `tyre`, the rear tyre's section
+    in that plane is drawn (sabcad.tyre.tyre_section)."""
     return _view(frame, side, "seat_stay_along", "seat_stay", "SeatStay", up=True,
-                 extra=lambda project, point, d2, n: ([], None, [], 0.0))
+                 extra=lambda project, point, d2, n: ([], None, [], 0.0), tyre=tyre)
 
 
 def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickness: float,
-                    bb_shell_od: float, bb_shell_width: float) -> View:
+                    bb_shell_od: float, bb_shell_width: float,
+                    tyre: dict | None = None) -> View:
     """The chainstays in their common plane, below `side`'s chainstay line: with the BB shell
-    (bb_shell_width along y, bb_shell_od across the stays) and the dropout plates."""
+    (bb_shell_width along y, bb_shell_od across the stays) and the dropout plates, and, given
+    the design's values as `tyre`, the rear tyre's section in that plane."""
     n3 = frame.nodes
 
     def extra(project, point, d2, n):
@@ -79,16 +83,19 @@ def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickn
                                               for y in (rear_old / 2, -rear_old / 2)))]
         return items, shell, old, PLATE_LENGTH / 2
 
-    return _view(frame, side, "chainstay_along", "chainstay", "Chainstay", up=False, extra=extra)
+    return _view(frame, side, "chainstay_along", "chainstay", "Chainstay", up=False, extra=extra,
+                 tyre=tyre)
 
 
 def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
-          extra: Callable) -> View:
+          extra: Callable, tyre: dict | None) -> View:
     """The view of the stay pair `pair` (tag `tag`): its stays, then what `extra` adds; moved
     clear of `side` along n, up and back (`up`) or down. `extra(project, point, d2, n)` gives
     (more items, the body the stays' outlines end on or None, the extra spacings behind the
     dropouts as (span, tag, label prefix, point, point), how far behind the dropout node the
-    dropout spacing's extension lines start)."""
+    dropout spacing's extension lines start). `tyre`, the design's values or None, adds the
+    tyre's section circle once the dimensions are placed: a reference, so no dimension moves
+    for it, but a view item, so the offset keeps it ALONG_CLEAR from the side view."""
     nodes = frame.nodes
     tubes = {t.name: t for t in frame.tubes}
     left = tubes[f"{pair}_l"]
@@ -128,6 +135,9 @@ def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
         items.append(Marked(f"Outline{tag}Along{suffix}", _outline(body, start=shell)))
     items += added
     items += _dimensions(frame, left, tag, point, d2, n, items, spans, foot)
+    if tyre is not None:
+        centre, radius = tyre_section(a3, (dx, 0.0, dz), tyre)
+        items.append(Marked("RefTyreSection", [Circle(point(centre), radius, "ref")]))
     offset = clear_offset(items, side.items, n)
     return View(name, [translate(i, offset * n[0], offset * n[1]) for i in items])
 

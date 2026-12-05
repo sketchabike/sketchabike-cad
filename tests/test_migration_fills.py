@@ -39,8 +39,9 @@ HEADLINE = {
 
 
 def _v5(**changes):
-    """The values of a version-5 file: no bend keys, no wrap key."""
-    values = {k: v for k, v in defaults().items() if k not in CURVE_KEYS + ["ss_wrap_radius"]}
+    """The values of a version-5 file: no bend keys, no wrap key, no tyre width."""
+    values = {k: v for k, v in defaults().items()
+              if k not in CURVE_KEYS + ["ss_wrap_radius", "rear_tyre_width"]}
     values.update(changes)
     return values
 
@@ -56,6 +57,7 @@ def test_frozen_curve_fills_are_the_format_6_values():
 
 def test_frozen_other_fills():
     assert MIGRATION_FILLS[7] == {"ss_wrap_radius": 30.0}
+    assert MIGRATION_FILLS[8] == {"rear_tyre_width": 25.0}
     taper = {}
     for tube, end in (("top_tube", "head"), ("down_tube", "bb"), ("seat_tube", "bb"),
                       ("chainstay", "dropout"), ("seat_stay", "dropout"),
@@ -71,7 +73,7 @@ def test_format_5_design_migrates_straight_and_equals_the_same_design_built_stra
     loaded = _migrated(5, v5)
     assert all(loaded[k] == 0.0 for k in CURVE_KEYS if k.endswith("_offset"))
     assert {k: loaded[k] for k in CURVE_KEYS} == FROZEN_CURVES
-    straight = dict(v5, **FROZEN_CURVES, ss_wrap_radius=30.0)
+    straight = dict(v5, **FROZEN_CURVES, ss_wrap_radius=30.0, rear_tyre_width=25.0)
     assert loaded == straight
     frame, problems = check(loaded)
     assert problems == []
@@ -104,7 +106,7 @@ def test_format_4_design_gains_exactly_the_format_5_taper_keys():
 
 def test_format_6_design_with_explicit_zeros_is_unchanged():
     v6 = dict(_v5(), **FROZEN_CURVES)
-    assert _migrated(6, v6) == dict(v6, ss_wrap_radius=30.0)
+    assert _migrated(6, v6) == dict(v6, ss_wrap_radius=30.0, rear_tyre_width=25.0)
 
 
 def test_format_6_design_with_explicit_bends_keeps_them():

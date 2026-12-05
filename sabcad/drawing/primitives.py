@@ -9,7 +9,7 @@ Views are made of these; the page layout moves them and the PDF writer draws the
 import math
 from dataclasses import dataclass, replace
 
-STYLES = ("outline", "centre", "dim")
+STYLES = ("outline", "centre", "dim", "ref")
 ANCHORS = ("start", "middle", "end")
 TEXT_SIZE = 3.5  # mm (FR-21)
 

@@ -212,6 +212,8 @@ PARAMS: tuple[Param, ...] = (
     _choice("rear_dropout", "Rear dropout", "vertical_hanger", "Rear triangle", REAR_STYLES,
             ("Vertical, with derailleur hanger", "Vertical, no hanger",
              "Track end, rear-facing", "Plate (simple block)")),
+    # The rear tyre is drawn only (FR-19): never refused, never in the STL.
+    _mm("rear_tyre_width", "Rear tyre width", 60, 20, 130, "Rear triangle"),
     *_TUBES,
     _mm("bb_shell_od", "BB shell outside diameter", 38, 20, 60, "Tubes"),
     _mm("bb_shell_width", "BB shell width", 68, 60, 120, "Tubes"),
@@ -248,6 +250,7 @@ MIGRATION_FILLS: dict[int, dict[str, float | str]] = {
         for what, value in (("pos", pos), ("offset", 0.0), ("plane", plane), ("radius", 150.0))
     },
     7: {"ss_wrap_radius": 30.0},
+    8: {"rear_tyre_width": 25.0},
 }
 
 
