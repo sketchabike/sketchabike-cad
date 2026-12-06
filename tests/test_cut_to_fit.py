@@ -45,7 +45,8 @@ HELLENIC = {"layout": "hellenic"}
 # every style (FR-19a), so it is not among them.
 DROPOUT_GROUPS = {"OutlineDropoutRear", "OutlineDropoutFront", "OutlineDropoutSide"}
 NUMBER = re.compile(r"-?\d+\.?\d*(?:e-?\d+)?")
-DESIGNS = {"diamond": {}, "hellenic": HELLENIC}
+WRAP = {"ss_top_style": "wraparound"}
+DESIGNS = {"diamond": {}, "hellenic": HELLENIC, "wrap-around": WRAP}
 
 
 def solved(**overrides):
@@ -213,6 +214,8 @@ def test_cut_list_runs_to_the_node(layout, end, tubes):
     ctf, frame_ctf = solved(**DESIGNS[layout], **end)
     plate, frame_plate = solved(**DESIGNS[layout], **{k: "plate" for k in end})
     lib, frame_lib = solved(**DESIGNS[layout])
+    if layout == "wrap-around":  # one tube for both stays, one row (FR-5a, FR-35)
+        tubes = tuple("Seat stay wrap" if t == "Seat stay" else t for t in tubes)
     rows = {k: {r.tube: r for r in cut_list(f, v)} for k, (v, f) in
             {"ctf": (ctf, frame_ctf), "plate": (plate, frame_plate),
              "lib": (lib, frame_lib)}.items()}
@@ -347,22 +350,26 @@ def _digest(solid) -> str:
 
 
 @pytest.mark.pythonscad
+@pytest.mark.parametrize("design", [{}, WRAP], ids=["diamond", "wrap-around"])
 @pytest.mark.parametrize("end, tubes, others", [
     ("rear", ("chainstay_l", "chainstay_r", "seat_stay_l", "seat_stay_r"),
      ("dropout_front_l", "dropout_front_r")),
     ("front", ("fork_blade_l", "fork_blade_r"), ("dropout_rear_l", "dropout_rear_r"))])
-def test_3d_has_no_dropout_at_that_end(end, tubes, others):
+def test_3d_has_no_dropout_at_that_end(design, end, tubes, others):
     """FR-9, FR-11: no dropout part at a `cut_to_fit` end; its stays or blades are `plate`'s
-    solids (to the node, square), and every other part is the library design's."""
+    solids (to the node, square), and every other part is the library design's. A wrap-around
+    seat stay is one part, `seat_stay_l`."""
     from sabcad_3d.solids import part_solids
     key = {f"{end}_dropout": "cut_to_fit"}
-    ctf, frame_ctf = solved(**key)
-    plate, frame_plate = solved(**{f"{end}_dropout": "plate"})
-    lib, frame_lib = solved()
+    ctf, frame_ctf = solved(**design, **key)
+    plate, frame_plate = solved(**design, **{f"{end}_dropout": "plate"})
+    lib, frame_lib = solved(**design)
     mine, theirs, base = (part_solids(f, v) for f, v in
                           ((frame_ctf, ctf), (frame_plate, plate), (frame_lib, lib)))
     assert not {f"dropout_{end}_l", f"dropout_{end}_r"} & set(mine)
     assert set(mine) == set(base) - {f"dropout_{end}_l", f"dropout_{end}_r"}
+    tubes = [t for t in tubes if t in mine]
+    assert tubes
     for name in tubes:
         assert _digest(mine[name]) == _digest(theirs[name]) != _digest(base[name]), name
     for name in set(mine) - set(tubes):
