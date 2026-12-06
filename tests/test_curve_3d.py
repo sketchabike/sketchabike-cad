@@ -50,16 +50,16 @@ def stl_digest(data: bytes) -> str:
 # first recording was the byte SHA-256 taken at bd3dd3a, before the sweep; these are the same
 # STLs (a fresh process gives the same bytes), in the order-free form.
 STRAIGHT_STL_SHA256 = {
-    "default": ("d9dff718a5c2bd44708be89ff2298d23cefc359671a92fc26c63bc80ab8b69d1", {}),
-    "straight_stays": ("3672a457d9f3ade82131af31ae7243763da131076162898702f96771695ff14b",
+    "default": ("255334da771bbcabed07600884fcb0b9e600a75ca42fcb24158fb90b284eff89", {}),
+    "straight_stays": ("3f1d1e3a6e92bbcc4a709db2348d1d0833aa75406014af924e593666c5a5715d",
                        STRAIGHT_STAYS),
-    "capped": ("4d8f8623f0914dd70f47e2f8099817e3fc06360a7b974c6a952e8925092ea670",
+    "capped": ("7e69baf2843c56a609568b072adad86bc73a46b7ff002c9f14e5b02a5d9c7fa5",
                dict(ss_top_style="capped", ss_cap_angle=20.0)),
-    "butted": ("c0837e74168a79e3a28faa75df060dae15f7c920144c199e6b6ab993badad66d",
+    "butted": ("9f86ea5c0a99bfe388d10d75d5f68467703d445093f563971c495180a1a2d12a",
                dict(ss_top_style="butted", ss_cap_angle=25.0, ss_overlap=4.0)),
-    "track_plate": ("6c960f2392ed2abe14af2cf0d7eed4a655e464760c367097f27a953f6dd7109f",
+    "track_plate": ("feacd2a910f98a5ca1ca03740d17746d44b85b3b19a6c169bc801b0b96309014",
                     dict(rear_dropout="track", front_dropout="plate")),
-    "hellenic": ("554c1cc891c2cfb71a37359e09a044cfa50c661ad260256c53aec1472ddf7933",
+    "hellenic": ("f7f797f083c68b9b9b297fcb4a4899871dde56b6c638c0305d81e0d662699ccc",
                  dict(layout="hellenic")),
 }
 

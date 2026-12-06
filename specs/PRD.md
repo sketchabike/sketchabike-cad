@@ -758,19 +758,25 @@ IDs are stable; every test names the requirement it covers.
     top face at the crown race. In plan (square to the axis) it is a bar with semicircular ends,
     a stadium: the ends are centered on the two blades, `fork_blade_spacing_crown` apart, with
     radius B/2 + 4 mm, B the blade's OD at its crown end (`fork_blade_od`, or
-    `fork_blade_taper_od` when the blade tapers at the crown). A bore of the steerer's OD at its
-    crown end (`steerer_od`, or `steerer_taper_od` when it tapers at the crown) runs through it
-    along the axis. Each blade enters a socket: a bore of B along the blade's end leg at the
-    crown (its chord for a straight blade), from the crown's bottom face up to the socket
-    floor, 15 mm above that face along the axis (5 mm under the top face), the plane square
-    to the axis. The blade is not mitered into the crown: its top end is cut by the socket
-    floor's plane, so its top ring lies in that plane. The blades' spacing is refused where the
-    sockets would break into the steerer's bore (FR-5). The crown's volume is the stadium's
-    area times 20, less the bore, and less each socket's section square to the axis times 15 mm,
-    divided by the cosine of the angle between the blade's end leg and the axis (a prism
-    between two parallel planes), within the mesh. A blade leaning far enough from the axis
-    (more than about 11 degrees at the default dimensions) lets its socket reach the stadium's
-    side wall at the bottom face; the model does not refuse that.
+    `fork_blade_taper_od` when the blade tapers at the crown). A round boss about the steering
+    axis joins the stadium, radius T/2 + 4 mm, T the steerer's OD at its crown end
+    (`steerer_od`, or `steerer_taper_od` when it tapers at the crown), so that there are at
+    least 4 mm of crown all round the steerer's bore, however wide the steerer is; no design is
+    refused for it. A bore of T runs through the crown along the axis. Each blade enters a
+    socket: a bore along the blade's end leg at the crown (its chord for a straight blade),
+    from the crown's bottom face up to the socket floor, 15 mm above that face along the axis
+    (5 mm under the top face), the plane square to the axis. A socket is as wide as the blade's
+    largest OD inside it: the larger of its OD at the crown end and where it leaves the crown's
+    bottom face, 20 mm / cos of the leg's tilt down the blade (the profile is linear along a
+    taper), so a blade that tapers smaller at the crown still fits. The blade is not mitered
+    into the crown: its top end is cut by the socket floor's plane, so its top ring lies in that
+    plane. The blades' spacing is refused where the sockets would break into the steerer's bore
+    (FR-5). The crown is one solid. Its volume is the plan's area (the stadium and the boss) times
+    20, less the bore, and less each socket's section square to the axis times 15 mm, divided by
+    the cosine of the angle between the blade's end leg and the axis (a prism between two
+    parallel planes), within the mesh. A blade leaning far enough from the axis (more than about
+    11 degrees at the default dimensions) lets its socket reach the stadium's side wall at the
+    bottom face; the model does not refuse that.
 - FR-12. STL written by the command line and by the web page's STL download, then checked:
   file exists, size > 0, valid STL header and triangle count (ASCII or binary). A failed
   check is an error. **[P]**
@@ -916,8 +922,8 @@ IDs are stable; every test names the requirement it covers.
   overprints the head tube center line; STA is measured at the BB and HTA at the rake foot
   point on the axis, both from the rear horizontal; dimensions are placed to clear tubes
   and each other. The fork crown (FR-10) is drawn as a closed outline, a rectangle 20 mm along
-  the steering axis down from the crown race and B + 8 mm across it (B the blade's OD at its
-  crown end), centered on the axis, in the `outline` style (group `OutlineCrown`); it is a
+  the steering axis down from the crown race and max(B, T) + 8 mm across it (B the blade's OD
+  and T the steerer's OD, each at its crown end: 36.6 mm at the defaults), centered on the axis, in the `outline` style (group `OutlineCrown`); it is a
   line like the tubes' outlines, so labels keep their clearances from it and it is never
   broken **[P]**. A dimension or extension line is broken where it would pass behind another
   label, leaving 1 mm clear around the label; tube outlines and center lines are never broken.

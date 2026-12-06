@@ -35,8 +35,8 @@ ROUND = 0.005  # a faceted round section is within 0.5 % of the true circle's ar
 # the volume (mm^3, from the STL) and the triangle count. Re-recorded for the flat crown
 # (FR-10), which changes the crown and the blades only (tests/test_crown.py: every other part
 # is facet for facet as before).
-DEFAULT_STL_VOLUME = 432218.4181458466
-DEFAULT_STL_TRIANGLES = 8978
+DEFAULT_STL_VOLUME = 432847.2326392836
+DEFAULT_STL_TRIANGLES = 9060
 
 
 def _frustum(h, d1, d2):

@@ -33,9 +33,11 @@ Parts (each a separate solid, unioned as they are):
 - bb_shell: solid cylinder of bb_shell_od, bb_shell_width long along y, centered on bb;
 - crown (PRD 6.3): a flat bar, CROWN_HEIGHT along the steering axis with its top face at the
   crown race. In plan it is a stadium: the blade centers' spacing long, with semicircular ends
-  of radius blade OD/2 + CROWN_WALL (the blade's OD at its crown end), centered on the blades.
-  It is bored through by the steerer's OD (at its crown end), and each blade enters a socket
-  bore of its crown-end OD along the blade's end leg, from the crown's bottom face up to the
+  of radius blade OD/2 + CROWN_WALL (the blade's OD at its crown end), centered on the blades,
+  and a round boss about the steering axis of radius steerer OD/2 + CROWN_WALL (at its crown
+  end). It is bored through by the steerer's OD (at its crown end), and each blade enters a
+  socket bore of the blade's largest OD inside it (sabcad.crown.socket_od), along the blade's
+  end leg, from the crown's bottom face up to the
   socket floor, SOCKET_DEPTH above that face and square to the steering axis. The blade ends
   at that floor (it is cut by its plane), not mitered into the crown;
 - dropout_rear_l/r, dropout_front_l/r: with the style "plate", axis-aligned plates
@@ -54,7 +56,7 @@ from pathlib import Path
 
 from pythonscad import cube, cylinder, export, polygon, polyhedron
 
-from sabcad.crown import CROWN_HEIGHT, CROWN_WALL, SOCKET_DEPTH
+from sabcad.crown import CROWN_HEIGHT, CROWN_WALL, SOCKET_DEPTH, crown_ods, socket_od
 from sabcad.curves import path_of
 from sabcad.dropouts import (PLATE, PLATE_HEIGHT, PLATE_LENGTH, TANG_TUBES, Shape,
                                dropout_shape, plate_mid, shape_polygons, tube_end)
@@ -396,30 +398,33 @@ def _blade_leg(frame: Frame, blade) -> Vec3:
 
 
 def _crown(frame: Frame, values: dict):
-    """The crown (see the module doc): a stadium bar bored by the steerer and the two sockets."""
+    """The crown (see the module doc): the stadium of the blades and the steerer's round boss,
+    bored by the steerer and by the two sockets."""
     n = frame.nodes
     up = _steering_up(frame)
     blades = [t for t in frame.tubes if t.name in ("fork_blade_l", "fork_blade_r")]
-    steerer = next(t for t in frame.tubes if t.name == "steerer")
-    blade_od = od_at_node(frame, blades[0], blades[0].start)
+    blade_od, steerer_od = crown_ods(frame)
     spacing = n["fork_crown_l"][1] - n["fork_crown_r"][1]
     radius = blade_od / 2 + CROWN_WALL
     # Built along +z, top face at z = 0, then turned onto the steering axis and moved to the race.
     ends = [cylinder(r=radius, h=CROWN_HEIGHT, fn=FN).translate([0, side * spacing / 2, 0])
             for side in (-1, 1)]
     bar = cube([2 * radius, spacing, CROWN_HEIGHT]).translate([-radius, -spacing / 2, 0])
-    bore = cylinder(d=od_at_node(frame, steerer, steerer.start), h=CROWN_HEIGHT + 2, fn=FN)
-    flat = (functools.reduce(operator.or_, ends) | bar) - bore.translate([0, 0, -1])
+    boss = cylinder(r=steerer_od / 2 + CROWN_WALL, h=CROWN_HEIGHT, fn=FN)
+    bore = cylinder(d=steerer_od, h=CROWN_HEIGHT + 2, fn=FN)
+    flat = (functools.reduce(operator.or_, ends) | bar | boss) - bore.translate([0, 0, -1])
     tilt = math.degrees(math.atan2(up[0], up[2]))  # turn +z onto the steering axis
     crown = flat.translate([0, 0, -CROWN_HEIGHT]).rotate([0, tilt, 0]).translate(
         list(n["crown_race"]))
-    # A socket is the blade's crown-end solid, from its floor down through the bottom face.
+    # A socket is as wide as its blade's largest OD inside it, from its floor down through the
+    # bottom face (where the blade leaves it, CROWN_HEIGHT / cos down its end leg).
     below = _half_space(_socket_floor(frame), up, 2 * (spacing + CROWN_HEIGHT + 2 * radius))
     for blade in blades:
         leg = _blade_leg(frame, blade)
         start = n[blade.start]
+        along = CROWN_HEIGHT / -sum(c * u for c, u in zip(leg, up))
         end = tuple(s + CROWN_HEIGHT * 2 * c for s, c in zip(start, leg))
-        crown -= _rod(start, end, blade_od, beyond=CROWN_HEIGHT) & below
+        crown -= _rod(start, end, socket_od(frame, blade, along), beyond=CROWN_HEIGHT) & below
     return crown
 
 

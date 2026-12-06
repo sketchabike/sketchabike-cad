@@ -19,7 +19,7 @@ from sabcad.dropouts import (
     tang_circle,
     tube_band,
 )
-from sabcad.crown import CROWN_CLEARANCE
+from sabcad.crown import CROWN_CLEARANCE, crown_ods
 from sabcad.curves import ARC_STEP, BendError, active, arc_middles, bend_names, leg_direction, path_of, polyline
 from sabcad.layouts import LAYOUTS
 from sabcad.model import DesignWarning, Frame, SolveError, Vec3
@@ -32,7 +32,6 @@ from sabcad.tapers import (
     end_od,
     is_straight,
     od_along,
-    od_at_node,
     od_at_point,
     physical_length,
 )
@@ -344,11 +343,8 @@ def _blades_overlap_steerer(values: dict, frame: Frame) -> list[Problem]:
     """The fork blades' sockets must not break into the steerer's bore (FR-5, FR-10): the
     blades' center spacing at the crown less the blade OD at its crown end must be at least the
     steerer's OD at its crown end plus CROWN_CLEARANCE. Both ODs are the tapered profile's at
-    the crown (`od_at_node`), the way the crown is built."""
-    tubes = {t.name: t for t in frame.tubes}
-    blade, steerer = tubes["fork_blade_l"], tubes["steerer"]
-    blade_od = od_at_node(frame, blade, blade.start)
-    steerer_od = od_at_node(frame, steerer, steerer.start)
+    the crown (`crown_ods`), the way the crown is built."""
+    blade_od, steerer_od = crown_ods(frame)
     spacing = values["fork_blade_spacing_crown"]
     need = blade_od + steerer_od + CROWN_CLEARANCE
     if spacing >= need - _EPS:

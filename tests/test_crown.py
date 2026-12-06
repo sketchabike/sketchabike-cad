@@ -6,10 +6,11 @@ steerer at it (FR-5).
 
 The crown is CROWN_HEIGHT 20 mm along the steering axis with its top face at the crown race;
 in plan a stadium, the blade spacing long, with semicircular ends of radius blade OD/2 + 4
-centered on the blades; the steerer's OD bored through it; each blade in a socket of its OD at
-the crown end, 15 mm deep from the crown's bottom face, along the blade's end leg. The blade
+centered on the blades, joined by a round boss of radius steerer OD/2 + 4 about the steering
+axis; the steerer's OD bored through it; each blade in a socket as wide as the blade's largest
+OD inside it, 15 mm deep from the crown's bottom face, along the blade's end leg. The blade
 ends at the socket floor. The Side view draws the crown's outline, a rectangle 20 mm tall
-along the steering axis and blade OD + 8 deep.
+along the steering axis and the wider of the blade's and steerer's ODs + 8 deep.
 """
 
 import hashlib
@@ -41,6 +42,14 @@ CASES = {
                                        fork_blade_taper_od=22.0, fork_blade_taper_length=120.0),
     "steerer tapered at the crown": dict(straight_defaults(), steerer_taper_end="crown",
                                          steerer_taper_od=22.0, steerer_taper_length=80.0),
+    # A steerer wider than the stadium is deep (blade OD + 8): the boss keeps 4 mm of wall.
+    "steerer tapered to 38.1": dict(straight_defaults(), steerer_taper_end="crown",
+                                    steerer_taper_od=38.1, steerer_taper_length=150.0),
+    "steerer tapered to 38.1, blades 28.6 at 80": dict(
+        straight_defaults(), steerer_taper_end="crown", steerer_taper_od=38.1,
+        steerer_taper_length=150.0, fork_blade_od=28.6, fork_blade_taper_od=28.6,
+        fork_blade_spacing_crown=80.0),
+    "steerer straight at 38.1": dict(straight_defaults(), steerer_od=38.1, steerer_taper_od=38.1),
 }
 
 
@@ -55,6 +64,10 @@ def _sub(a, b):
 
 def _dot(a, b):
     return sum(p * q for p, q in zip(a, b))
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
 def _built(values):
@@ -78,26 +91,95 @@ def _ends(frame, name):
     return od, _unit(_sub(n[blade.end], n[blade.start]))
 
 
+def _steerer_od(frame):
+    steerer = next(t for t in frame.tubes if t.name == "steerer")
+    return steerer.taper_od if steerer.taper_node == steerer.start else steerer.od
+
+
+def _blade_od_down(values, depth):
+    """The blade's OD `depth` mm along it from the crown, from the inputs: linear from the taper
+    OD to the OD over the taper length when it tapers at the crown, else its OD (a taper at the
+    dropout end is far from the crown)."""
+    if values["fork_blade_taper_end"] != "crown" or values["fork_blade_taper_length"] <= 0:
+        return values["fork_blade_od"]
+    t = min(depth / values["fork_blade_taper_length"], 1.0)
+    return values["fork_blade_taper_od"] + (values["fork_blade_od"]
+                                            - values["fork_blade_taper_od"]) * t
+
+
+def _socket_od(values, leg, up):
+    """The socket's width by hand: the larger of the blade's ODs at the crown and where it leaves
+    the bottom face, 20 / cos along the leg."""
+    along = HEIGHT / -_dot(leg, up)
+    return max(_blade_od_down(values, 0.0), _blade_od_down(values, along))
+
+
+def _polygon(r, center, n=FN):
+    """The FN-gon of a faceted cylinder of radius r, first vertex on +x."""
+    return [(center[0] + r * math.cos(2 * math.pi * k / n),
+             center[1] + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+
+
+def _span(polygon, x):
+    """The y interval of a convex polygon at x, or None."""
+    ys = []
+    for (x0, y0), (x1, y1) in zip(polygon, polygon[1:] + polygon[:1]):
+        if min(x0, x1) <= x <= max(x0, x1):
+            if x1 == x0:
+                ys += [y0, y1]
+            else:
+                ys.append(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
+    return (min(ys), max(ys)) if ys else None
+
+
+def _plan_area(polygons, steps=20000):
+    """The area of a union of convex polygons: a midpoint sweep in x summing the union of their
+    y intervals at each x. The outlines are straight, so the sum is exact between the kinks of
+    the union's outline; each kink adds an error of order step^2 (step about 0.005 mm), under
+    1e-6 of the area."""
+    lo = min(x for p in polygons for x, _ in p)
+    hi = max(x for p in polygons for x, _ in p)
+    step = (hi - lo) / steps
+    total = 0.0
+    for i in range(steps):
+        x = lo + (i + 0.5) * step
+        covered, end = 0.0, -math.inf
+        for a, b in sorted(s for s in (_span(p, x) for p in polygons) if s):
+            a = max(a, end)
+            if b > a:
+                covered += b - a
+            end = max(end, b)
+        total += covered * step
+    return total
+
+
+def _crown_plan(spacing, blade_od, steerer_od):
+    """The crown's plan, by hand: the two FN-gons of the blade ends, radius blade OD/2 + 4, at
+    +-spacing/2, the bar between them, and the boss, an FN-gon of radius steerer OD/2 + 4."""
+    r = blade_od / 2 + WALL
+    bar = [(-r, -spacing / 2), (r, -spacing / 2), (r, spacing / 2), (-r, spacing / 2)]
+    return [_polygon(r, (0, -spacing / 2)), _polygon(r, (0, spacing / 2)), bar,
+            _polygon(steerer_od / 2 + WALL, (0, 0))]
+
+
 @pytest.mark.pythonscad
 @pytest.mark.parametrize("case", CASES)
 def test_crown_volume(case):
-    """FR-10: the crown's volume is the stadium's area times 20, less the steerer's bore through
-    it and the two sockets, each 15 mm between the planes of the floor and the bottom face. A
-    socket tilted from the steering axis by a angle holds its section's area times 15 / cos
-    (a prism between two parallel planes), 20 and 15 being the inputs of the design, not the
-    model's. A faceted round's area is FACET of its circle's."""
+    """FR-10: the crown's volume is its plan's area times 20, less the steerer's bore through it
+    and the two sockets, each 15 mm between the planes of the floor and the bottom face. The
+    plan is the stadium of the blade ends plus the steerer's boss (`_plan_area`, a sweep of the
+    faceted outlines, error under 1e-6 of the area). A socket tilted from the steering axis holds
+    its section's area times 15 / cos of the tilt (a prism between two parallel planes), its
+    width the blade's largest OD inside it. A faceted round's area is FACET of its circle's."""
     values = CASES[case]
     frame, parts = _built(values)
     up = _up(frame)
     blade_od, leg = _ends(frame, "fork_blade_l")
-    steerer = next(t for t in frame.tubes if t.name == "steerer")
-    steerer_od = steerer.taper_od if steerer.taper_node == steerer.start else steerer.od
-    spacing = values["fork_blade_spacing_crown"]
-    radius = blade_od / 2 + WALL
-    stadium = 2 * radius * spacing + FACET * math.pi * radius**2
+    steerer_od = _steerer_od(frame)
+    plan = _plan_area(_crown_plan(values["fork_blade_spacing_crown"], blade_od, steerer_od))
     bore = FACET * math.pi * (steerer_od / 2) ** 2 * HEIGHT
-    socket = FACET * math.pi * (blade_od / 2) ** 2 * DEPTH / -_dot(leg, up)
-    want = stadium * HEIGHT - bore - 2 * socket
+    socket = FACET * math.pi * (_socket_od(values, leg, up) / 2) ** 2 * DEPTH / -_dot(leg, up)
+    want = plan * HEIGHT - bore - 2 * socket
     assert _volume(parts["crown"]) == pytest.approx(want, rel=2e-4)
 
 
@@ -105,8 +187,9 @@ def test_crown_volume(case):
 @pytest.mark.parametrize("case", CASES)
 def test_crown_extent(case):
     """FR-10: the top face lies at the crown race and the bottom face 20 mm down the steering
-    axis; across the frame it spans the blade spacing plus the blade's crown-end OD plus the
-    two walls of 4 mm."""
+    axis; across the frame it spans the wider of the stadium (the blade spacing plus the blade's
+    crown-end OD plus two walls of 4 mm) and the boss (the steerer's crown-end OD plus two
+    walls)."""
     values = CASES[case]
     frame, parts = _built(values)
     up, race = _up(frame), frame.nodes["crown_race"]
@@ -116,8 +199,84 @@ def test_crown_extent(case):
     assert min(heights) == pytest.approx(-HEIGHT, abs=1e-6)
     blade_od, _ = _ends(frame, "fork_blade_l")
     across = max(v[1] for v in vertices) - min(v[1] for v in vertices)
-    assert across == pytest.approx(values["fork_blade_spacing_crown"] + blade_od + 2 * WALL,
-                                   abs=1e-6)
+    assert across == pytest.approx(max(values["fork_blade_spacing_crown"] + blade_od + 2 * WALL,
+                                       _steerer_od(frame) + 2 * WALL), abs=1e-6)
+
+
+def _components(solid) -> int:
+    """The number of connected shells of the solid's mesh (faces joined by shared vertices)."""
+    _, faces = solid.mesh()
+    parent = {}
+
+    def find(a):
+        parent.setdefault(a, a)
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    for face in faces:
+        for a in face[1:]:
+            parent[find(a)] = find(face[0])
+        find(face[0])
+    return len({find(a) for a in parent})
+
+
+@pytest.mark.pythonscad
+@pytest.mark.parametrize("case", CASES)
+def test_crown_is_one_solid_with_a_wall_round_the_bore(case):
+    """FR-10: the crown is ONE connected shell, and there is material all the way round the
+    steerer's bore: 24 probes 2 mm from the bore (inside the 4 mm of wall), 10 mm below the top
+    face, are all solid. With a steerer wider than the stadium is deep that holds only because
+    of the boss."""
+    values = CASES[case]
+    frame, parts = _built(values)
+    up, race = _up(frame), frame.nodes["crown_race"]
+    crown = parts["crown"]
+    assert _components(crown) == 1
+    across = (0.0, 1.0, 0.0)
+    fore = _unit(_cross(across, up))
+    ring = _steerer_od(frame) / 2 + 2.0
+    center = [r - 10 * u for r, u in zip(race, up)]
+    for k in range(24):
+        a = 2 * math.pi * k / 24
+        probe = [c + ring * (math.cos(a) * f + math.sin(a) * y)
+                 for c, f, y in zip(center, fore, across)]
+        assert crown.inside(probe), (case, k)
+
+
+@pytest.mark.pythonscad
+@pytest.mark.parametrize("case", ["defaults", "blade tapered at the crown",
+                                  "wide spacing, fat blades"])
+@pytest.mark.parametrize("name", ["fork_blade_l", "fork_blade_r"])
+def test_sockets_fit_their_blades(case, name):
+    """FR-10: a socket is as wide as the blade's largest OD inside it. A blade that tapers
+    smaller at the crown is wider where it leaves the crown than at its end. On both sides, at 6
+    angles and 3 depths between the floor and the bottom face, a point 0.05 mm inside the blade's
+    own surface at that depth is in the blade and not in the crown (the socket is empty around
+    the blade), and a point 0.3 mm outside the socket is in the crown."""
+    values = CASES[case]
+    frame, parts = _built(values)
+    up = _up(frame)
+    _, leg = _ends(frame, name)
+    node = frame.nodes["fork_crown_l" if name.endswith("_l") else "fork_crown_r"]
+    side = _unit(_cross(leg, up))
+    other = _cross(leg, side)
+    wide = _socket_od(values, leg, up)
+    if case == "blade tapered at the crown":
+        assert wide > _blade_od_down(values, 0.0) + 0.3
+    for height in (-8.0, -12.0, -18.0):  # below the race (the probe ring tilts +-1.5 mm with the leg)
+        along = height / _dot(leg, up)
+        center = [n + along * c for n, c in zip(node, leg)]
+        blade_r = _blade_od_down(values, along) / 2
+        for k in range(6):
+            a = 2 * math.pi * k / 6
+            direction = [math.cos(a) * s + math.sin(a) * o for s, o in zip(side, other)]
+            on_blade = [c + (blade_r - 0.05) * d for c, d in zip(center, direction)]
+            assert parts[name].inside(on_blade), (case, name, height, k)
+            assert not parts["crown"].inside(on_blade), (case, name, height, k)
+            outside = [c + (wide / 2 + 0.3) * d for c, d in zip(center, direction)]
+            assert parts["crown"].inside(outside), (case, name, height, k)
 
 
 @pytest.mark.pythonscad
@@ -174,7 +333,8 @@ def _crown_outline(view):
 
 def test_side_outline_corners_by_hand():
     """FR-18: at the defaults the Side view's crown is a rectangle, 20 mm along the steering
-    axis down from the crown race and 25.4 + 8 = 33.4 mm across it, centered on the axis. The
+    axis down from the crown race and 28.6 + 8 = 36.6 mm across it (the steerer's OD, wider than the
+    blade's 25.4, plus two walls), centered on the axis. The
     axis rises at the head angle 73 degrees to the rear: up = (-cos, sin), forward across it
     (sin, cos); from the crown race at the frame's own numbers."""
     values = defaults()
@@ -183,7 +343,7 @@ def test_side_outline_corners_by_hand():
     rx, _, rz = frame.nodes["crown_race"]
     hta = math.radians(values["head_angle"])
     up, fwd = (-math.cos(hta), math.sin(hta)), (math.sin(hta), math.cos(hta))
-    half, low = 33.4 / 2, 20.0
+    half, low = 36.6 / 2, 20.0
     want = [(rx - half * fwd[0], rz - half * fwd[1]), (rx + half * fwd[0], rz + half * fwd[1]),
             (rx + half * fwd[0] - low * up[0], rz + half * fwd[1] - low * up[1]),
             (rx - half * fwd[0] - low * up[0], rz - half * fwd[1] - low * up[1])]
@@ -193,16 +353,25 @@ def test_side_outline_corners_by_hand():
         [c for p in sorted(want) for c in p], abs=1e-9)
 
 
-def test_side_outline_follows_the_blade_od_at_the_crown():
-    """FR-18: the outline is the blade's OD at its crown end plus 8 mm deep, a tapered blade's
-    taper OD there."""
-    values = dict(straight_defaults(), fork_blade_taper_end="crown", fork_blade_taper_od=22.0,
-                  fork_blade_taper_length=120.0)
-    frame, problems = check(values)
-    assert problems == []
-    a, b, c, d = _crown_outline(side_view(frame))
-    assert math.dist(a, b) == pytest.approx(22.0 + 8.0, abs=1e-9)
-    assert math.dist(b, c) == pytest.approx(20.0, abs=1e-9)
+def test_side_outline_is_as_deep_as_the_wider_of_blade_and_steerer():
+    """FR-18: across the axis the outline is the wider of the blade's and the steerer's ODs at
+    their crown ends, plus 8 mm: a blade tapered to 22 at the crown (steerer 28.6 wider), a blade
+    of 40 (wider than the steerer's 28.6), and a steerer tapered to 38.1 at the crown."""
+    cases = {
+        "blade 22 at the crown": (dict(fork_blade_taper_end="crown", fork_blade_taper_od=22.0,
+                                       fork_blade_taper_length=120.0), 28.6 + 8.0),
+        "blade 40": (dict(fork_blade_od=40.0, fork_blade_taper_od=40.0,
+                          fork_blade_spacing_crown=90.0), 40.0 + 8.0),
+        "steerer 38.1 at the crown": (dict(steerer_taper_end="crown", steerer_taper_od=38.1,
+                                           steerer_taper_length=150.0), 38.1 + 8.0),
+    }
+    for name, (changes, across) in cases.items():
+        values = dict(straight_defaults(), **changes)
+        frame, problems = check(values)
+        assert problems == [], name
+        a, b, c, d = _crown_outline(side_view(frame))
+        assert math.dist(a, b) == pytest.approx(across, abs=1e-9), name
+        assert math.dist(b, c) == pytest.approx(20.0, abs=1e-9), name
 
 
 # --- The refusal (FR-5) ----------------------------------------------------------------------

@@ -30,7 +30,7 @@ PT = 72 / 25.4
 # and again when the overview gained the tire's arcs (the other pages' digests did not change),
 # and again when it gained the fork crown's outline (FR-18; the overview's items are the
 # earlier ones and the outline, shown by tests/test_crown.py and the Side view's tests).
-PAGE_1_DIGEST = "f34a8ccccf74b5dbc7d2cf9d486a597babbf1f069283730ba71c426bcafb1ce8"
+PAGE_1_DIGEST = "fb6cf17d8a2d888ee4c3d6e4419a3fabbc16d2b29b8e28156d57b858927e4ed7"
 # What only the plan drew: the BB shell outline, O.L.D., the chainstay spacing at the BB and the
 # seat stay spacing at the top.
 PLAN_TAGS = {"OutlineBbShell", "DimOld", "DimCsBb", "DimSsTop"}
