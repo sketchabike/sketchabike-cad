@@ -380,6 +380,18 @@ def test_socket_width_raises_on_a_leg_that_does_not_point_down(lift):
     with pytest.raises(ValueError, match="end leg does not run down the steering axis"):
         socket_width(bent)
 
+
+def test_socket_width_raises_on_a_leg_with_a_nan_cosine():
+    """A leg whose cosine is NaN is refused like one that does not point down; NaN must not pass
+    the guard and come back as a width."""
+    frame, _ = _built(straight_defaults())
+    blade = next(t for t in frame.tubes if t.name == "fork_blade_l")
+    nan = float("nan")
+    bent = replace(frame, nodes=dict(frame.nodes, **{blade.end: (nan, nan, nan)}))
+    with pytest.raises(ValueError, match="end leg does not run down the steering axis"):
+        socket_width(bent)
+
+
 # --- The Side view ---------------------------------------------------------------------------
 
 
