@@ -36,9 +36,9 @@ sabcad/solve.py:258 straight od: the chainstay OD input, compared with its BB-en
 sabcad/solve.py:288 profile: seat stay OD at its top end (cap reach, tip)
 sabcad/solve.py:290 profile: receiving tube OD at the stay top's joint point
 sabcad/validate.py:280 straight od: far-side overlap of a straight receiving tube (its OD is the profile everywhere)
-sabcad/validate.py:934 profile: seat stay OD at its top end (the stay-top warnings)
-sabcad/validate.py:935 profile: receiving tube OD at the stay top's joint point
-sabcad/dropouts.py:354 straight od: tube_band of a straight tube, the rectangle's width
+sabcad/validate.py:935 profile: seat stay OD at its top end (the stay-top warnings)
+sabcad/validate.py:936 profile: receiving tube OD at the stay top's joint point
+sabcad/dropouts.py:372 straight od: tube_band of a straight tube, the rectangle's width
 
 # Drawings: they draw the profile (sabcad.tapers.outline_profile); the OD is the line's fallback.
 sabcad/drawing/compose.py:41 inputs: BB shell OD, not a tube
@@ -46,16 +46,16 @@ sabcad/drawing/compose.py:55 inputs: BB shell OD, not a tube
 sabcad/drawing/compose.py:75 inputs: BB shell OD, not a tube
 sabcad/drawing/side.py:327 straight od: a straight stay's body, drawn at its own od (no profile)
 sabcad/drawing/side.py:329 straight od: a tapered stay's body, r is replaced by its widest profile radius
-sabcad/drawing/rear.py:372 straight od: a bent stay's bend-plane body, r is replaced by its widest profile radius when it tapers
+sabcad/drawing/rear.py:375 straight od: a bent stay's bend-plane body, r is replaced by its widest profile radius when it tapers
 sabcad/drawing/side.py:295 straight od: a bent tube's body, r is replaced by its widest profile radius when it tapers
 sabcad/drawing/side.py:298 straight od: a tube's body, r is replaced by its widest profile radius when it tapers
-sabcad/drawing/sheet.py:101 inputs: BB shell OD, not a tube
+sabcad/drawing/sheet.py:105 inputs: BB shell OD, not a tube
 
 # 3D model: the tube's own OD is the far, untapered diameter; its taper rides with it.
-sabcad_3d/solids.py:422 straight od: receiver of a miter; its taper is carried with it, and the cutter follows the profile
-sabcad_3d/solids.py:426 inputs: BB shell OD, not a tube
-sabcad_3d/solids.py:505 straight od: the tube's widest diameter, for the miter cutter's padding (taper_od when it flares)
-sabcad_3d/solids.py:507 straight od: tube solid, which builds the profile from od and the taper
+sabcad_3d/solids.py:424 straight od: receiver of a miter; its taper is carried with it, and the cutter follows the profile
+sabcad_3d/solids.py:428 inputs: BB shell OD, not a tube
+sabcad_3d/solids.py:507 straight od: the tube's widest diameter, for the miter cutter's padding (taper_od when it flares)
+sabcad_3d/solids.py:509 straight od: tube solid, which builds the profile from od and the taper
 
 # The cut list (sabcad/cutlist.py).
 sabcad/cutlist.py:217 inputs: BB shell OD, not a tube
@@ -71,11 +71,11 @@ sabcad/wrap.py:80 straight od: the wrap's stay tube, its large end (the taper st
 sabcad/solve.py:204 straight od: the Tube's own od (a wrap-around's radius too)
 
 # A wrap-around seat stay (sabcad.wrap): one tube whose ring is at the large od.
-sabcad/drawing/rear.py:530 straight od: the join view's radius, its profile from radii_along
-sabcad/drawing/rear.py:543 straight od: the ring view, at the large od (a taper ends before it)
+sabcad/drawing/rear.py:533 straight od: the join view's radius, its profile from radii_along
+sabcad/drawing/rear.py:546 straight od: the ring view, at the large od (a taper ends before it)
 sabcad/drawing/side.py:314 straight od: the wrap's radius, its profile from radii_along
 sabcad/tapers.py:124 straight od: od_at_node of a wrap's top node, the ring at the large od
 sabcad/wrap.py:90 straight od: the left stay's own od, copied from the frame's tube
-sabcad_3d/solids.py:314 straight od: the size of the cutting cubes, enough to hold the tube
-sabcad_3d/solids.py:316 straight od: the wrap's large od, the profile's far end (_wrap_sections)
-sabcad_3d/solids.py:318 straight od: the same, less the bore's trim
+sabcad_3d/solids.py:316 straight od: the size of the cutting cubes, enough to hold the tube
+sabcad_3d/solids.py:318 straight od: the wrap's large od, the profile's far end (_wrap_sections)
+sabcad_3d/solids.py:320 straight od: the same, less the bore's trim

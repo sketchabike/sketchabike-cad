@@ -18,7 +18,7 @@ point):
 - a cap: the cap plane's farthest point, in practice the stay's tip (stay_tops.length_to_tip,
   already in `frame.numbers["seat_stay_tip"]`, which includes the stay's offset from the
   receiver's axis); a butted top is square at its node, its tip the same;
-- a tang end: the tube's physical end, `tapers.physical_length`; a plate dropout is the node;
+- a tang end: the tube's physical end, `tapers.physical_length`; a plate or cut-to-fit dropout is the node;
 - a free end: the node.
 
 A miter's end uses the tube's radius at that end and the receiver's radius where the joint
@@ -29,7 +29,7 @@ sit beside it and so are taken from the tip.
 A wrap-around seat stay (sabcad.wrap) is ONE tube: one row, `WRAP_LABEL`, Qty 1, in place of
 the seat stays' row. Its C-C is the whole tube's developed length, its cut length that less its
 tang at each end, End A the left dropout end and End B the right one (both square at the tang,
-or square for a plate), no twist (it has no miter), and its bends the join, the ring and the
+or square for a plate or a cut-to-fit dropout), no twist (it has no miter), and its bends the join, the ring and the
 other join, after any stay bend.
 
 The twist is the angle about the tube's axis, in degrees to 0.1, from End A's miter to End

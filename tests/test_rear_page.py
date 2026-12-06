@@ -972,8 +972,8 @@ def test_dropout_view_extremes_never_crash():
     from sabcad.pdf.page import TitleBlock, layout_page
     seen = set()
     for v, frame in dropout_frames.valid_sweep():
-        if v["front_dropout"] != "vertical":
-            continue  # the front style is not drawn
+        if v["front_dropout"] != "vertical" or v["rear_dropout"] == "cut_to_fit":
+            continue  # the front style is not drawn; `cut_to_fit` has no dropout view
         seen.add(v["rear_dropout"])
         views = views_of(frame, v)
         for view in views:

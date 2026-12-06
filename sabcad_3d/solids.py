@@ -46,7 +46,8 @@ Parts (each a separate solid, unioned as they are):
   and z. With any other style, the plate of sabcad.dropouts' convex pieces minus its slot
   (and hanger eye), extruded dropout_thickness along y (dropout_solid), and each rear stay
   or fork blade ends square at its tang (tube_end), bore open, instead of at its node. Either
-  way the inner faces are at y = +-O.L.D./2 (rear_old, front_old).
+  way the inner faces are at y = +-O.L.D./2 (rear_old, front_old). With the style "cut_to_fit"
+  there is no such part: the end's stays or blades run to their nodes, square, as for "plate".
 """
 
 import functools
@@ -60,8 +61,9 @@ from pythonscad import cube, cylinder, export, polygon, polyhedron
 from sabcad.crown import (CROWN_HEIGHT, CROWN_WALL, SOCKET_DEPTH, blade_leg, crown_ods,
                           steering_up)
 from sabcad.curves import path_of
-from sabcad.dropouts import (PLATE, PLATE_HEIGHT, PLATE_LENGTH, TANG_TUBES, Shape,
-                               dropout_shape, plate_mid, shape_polygons, tube_end)
+from sabcad.dropouts import (CUT_TO_FIT, PLATE, PLATE_HEIGHT, PLATE_LENGTH, TANG_TUBES, Shape,
+                               dropout_shape, has_tang, plate_mid, shape_polygons,
+                               tube_end)
 from sabcad.joints import MITERS
 from sabcad.layouts import LAYOUTS
 from sabcad.model import Frame, Vec3
@@ -471,11 +473,10 @@ def dropout_solid(shape: Shape, *, inner_y: float, thickness: float, sign: int):
 
 
 def _tang_ends(frame: Frame, values: dict) -> dict[str, Vec3]:
-    """Stay or blade name -> where it stops (tube_end), for each end whose style is not
-    the plate."""
+    """Stay or blade name -> where it stops (tube_end), for each end whose style has a tang."""
     ends = {}
     for end, style in (("rear", values["rear_dropout"]), ("front", values["front_dropout"])):
-        if style != PLATE:
+        if has_tang(style):
             for tube in TANG_TUBES[end]:
                 for side in ("l", "r"):
                     ends[f"{tube}_{side}"] = tube_end(frame, f"{tube}_{side}")
@@ -483,7 +484,8 @@ def _tang_ends(frame: Frame, values: dict) -> dict[str, Vec3]:
 
 
 def part_solids(frame: Frame, values: dict) -> dict[str, object]:
-    """One PythonSCAD solid per tube name plus bb_shell, crown and the four dropouts. Tube
+    """One PythonSCAD solid per tube name plus bb_shell, crown and the dropouts (four, less
+    two for each `cut_to_fit` end). Tube
     ends are mitered to their receivers (MITERS), the fork blades end at the crown's socket floor; seat stay
     tops are capped or butted (STAY_TOPS)."""
     n = frame.nodes
@@ -523,6 +525,8 @@ def part_solids(frame: Frame, values: dict) -> dict[str, object]:
     thickness = values["dropout_thickness"]
     plate = [PLATE_LENGTH, thickness, PLATE_HEIGHT]
     for axle, style in (("rear", values["rear_dropout"]), ("front", values["front_dropout"])):
+        if style == CUT_TO_FIT:  # no dropout is built
+            continue
         old = values[f"{axle}_old"]
         x, _, z = n[f"{axle}_axle"]
         y = plate_mid(old, thickness)

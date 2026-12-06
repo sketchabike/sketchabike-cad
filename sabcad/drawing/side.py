@@ -56,8 +56,8 @@ from sabcad.drawing.primitives import (
 )
 from sabcad.crown import CROWN_HEIGHT, CROWN_WALL, crown_ods
 from sabcad.curves import path_of, polyline
-from sabcad.dropouts import (PLATE, TANG_TUBES, SEAM_OVERLAP, _toward, band_pieces, drawn_outline,
-                             end_length, hidden_by, tang_length, tube_band)
+from sabcad.dropouts import (CUT_TO_FIT, TANG_TUBES, SEAM_OVERLAP, _toward, band_pieces, drawn_outline,
+                             end_length, has_tang, hidden_by, tang_length, tube_band)
 from sabcad.model import Frame
 from sabcad.tire import tire_side
 from sabcad.wrap import half_path
@@ -356,9 +356,10 @@ def dropout_items(frame: Frame, end: str, style: str, *, old: float, thickness: 
     """The drive-side (right) dropout at `end` ("rear" or "front") in the side plane, as an
     outline: its plate's segments and eye, hidden where the right stays' or blade's band covers
     them, as the stay is nearer the viewer (PRD FR-18, FR-19). The bands start at the tang, or at
-    the node for `plate`. Page 3's dropout view and the side view draw the same lines."""
+    the node for `plate`. Page 3's dropout view and the side view draw the same lines. A
+    `cut_to_fit` end has no dropout to draw: callers do not ask."""
     segments, holes = drawn_outline(frame, end, style, old=old, thickness=thickness)
-    start = "node" if style == PLATE else "tang"
+    start = "tang" if has_tang(style) else "node"
     covers: list = []
     for key in TANG_TUBES[end]:
         name = f"{key}_r"
@@ -697,6 +698,8 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
 
     if dropouts is not None:
         for end, tag in (("rear", "Rear"), ("front", "Front")):
+            if dropouts[f"{end}_dropout"] == CUT_TO_FIT:  # nothing to draw: no group at all
+                continue
             items.append(Marked(f"OutlineDropout{tag}", dropout_items(
                 frame, end, dropouts[f"{end}_dropout"], old=dropouts[f"{end}_old"],
                 thickness=dropouts["dropout_thickness"])))

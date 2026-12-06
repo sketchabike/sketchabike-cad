@@ -140,17 +140,17 @@ def test_params_json_carries_the_migration_fills(built):
 def test_params_json_carries_choice_labels(built):
     """FR-27, FR-15b, FR-11: each choice goes to the page with its label, the one source
     being params; inputs that are not choices carry none. Layout's are Diamond and
-    Hellenic; the rear dropout's are its four 5.2 labels, in its choices' order."""
+    Hellenic; the rear dropout's are its five 5.2 labels, in its choices' order."""
     data = json.loads((built / "params.json").read_text())
     assert {q["name"]: q["choice_labels"] for q in data["params"]} == {
         p.name: list(p.choice_labels) if p.choice_labels else None for p in PARAMS}
     by_name = {q["name"]: q for q in data["params"]}
     assert by_name["layout"]["choice_labels"] == ["Diamond", "Hellenic"]
     assert by_name["rear_dropout"]["choices"] == ["vertical_hanger", "vertical", "track",
-                                                  "plate"]
+                                                  "plate", "cut_to_fit"]
     assert by_name["rear_dropout"]["choice_labels"] == [
         "Vertical, with derailleur hanger", "Vertical, no hanger", "Track end, rear-facing",
-        "Plate (simple block)"]
+        "Plate (simple block)", "Not listed (cut to fit)"]
 
 
 def test_params_json_carries_hints(built):

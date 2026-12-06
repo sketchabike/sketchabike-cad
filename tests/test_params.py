@@ -270,7 +270,8 @@ def test_top_spacing_is_not_an_input():
 
 
 REAR_DROPOUT_LABELS = ("Vertical, with derailleur hanger", "Vertical, no hanger",
-                       "Track end, rear-facing", "Plate (simple block)")
+                       "Track end, rear-facing", "Plate (simple block)",
+                       "Not listed (cut to fit)")
 
 
 def test_dropout_inputs():
@@ -285,10 +286,12 @@ def test_dropout_inputs():
 
     assert row("rear_dropout") == (
         "Rear dropout", "", "vertical_hanger", None, None, None, "Rear triangle",
-        ("vertical_hanger", "vertical", "track", "plate"), REAR_DROPOUT_LABELS, None)
+        ("vertical_hanger", "vertical", "track", "plate", "cut_to_fit"), REAR_DROPOUT_LABELS,
+        None)
     assert row("front_dropout") == (
         "Front dropout", "", "vertical", None, None, None, "Front end",
-        ("vertical", "plate"), ("Vertical fork end", "Plate (simple block)"), None)
+        ("vertical", "plate", "cut_to_fit"),
+        ("Vertical fork end", "Plate (simple block)", "Not listed (cut to fit)"), None)
     assert params.by_name("rear_dropout").choices == dropouts.REAR_STYLES
     assert params.by_name("front_dropout").choices == dropouts.FRONT_STYLES
     assert dropouts.PLATE in dropouts.REAR_STYLES and dropouts.PLATE in dropouts.FRONT_STYLES

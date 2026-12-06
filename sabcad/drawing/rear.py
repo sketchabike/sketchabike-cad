@@ -12,7 +12,8 @@ views of sabcad.drawing.along, on page 2):
   circle), hidden where a stay's band covers it, as the stay is nearer the viewer; each
   stay's projected center line from the axle and its edges, from the tube end (square) to
   STAY_REACH out; the axle mark; and one dimension, the stay angle between the two center
-  lines. `plate` shows its 40 x 30 mm rectangle, with the stays drawn from the axle.
+  lines. `plate` shows its 40 x 30 mm rectangle, with the stays drawn from the axle; `cut_to_fit`
+  shows no dropout at all (no outline group), the stays drawn from the axle.
 - chainstay_true / seat_stay_true: the left stay in its own plane, the vertical plane
   that contains the stay (and so the vertical through its rear end). Drawing coordinates:
   x = horizontal distance from the stay's rear (dropout) end, measured along the stay's
@@ -70,7 +71,7 @@ from sabcad.drawing.primitives import (
 )
 from sabcad.drawing.side import (_Body, _Curved, _outline, _tube_body, dropout_items,
                                  stay_body)
-from sabcad.dropouts import PLATE, REAR_STYLES, end_length, tube_end
+from sabcad.dropouts import CUT_TO_FIT, REAR_STYLES, end_length, has_tang, tube_end
 from sabcad.model import Frame
 from sabcad.stay_tops import built_cap_angle, cap_offset
 from sabcad.tube_shape import Arc as ArcPiece
@@ -202,7 +203,7 @@ def stay_angle(frame: Frame) -> float:
 
 class _Stub(NamedTuple):
     """A stay's stub in the side plane: from the axle along the unit `u` to `reach`; its
-    edges run from `begin` (the tube end, or the axle for `plate`) to `reach`, along the
+    edges run from `begin` (the tube end, or the axle for a style with no tang) to `reach`, along the
     stay's `body`, the stay from the axle to its far node with its profile."""
 
     axle: Point
@@ -212,12 +213,12 @@ class _Stub(NamedTuple):
     body: _Body
 
 
-def _stub(frame: Frame, tube: str, plate: bool) -> _Stub:
+def _stub(frame: Frame, tube: str, at_node: bool) -> _Stub:
     t = next(t for t in frame.tubes if t.name == tube)
     axle, far = _side(frame.nodes[t.end]), _side(frame.nodes[t.start])
     if t.bends or t.wrap_radius:  # drawn along its center line, as far as STAY_REACH of the drawing
         body = stay_body(frame, t, axle, far)
-        begin = 0.0 if plate else math.dist(frame.nodes[t.end], tube_end(frame, tube))
+        begin = 0.0 if at_node else math.dist(frame.nodes[t.end], tube_end(frame, tube))
         reach = body.distance_at(STAY_REACH)
         if begin >= reach:
             raise ValueError(f"The {tube} is no longer than its dropout tang.")
@@ -226,7 +227,7 @@ def _stub(frame: Frame, tube: str, plate: bool) -> _Stub:
     if run <= 0:
         raise ValueError(f"The {tube} has no length in the side plane.")
     u = ((far[0] - axle[0]) / run, (far[1] - axle[1]) / run)
-    begin = 0.0 if plate else math.dist(axle, _side(tube_end(frame, tube)))
+    begin = 0.0 if at_node else math.dist(axle, _side(tube_end(frame, tube)))
     reach = min(STAY_REACH, run)  # a stay shorter than the stub stops at its far node
     if begin >= reach:
         raise ValueError(f"The {tube} is no longer than its dropout tang.")
@@ -236,12 +237,14 @@ def _stub(frame: Frame, tube: str, plate: bool) -> _Stub:
 def _dropout_side(frame: Frame, style: str, old: float, thickness: float) -> View:
     """The drive-side rear dropout in true shape, with the stays' stubs and the stay angle
     (FR-19, FR-22)."""
-    plate = style == PLATE
-    stubs = {name: _stub(frame, f"{name}_r", plate) for name in ("chainstay", "seat_stay")}
+    stubs = {name: _stub(frame, f"{name}_r", not has_tang(style))
+             for name in ("chainstay", "seat_stay")}
     axle = _side(frame.nodes["rear_axle"])
-    outline = dropout_items(frame, "rear", style, old=old, thickness=thickness)
 
-    items: list = [Marked("OutlineDropoutSide", outline)]
+    items: list = []
+    if style != CUT_TO_FIT:  # no dropout to draw: no group at all
+        outline = dropout_items(frame, "rear", style, old=old, thickness=thickness)
+        items.append(Marked("OutlineDropoutSide", outline))
     for name, tag in (("chainstay", "Chainstay"), ("seat_stay", "SeatStay")):
         stub = stubs[name]
         center = (Polyline(stub.body.center_points(0.0, stub.reach), "center")

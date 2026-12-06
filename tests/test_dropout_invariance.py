@@ -22,13 +22,17 @@ from sabcad.drawing.primitives import Marked, Polyline
 from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views, view_svg
-from sabcad.dropouts import FRONT_STYLES, REAR_STYLES
+from sabcad.dropouts import CUT_TO_FIT, FRONT_STYLES, REAR_STYLES
 from sabcad.numbers import numbers_text
 from sabcad.params import defaults
 from sabcad.validate import check
 
 TODAY = "2026-12-03"
 LAYOUTS = ("diamond", "hellenic")
+# The library styles: `cut_to_fit` draws and builds no dropout at all, so it is not one of the
+# styles whose dropouts these invariances compare (tests/test_cut_to_fit.py covers it).
+REAR_STYLES = tuple(s for s in REAR_STYLES if s != CUT_TO_FIT)
+FRONT_STYLES = tuple(s for s in FRONT_STYLES if s != CUT_TO_FIT)
 PAIRS = [(rear, front) for rear, front in itertools.product(REAR_STYLES, FRONT_STYLES)]
 CHANGED = [p for p in PAIRS if p != (REAR_STYLES[0], FRONT_STYLES[0])]
 # The default stays taper (PRD 5.2), from where each stay physically ends: its tang end, or

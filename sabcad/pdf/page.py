@@ -108,6 +108,7 @@ class TitleBlock:
     version: str
     numbers: dict[str, float]
     warnings: tuple[str, ...] = ()  # design warning messages (FR-5)
+    notes: tuple[str, ...] = ()  # plain note rows under the warnings, pages 2 and 3 (FR-20)
 
 
 @dataclass(frozen=True)
@@ -166,6 +167,17 @@ def _warning_lines(title: TitleBlock, width: float, size: float) -> list[str]:
     return rows
 
 
+def _note_lines(title: TitleBlock, width: float, size: float) -> list[str]:
+    """The note rows of a block `width` wide: each note, as it is, wrapped like a warning
+    (no prefix). ValueError for a note with no text (a programming error)."""
+    rows = []
+    for note in title.notes:
+        if not note.strip():
+            raise ValueError(f"a title block note has no text: {title.notes!r}")
+        rows += _wrap(note, width - 2 * _PAD, size)
+    return rows
+
+
 def _number_rows(numbers: dict[str, float]) -> int:
     """Rows per column of numbers: enough for NUMBER_COLUMNS columns, MIN_ROWS at least."""
     return max(MIN_ROWS, math.ceil(len(numbers) / NUMBER_COLUMNS))
@@ -179,9 +191,10 @@ def _number_columns(numbers: dict[str, float]) -> list[list[tuple[str, str]]]:
 
 def title_height(title: TitleBlock, width: float, size: float = TEXT_SIZE) -> float:
     """Height of the band of a title block `width` wide with text `size` (FR-21): the
-    number rows, then the warning rows, MIN_TITLE_HEIGHT for MIN_ROWS rows and TITLE_ROW more
-    for each row beyond them."""
-    rows = _number_rows(title.numbers) + len(_warning_lines(title, width, size))
+    number rows, then the warning rows, then the note rows, MIN_TITLE_HEIGHT for MIN_ROWS
+    rows and TITLE_ROW more for each row beyond them."""
+    rows = (_number_rows(title.numbers) + len(_warning_lines(title, width, size))
+            + len(_note_lines(title, width, size)))
     return MIN_TITLE_HEIGHT + TITLE_ROW * (rows - MIN_ROWS)
 
 
@@ -273,7 +286,8 @@ def title_block_items(title: TitleBlock, x0: float, y0: float, width: float,
     for i, line in enumerate(_info_lines(title)):
         items.append(Text((x, first - i * TITLE_ROW), line, size=size))
     under = first - _number_rows(title.numbers) * TITLE_ROW  # the first warning row
-    for i, line in enumerate(_warning_lines(title, width, size)):
+    warning_rows = _warning_lines(title, width, size)
+    for i, line in enumerate(warning_rows + _note_lines(title, width, size)):
         items.append(Text((x, under - i * TITLE_ROW), line, size=size))
     info, scale_w, columns = _title_sections(title, bar, size, scale)
 

@@ -16,7 +16,7 @@ import math
 from dataclasses import replace
 
 from .curves import path_of
-from .dropouts import PLATE, TANG_DISTANCE, tube_end
+from .dropouts import TANG_DISTANCE, has_tang, tube_end
 from .model import Frame, Tube
 
 # Per tube: the end of the tube (its `start` or `end` node) each tapered-end choice is at.
@@ -103,7 +103,7 @@ def od_at_point(nodes: dict, tube: Tube, point) -> float:
 
 def _physical_end(frame: Frame, tube: Tube, node: str):
     """Where the tube physically ends at `node`: a stay or blade's dropout end is its tang,
-    unless its dropout is a plate (`Tube.tang`)."""
+    unless its dropout has no tang (`Tube.tang`)."""
     if node == tube.end and tube.tang:
         return tube_end(frame, tube.name)
     return frame.nodes[node]
@@ -202,7 +202,7 @@ def attach(frame: Frame, values: dict) -> Frame:
     for tube in frame.tubes:
         base = _base(tube.name)
         if base in TANG_DISTANCE:  # as sabcad_3d.solids: a plate has no tang
-            tube = replace(tube, tang=values[_STYLE_INPUT[base]] != PLATE)
+            tube = replace(tube, tang=has_tang(values[_STYLE_INPUT[base]]))
         taper_od = values[f"{base}_taper_od"]
         length = values[f"{base}_taper_length"]
         if _straight(tube.od, taper_od, length):

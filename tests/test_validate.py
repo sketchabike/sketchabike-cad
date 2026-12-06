@@ -582,11 +582,12 @@ def test_dropout_style_must_be_a_choice():
     each end is valid."""
     assert [(p.params, p.message) for p in _problems(rear_dropout="horizontal")] == [
         (("rear_dropout",), "Rear dropout must be one of vertical_hanger, vertical, track, "
-                            "plate (rear_dropout).")]
+                            "plate, cut_to_fit (rear_dropout).")]
     assert [(p.params, p.message) for p in _problems(front_dropout="track")] == [
-        (("front_dropout",), "Front dropout must be one of vertical, plate (front_dropout).")]
-    for rear in ("vertical_hanger", "vertical", "track", "plate"):
-        for front in ("vertical", "plate"):
+        (("front_dropout",), "Front dropout must be one of vertical, plate, cut_to_fit "
+                            "(front_dropout).")]
+    for rear in ("vertical_hanger", "vertical", "track", "plate", "cut_to_fit"):
+        for front in ("vertical", "plate", "cut_to_fit"):
             assert validate(dict(defaults(), rear_dropout=rear, front_dropout=front)) == []
 
 

@@ -180,7 +180,7 @@ PARAMS: tuple[Param, ...] = (
     _mm("front_old", "Front O.L.D.", 100, 90, 200, "Front end"),
     # FR-11: the front dropout style.
     _choice("front_dropout", "Front dropout", "vertical", "Front end", FRONT_STYLES,
-            ("Vertical fork end", "Plate (simple block)")),
+            ("Vertical fork end", "Plate (simple block)", "Not listed (cut to fit)")),
     _mm("fork_blade_spacing_crown", "Fork blade spacing at crown", 70, 30, 150,
         "Front end"),
     _mm("steerer_length_above", "Steerer length above head tube", 30, 0, 300,
@@ -211,7 +211,7 @@ PARAMS: tuple[Param, ...] = (
     # FR-11: the rear dropout style.
     _choice("rear_dropout", "Rear dropout", "vertical_hanger", "Rear triangle", REAR_STYLES,
             ("Vertical, with derailleur hanger", "Vertical, no hanger",
-             "Track end, rear-facing", "Plate (simple block)")),
+             "Track end, rear-facing", "Plate (simple block)", "Not listed (cut to fit)")),
     # The rear tire is drawn only (FR-19): never refused, never in the STL.
     _mm("rear_tire_width", "Rear tire width", 60, 20, 130, "Rear triangle"),
     *_TUBES,

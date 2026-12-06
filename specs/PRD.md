@@ -192,8 +192,8 @@ Every number input in this section, lengths and angles alike, has step 0.01 (FR-
 | `fork_blade_spacing_crown` | 70 | 30-150 |
 | `steerer_length_above` | 30 | 0-300 |
 | `dropout_thickness` | 6 | 2-20 |
-| `rear_dropout` | `vertical_hanger` (FR-11; group Rear triangle; choices and their labels: `vertical_hanger` "Vertical, with derailleur hanger", `vertical` "Vertical, no hanger", `track` "Track end, rear-facing", `plate` "Plate (simple block)"; the choices and default **[U]**, the labels **[P]**) | - |
-| `front_dropout` | `vertical` (FR-11; group Front end; choices and their labels: `vertical` "Vertical fork end", `plate` "Plate (simple block)"; the choices and default **[U]**, the labels **[P]**) | - |
+| `rear_dropout` | `vertical_hanger` (FR-11; group Rear triangle; choices and their labels: `vertical_hanger` "Vertical, with derailleur hanger", `vertical` "Vertical, no hanger", `track` "Track end, rear-facing", `plate` "Plate (simple block)", `cut_to_fit` "Not listed (cut to fit)"; the choices and default **[U]**, the labels **[P]**) | - |
+| `front_dropout` | `vertical` (FR-11; group Front end; choices and their labels: `vertical` "Vertical fork end", `plate` "Plate (simple block)", `cut_to_fit` "Not listed (cut to fit)"; the choices and default **[U]**, the labels **[P]**) | - |
 
 Tube tapers **[P]** (`sabcad/tapers.py`; group Tapers). Each of the eight tubes (top tube,
 down tube, seat tube, chainstay, seat stay, fork blade, steerer, head tube) can taper at one
@@ -212,7 +212,7 @@ end"; `fork_blade` dropout "Dropout end", crown "Crown end"; `steerer` crown "Cr
 "Top end"; `head_tube` bottom "Bottom end", top "Top end". Each choice is the node at that end of the tube (`Tube.taper_node`).
 The profile: s is the distance along the tube from its tapered end, where the tube physically
 ends: for a stay or blade tapering at its dropout end, its tang end (`dropouts.tube_end`,
-`Tube.taper_offset` from the node), unless its dropout style is `plate`, when it ends at its node;
+`Tube.taper_offset` from the node), unless its dropout style has no tang (`plate`, `cut_to_fit`), when it ends at its node;
 otherwise the end node. The outside diameter is
 `taper_od + (od - taper_od) s / taper_length` for 0 <= s <= `taper_length`, and `od` beyond;
 the bore is that less twice the wall. A tube is straight when `taper_length` is 0 or
@@ -404,7 +404,7 @@ IDs are stable; every test names the requirement it covers.
     (ss_top_style, ss_wrap_radius, the inputs that place the stay and its bends)." (equal
     is allowed); and, with no bend, a join that starts within the dropout's tang distance + 1
     mm of the dropout node, as for a bent stay's first arc (FR-11), naming `rear_dropout`
-    first; a `plate` dropout has no tang;
+    first; a `plate` or `cut_to_fit` dropout has no tang;
   - a stay that meets the ring head on: the turn from the stay's direction into the ring's
     tangent within 1e-6 rad of 180°, "The wrap's join does not fit: the stay meets the ring head
     on (...)". An internal guard, never reached by a frame with its dropouts behind the seat
@@ -435,7 +435,7 @@ IDs are stable; every test names the requirement it covers.
   physical length from its tapered end to its far node, "The {tube} taper is L mm long, longer
   than the {tube} itself (P mm) (<t>_taper_length)." (a taper as long as the tube is allowed;
   a straight tube, one with a taper length of 0 or `<t>_taper_od` equal to `<t>_od`, is never
-  refused; a stay or blade stops at its tang, or at its node when its dropout is a `plate`).
+  refused; a stay or blade stops at its tang, or at its node when its dropout is a `plate` or `cut_to_fit`).
   And **[P]**, for a bent chainstay, seat stay or fork blade (5.2), each problem naming the
   inputs of the bends at fault (a point with offset 0 is absent and never refused), the tube's
   texts in the same words for each:
@@ -486,7 +486,7 @@ IDs are stable; every test names the requirement it covers.
   A refused design has no drawings and no STL, as with every refusal. A blade that tapers
   smaller at the crown has sockets wider than its end (W, FR-10), which the refusal does not
   see; the warning below does.
-  And, with a dropout style other than `plate` (FR-11), these rules (the bend rule only for a bent tube), each problem naming the
+  And, with a dropout style that has a tang (not `plate`, not `cut_to_fit`; FR-11), these rules (the bend rule only for a bent tube), each problem naming the
   style input first and worded in one place **[P]**:
   - A rear stay or fork blade whose center-line length is at most its tang distance + 1 mm
     (absurd frames only), naming the inputs that set that length, as the seat stay rules do:
@@ -499,7 +499,7 @@ IDs are stable; every test names the requirement it covers.
     dropout's D mm tang needs more than D+1 mm ({rear|front}_dropout,
     {t}_bend{k}_pos, {t}_bend{k}_radius, {t}_bend{k}_offset)." k is the bend nearest the
     dropout. Checked only for a tube neither of the two other rules refused: one problem per
-    tube pair, in the order F1, F2, this one. A `plate` dropout has no tang, so no such rule **[P]**.
+    tube pair, in the order F1, F2, this one. A `plate` or `cut_to_fit` dropout has no tang, so no such rule (nor F1 or F2) **[P]**.
   - An axle slot that runs into a stay or blade: in the side plane, the slot's center segment
     comes within half the slot width + 1.5 mm of a tang circle or of a tube's band (OD wide,
     from its tube end to its far node): "The {rear|front} dropout's axle slot runs into the
@@ -511,7 +511,8 @@ IDs are stable; every test names the requirement it covers.
   - The band the slot is measured against follows the tube's profile (FR-11) **[P]**.
   - Not rules: the slot against the hanger (both are constants), and a stay over the hanger
     eye (the hole is cut last). FR-5's rule that a stay end lies within its plate is
-    unchanged. The dropouts add no warning: a plate too thick for its stay to hide shows in
+    unchanged and applies to every style, `cut_to_fit` too (`dropout_thickness` still describes the
+    builder's dropout, and O.L.D. its inside spacing). The dropouts add no warning: a plate too thick for its stay to hide shows in
     3D, unwarned, as the shapes are visualization-grade (FR-11).
   Not invalid, but warned **[U]**: a chainstay that overhangs the BB shell. Some designs
   want the overhang, so the design still builds. This holds even when a chainstay's whole
@@ -640,7 +641,10 @@ IDs are stable; every test names the requirement it covers.
   Dropout styles **[U]** / **[P]**:
   - Styles **[U]**: at the rear `vertical_hanger` (the default), `vertical`, or `track`, a
     rear-facing slot with the solved axle at mid-travel; at the front `vertical` (the
-    default); and `plate`, the plate above, unchanged, at both ends. Each end's style is a
+    default); `plate`, the plate above, unchanged, at both ends; and `cut_to_fit`, "Not listed
+    (cut to fit)", at both ends, for a dropout the library does not hold **[U]**: the stays (rear) or
+    fork blades (front) run to the axle as `plate`'s do, with no tang, and no dropout is
+    drawn or built at that end; pages 2 and 3 carry a note (FR-20) **[P]**. Each end's style is a
     choice input (5.2). Thru-axle, UDH, the horizontal road dropout and a rear-facing front
     end are a later piece (section 8).
   - A bent stay or blade (5.2) stops at its dropout node + the tang distance (chainstay 35 mm,
@@ -697,7 +701,7 @@ IDs are stable; every test names the requirement it covers.
   - The hanger lobe and its eye are on the right plate only (−y, the drive side) **[P]**.
   - One module (`sabcad.dropouts`) defines the shape, as convex pieces, for page 3 and the
     3D model; the same pieces build both, with no `hull()` **[P]**. The chainstay view of page 2
-    keeps its 40 mm plate as a symbol for every style (FR-19a) **[U]**.
+    keeps its 40 mm plate as a symbol for every style, `cut_to_fit` too (FR-19a) **[U]**.
 - 3D conventions **[P]**: tubes are cylinders on their center lines; a tapered tube (5.2) is
   a cone from its `taper_od` at its tapered end over its `taper_length`, then a cylinder of
   its `od`, joined, and its bore is the same shape at 2 wall less (a bore running 1 mm past
@@ -727,9 +731,10 @@ IDs are stable; every test names the requirement it covers.
   - The 3D mesh (48 facets round) puts a stay's tip within about 0.35 mm of the exact length
     to tip when its whole end lies inside the tube (measured: 0.07 mm short to 0.32 mm
     past). The PDF's length to tip is exact **[P]**.
-  - Stay and blade ends at the dropouts: with a style other than `plate` (FR-11), each rear stay and fork blade runs from
+  - Stay and blade ends at the dropouts: with a style that has a tang (FR-11), each rear stay and fork blade runs from
     its other node to its tube end, where it ends square with its bore open, over the tang
-    **[U]** / **[P]**. With `plate` it runs to its node, as today. Its other end (miter, cap,
+    **[U]** / **[P]**. With `plate` or `cut_to_fit` it runs to its node, square, as today; and a `cut_to_fit` end has no
+    dropout part (no `dropout_<end>_l` or `_r`) **[U]**. Its other end (miter, cap,
     crown) is unchanged, and no center line or number changes **[U]**. For a bent stay or
     blade (5.2) the end features follow the end leg at each end: the tube end at the tang, the
     cap or butt plane, and the half of the tube a miter cuts (the BB shell); a blade's top end is cut by the socket floor plane, square to the steering axis, whatever its end leg **[P]**.
@@ -753,7 +758,7 @@ IDs are stable; every test names the requirement it covers.
     whole wrap, from the left dropout end through the left join, the ring and the right join
     to the right dropout end, hollow, built once (the part is the left stay's, and there is no
     right one). Each end is a dropout end as any stay's: the tube ends square to its end leg at
-    its tang, bore open, or at its node with `plate`; there is no top, so no cap, butt cut or
+    its tang, bore open, or at its node with `plate` or `cut_to_fit`; there is no top, so no cap, butt cut or
     miter. Each side tapers from its own dropout end, the profile measured along the developed
     length from the nearer end, so the ring is at the large diameter. The volume is the shell
     area times the developed length less the two tangs (the tapers by their frusta), within
@@ -951,7 +956,9 @@ IDs are stable; every test names the requirement it covers.
   the tang distance along the end leg) with a closing line across it, as wide as the tube is
   there, its edges tapering into it as the profile says (a bent tube's edges, parallel to its
   legs and concentric round its arcs, as before); for `plate` it ends square at the node, the
-  plate's own definition. A wrap-around's two tangs are the same, at each end of the one tube.
+  plate's own definition, and the same for `cut_to_fit`, which draws no dropout at all (no
+  `OutlineDropoutRear` or `OutlineDropoutFront` group for that end, absent, not empty) **[U]**. A
+  wrap-around's two tangs are the same, at each end of the one tube.
   The far ends are as before (the crown's outline is the blade's far end). The center lines
   still run node to node, to the axle, as geometry; the axle marks, every dimension's value and
   the cut list (whose cut length already runs to the tang) are unchanged. The dropouts and the
@@ -1029,7 +1036,7 @@ IDs are stable; every test names the requirement it covers.
   the tapered profile (FR-21); in the true-length seat stay the cap is drawn at the top end's
   diameter. In the dropout side view a stay hides the plate's outline under its profile
   band, which is concave for a flared stay, so it hides in two convex parts **[P]**. The true-length views' stays begin square at their tangs
-  (at the node for `plate`), as in every drawing (FR-18) **[P]**.
+  (at the node for `plate` and `cut_to_fit`), as in every drawing (FR-18) **[P]**.
   The dropout side view **[U]** / **[P]**:
   - The first view on page 3, left of the true-length views: the drive-side rear dropout at 1:1,
     in true shape. Model (x, z) maps to drawing (x, y) as on page 2: front to the right, seen
@@ -1038,12 +1045,13 @@ IDs are stable; every test names the requirement it covers.
     mark, each stay's projected center line from the axle to 80 mm out **[P]**, and each
     stay's edges from its tube end (square) to that reach (open). The plate's outline is
     hidden inside a stay's band, as the stay is nearer the viewer. `plate` shows its
-    rectangle, with the stays from the node **[U]**.
+    rectangle, with the stays from the node **[U]**; `cut_to_fit` shows no outline (no
+    `OutlineDropoutSide` group), with the stays from the node **[U]**.
   - One dimension, θ: the angle between the chainstay and seat stay center lines at the axle,
     in the side plane, its arc at about 60 mm **[P]**, its label horizontal with no prefix
     ("65.9°" at the defaults, "58.3°" Hellenic). It is the angle a builder matches when
     choosing a real dropout. No constant of FR-11 is dimensioned **[U]**.
-  - The true-length views draw their stay from its tang (the node for `plate`) with a closing
+  - The true-length views draw their stay from its tang (the node for `plate` and `cut_to_fit`) with a closing
     line across, the center line, the axle mark, the dimensions and the length of the stay
     unchanged: the length is center to center, to the node. A bent stay's developed strip begins
     at its tang too; a wrap-around's, from one dropout to the other, ends at the other's tang as
@@ -1115,7 +1123,7 @@ IDs are stable; every test names the requirement it covers.
   - **Content.** Both stays' center lines and edges at the outside diameter, following the taper
     profile (FR-21). A bent stay is its projection: its center line and edges as the curve
     seen in the plane. A wrap-around seat stay is drawn whole, ring included. Each stay's outline ends
-    square at its tang, or at the node for `plate`, with a closing line across (FR-18); a
+    square at its tang, or at the node for `plate` and `cut_to_fit`, with a closing line across (FR-18); a
     wrap-around's, from one dropout to the other, ends at both. There is no seat tube, top tube
     or cap detail. The chainstay view also draws
     the BB shell (a rectangle, `bb_shell_width` along y by `bb_shell_od` across the stays) and
@@ -1160,8 +1168,12 @@ IDs are stable; every test names the requirement it covers.
   `Sketch-A-Bike CAD 0.1.0`) on every page, on one row; the block has the same number of rows
   and the same height as before. The PDF document info carries `Sketch-A-Bike CAD` as Creator
   and Producer. **[P]**
-  There is no note row: the stay outlines end at their dropouts, so no note about the axle is
-  needed. **[P]**
+  There is no note row unless a dropout style is `cut_to_fit` (FR-11), when pages 2 and 3, and
+  only they, carry a note row for each such end under the warnings, plain text wrapped like a
+  warning, the rear's first **[P]**: for the rear "Stays are drawn center to center to the axle;
+  cut them to fit the dropout.", for the front "Fork blades are drawn to the axle; cut them to
+  fit the dropout." The title block gets the rows only then (`sabcad.dropouts.cut_notes`), so
+  every other design's pages are as they were. **[P]**
 - FR-21. Page layout is deterministic **[P]**:
   - tube outlines on every page follow each tube's taper (5.2): each edge is a polyline through the profile's bends (none where the diameter is constant, and no zero-length segment when the taper ends at the tube's end or its end diameter equals its diameter) **[P]**;
   - margin 15 mm on all sides; title block band 50 mm high along the bottom, full width; its frame is 45 mm high, leaving the band's top 5 mm empty so drawings never touch the frame **[P]**. 50 mm is the minimum: the band grows by one row for each extra number row (the number columns grow downward, never adding a column) for each warning row (FR-5), and on page 1 (fixed A4) the drawing area shrinks to match, which can change the overview scale **[U]**. With the PRD defaults page 1 is at 1:8 (derived) **[P]**; the page widens if a narrow drawing would leave the title block too little room **[P]**;
@@ -1185,7 +1197,7 @@ IDs are stable; every test names the requirement it covers.
   seat stay (Qty 2), fork blade (Qty 2) and steerer, the left and right sharing a row (a
   wrap-around seat stay, FR-5a, is one tube: ONE row "Seat stay wrap", Qty 1, in place of the
   seat stays' row, its C-C the whole wrap's developed length, its cut length that less a tang
-  at each end, End A and End B both `square at tang` (`square` with `plate`), no twist, and
+  at each end, End A and End B both `square at tang` (`square` with `plate` or `cut_to_fit`), no twist, and
   its Bends the join, the ring and the other join, after any seat stay bend, as the bend
   table's; a taper reads `<end> over <length> mm (both ends)`), and these
   columns, in order:

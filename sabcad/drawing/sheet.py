@@ -3,7 +3,10 @@
 
 """The layout sheet PDF (FR-17): page 1 the overview (the side elevation fitted to
 A4 at 1:N), page 2 the side elevation at 1:1 with the stays drawn along themselves, page 3 the
-rear triangle's details at 1:1, page 4 the cut list (FR-35)."""
+rear triangle's details at 1:1, page 4 the cut list (FR-35). Pages 2 and 3 carry a note in
+the title block for each end whose dropout is `cut_to_fit` (FR-20), and no other page does."""
+
+from dataclasses import replace
 
 from sabcad import __version__
 from sabcad.cutlist import HEADER, cells, cut_list
@@ -12,6 +15,7 @@ from sabcad.drawing.bends import bend_table_view
 from sabcad.drawing.compose import page2_view, page3_views
 from sabcad.drawing.rear import second_row
 from sabcad.drawing.side import side_view
+from sabcad.dropouts import cut_notes
 from sabcad.model import Frame
 from sabcad.pdf.page import TitleBlock, cutlist_page, layout_page, overview_page
 from sabcad.pdf.writer import render_pdf
@@ -101,10 +105,11 @@ def make_pdf(frame: Frame, values: dict, today: str) -> bytes:
         return side_view(frame, bb_shell_od=values["bb_shell_od"], text_size=text_size,
                          tire=values, dropouts=values)
 
-    side_page = layout_page([page2_view(frame, values)], title)
+    noted = replace(title, notes=cut_notes(values))  # pages 2 and 3 only (FR-20); a copy
+    side_page = layout_page([page2_view(frame, values)], noted)
     table = bend_table_view(frame)  # sheet furniture: the PDF has it, the web page does not
     rear_page = layout_page([*page3_views(frame, values), *([table] if table else [])],
-                            title, second_row(frame))
+                            noted, second_row(frame))
     rows = [[c.replace("→", CUTLIST_ARROW) for c in cells(row)] for row in cut_list(frame, values)]
     cutlist = cutlist_page(list(HEADER), rows, CUTLIST_NUMBERS, CUTLIST_NOTE, title)
     return render_pdf([overview_page(side_at, title), side_page, rear_page, cutlist])

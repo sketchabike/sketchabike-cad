@@ -22,10 +22,15 @@ from .curves import leg_direction
 from .model import Frame, Vec3
 
 # The dropout style inputs' choices, in form order (PRD 5.2, FR-11). Each end's default is
-# its first style; `plate` is the plate below, unchanged.
-REAR_STYLES = ("vertical_hanger", "vertical", "track", "plate")
-FRONT_STYLES = ("vertical", "plate")
+# its first style; `plate` is the plate below, unchanged. `cut_to_fit` is a dropout the library
+# does not hold: the tubes run to the axle as for `plate`, and no dropout is drawn or built.
+CUT_TO_FIT = "cut_to_fit"
+REAR_STYLES = ("vertical_hanger", "vertical", "track", "plate", CUT_TO_FIT)
+FRONT_STYLES = ("vertical", "plate", CUT_TO_FIT)
 PLATE = "plate"
+CUT_NOTES = {"rear": "Stays are drawn center to center to the axle; cut them to fit the "
+                     "dropout.",
+             "front": "Fork blades are drawn to the axle; cut them to fit the dropout."}
 
 PLATE_LENGTH = 40.0  # mm along x
 PLATE_HEIGHT = 30.0  # mm along z
@@ -143,10 +148,23 @@ def tang_length(frame: Frame, tube: str) -> float:
     return math.dist(frame.nodes[_tube(frame, tube).end], tube_end(frame, tube))
 
 
+def has_tang(style: str) -> bool:
+    """Whether a dropout style gives its stays or blades a tang: every library style does;
+    `plate` and `cut_to_fit` end them at the node (PRD FR-11)."""
+    return style not in (PLATE, CUT_TO_FIT)
+
+
+def cut_notes(values: dict) -> tuple[str, ...]:
+    """The notes for pages 2 and 3 (PRD FR-20): one for each end whose style is `cut_to_fit`,
+    the rear's first. `()` when there is none."""
+    return tuple(note for end, note in CUT_NOTES.items()
+                 if values[f"{end}_dropout"] == CUT_TO_FIT)
+
+
 def end_length(frame: Frame, tube: str, style: str) -> float:
     """How far from its dropout node the outline of the stay or blade `tube` ends in a
-    drawing (PRD FR-18, FR-19): at its tang, or at the node itself for the `plate` style."""
-    return 0.0 if style == PLATE else tang_length(frame, tube)
+    drawing (PRD FR-18, FR-19): at its tang, or at the node itself for a style with no tang."""
+    return tang_length(frame, tube) if has_tang(style) else 0.0
 
 
 def hidden_limit(od: float, offset: float, thickness: float, k: float) -> float:

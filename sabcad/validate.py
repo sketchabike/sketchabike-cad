@@ -11,7 +11,7 @@ from sabcad.bb_joint import INSET_PARAMS
 from sabcad.convex import point_segment_distance, segment_polygon_distance
 from sabcad.dropouts import (
     DROPOUT_STYLES,
-    PLATE,
+    has_tang,
     TANG_DISTANCE,
     plate_faces,
     slot_segment,
@@ -532,7 +532,7 @@ def _wrap_problems(values: dict, frame: Frame) -> list[Problem]:
     fit = wrap_length_inputs(values)
 
     tang = TANG_DISTANCE["seat_stay"]
-    if values["rear_dropout"] != PLATE and not active(values, "seat_stay"):
+    if has_tang(values["rear_dropout"]) and not active(values, "seat_stay"):
         start = geo.path.pieces[0].length  # the join is the first arc
         if too_short_for_tang(start, tang):
             names = ("rear_dropout", *fit)
@@ -766,7 +766,7 @@ def _tang_too_long(values: dict, frame: Frame, tube: str) -> Problem | None:
 def slot_clearance(values: dict, frame: Frame, tube: str) -> float:
     """How far the dropout's slot center line is from the tube's tang disc and its band from
     the tang on, in the side plane (mm); `tube` is "chainstay", "seat_stay" or "fork_blade",
-    and the end's style is not `plate`."""
+    and the end's style has a tang (`dropouts.has_tang`)."""
     end, style_input, _, _ = _DROPOUT_TUBES[tube]
     a, b = slot_segment(end, values[style_input], frame)
     disc = tang_circle(frame, f"{tube}_l", old=values[f"{end}_old"],
@@ -819,11 +819,12 @@ def _tang_on_an_arc(values: dict, frame: Frame, tube: str) -> Problem | None:
 
 def dropout_problems(values: dict, frame: Frame) -> list[Problem]:
     """The dropout refusals (FR-5), for the left side (the right mirrors it) and the ends
-    whose style is not `plate`: F1 for each tube too short for its tang, then F2, in the same
-    order, for each tube F1 did not refuse, then F3 (a bend that puts the tang on an arc) for each tube neither refused. One problem per
+    whose style has a tang (`dropouts.has_tang`: not `plate`, not `cut_to_fit`): F1 for each
+    tube too short for its tang, then F2, in the same order, for each tube F1 did not refuse,
+    then F3 (a bend that puts the tang on an arc) for each tube neither refused. One problem per
     tube pair."""
     tubes = [t for t, (_, style_input, _, _) in _DROPOUT_TUBES.items()
-             if values[style_input] != PLATE]
+             if has_tang(values[style_input])]
     f1 = {t: _tang_too_long(values, frame, t) for t in tubes}
     f2 = {t: _slot_runs_into(values, frame, t) for t in tubes if not f1[t]}
     f3 = {t: _tang_on_an_arc(values, frame, t) for t in tubes if not (f1[t] or f2.get(t))}
