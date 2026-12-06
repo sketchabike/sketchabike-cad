@@ -210,6 +210,26 @@ def test_v4_file_migrates_straight(layout):
     assert saved["values"] == loaded
 
 
+def test_v4_file_with_typed_text_for_an_outside_diameter():
+    """FR-13: the end diameter of a migrated tube is its stored outside diameter as stored,
+    a number or not, as the page's upgrade of an autosave does: a version-4 file whose
+    `chainstay_od` is "23.5x" gets `chainstay_taper_od` "23.5x", and the checks then report
+    both as not a finite number (not the taper end diameter as missing)."""
+    v4 = {k: v for k, v in straight_defaults().items()
+          if "_taper_" not in k and "_bend" not in k and k not in ("ss_wrap_radius", "rear_tire_width")}
+    v4["chainstay_od"] = "23.5x"
+    assert design_io._migrate_v4(v4)["chainstay_taper_od"] == "23.5x"
+    with pytest.raises(design_io.DesignError) as info:
+        design_io.from_json(json.dumps({"format_version": 4, "values": v4}))
+    problems = info.value.problems
+    assert any(p.startswith("chainstay_od:") and "finite number" in p for p in problems)
+    assert any(p.startswith("chainstay_taper_od:") and "finite number" in p for p in problems)
+    assert not any("missing" in p for p in problems)
+    # A tube whose outside diameter is absent gets no end diameter: from_json reports it.
+    no_od = {k: v for k, v in v4.items() if k != "seat_stay_od"}
+    assert "seat_stay_taper_od" not in design_io._migrate_v4(no_od)
+
+
 def test_v4_file_with_taper_keys_is_refused():
     """FR-13: a version-4 file cannot carry the keys version 5 added."""
     v4 = {k: v for k, v in straight_defaults().items()

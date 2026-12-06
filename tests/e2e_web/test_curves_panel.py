@@ -26,6 +26,7 @@ from test_files import load, shown
 from test_form import core_side_svg, dom_items, svg_items
 from straight import STRAIGHT_CURVES as FROZEN_CURVES
 
+from sabcad import design_io
 from sabcad.design_io import from_json, to_json
 from sabcad.params import PARAMS, defaults
 
@@ -305,6 +306,24 @@ def test_old_autosave_is_upgraded(page, site, version):
     wait_ready(page)
     wait_text(page, "#numbers", core_text(migrated))
     side_is(page, migrated)
+
+
+def test_old_autosave_with_typed_text_is_upgraded_as_the_core_migrates(page, site):
+    """FR-31, FR-13: a format-4 autosave whose chainstay outside diameter is typed text
+    ("23.5x") is restored, not dropped: the outside diameter and the taper end diameter boxes
+    both show "23.5x", and the form's values and the stored ones equal the core's migration
+    of the same values (the migrations: the end diameter is the stored outside diameter, as
+    stored; `from_json` then refuses the file, which the page does by its checks)."""
+    old = _old_values(4, chainstay_od="23.5x")
+    migrated = design_io._migrate_v7(design_io._migrate_v6(design_io._migrate_v5(
+        design_io._migrate_v4(old))))
+    assert migrated["chainstay_od"] == migrated["chainstay_taper_od"] == "23.5x"
+    _seed(page, site, old)
+    expect(page.get_by_text("Saved values were unreadable")).to_be_hidden()
+    now = shown(page)
+    assert now["chainstay_od"] == now["chainstay_taper_od"] == "23.5x"
+    assert now == _as_shown(migrated)
+    assert json.loads(page.evaluate("() => localStorage.getItem('sabcad.values')")) == migrated
 
 
 @pytest.mark.parametrize("version", [7, 6, 5, 4])

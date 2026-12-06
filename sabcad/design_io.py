@@ -74,18 +74,20 @@ def _check_values(values) -> list[str]:
 
 def _migrate_v4(values):
     """A version-4 file's values as version 5: every tube straight, that is, the tapered end
-    that tube had when format 5 was current (MIGRATION_FILLS[5]), its own outside diameter at the end and a taper length of 0 (FR-13). A key
+    that tube had when format 5 was current (MIGRATION_FILLS[5]), its outside diameter as stored
+    (a number or not, as the page's upgrade of an autosave copies it) at the end and a taper
+    length of 0 (FR-13). A tube with no outside diameter gets no end diameter. A key
     version 5 added is left as it is: from_json reports it. Anything else wrong is
     _check_values' to report."""
     if not isinstance(values, dict):
         return values
     migrated = dict(values)
     filled = dict(MIGRATION_FILLS[5])
-    # the end diameter is the tube's own, not a frozen fill; the tubes are the frozen table's
+    # the end diameter is the tube's stored outside diameter, whatever it is (_check_values
+    # reports a value that is not a number); the tubes are the frozen table's
     for tube in [n.removesuffix("_taper_end") for n in filled if n.endswith("_taper_end")]:
-        od = values.get(f"{tube}_od")
-        if _finite_number(od):
-            filled[f"{tube}_taper_od"] = od
+        if f"{tube}_od" in values:
+            filled[f"{tube}_taper_od"] = values[f"{tube}_od"]
     for name, value in filled.items():
         migrated.setdefault(name, value)
     return migrated
