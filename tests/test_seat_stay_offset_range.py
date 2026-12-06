@@ -313,6 +313,9 @@ def test_a_valid_wrap_at_any_join_radius_is_accepted(radius):
 @pytest.mark.parametrize("name", sorted(CASES))
 def test_existing_designs_are_byte_identical(name, tmp_path):
     """No format change: designs inside the old range (numbers text, the PDF's pages, the Side
-    SVG and the STL) keep the fingerprints recorded before the range grew."""
+    SVG and the STL) keep the fingerprints recorded before the range grew. The numbers and the
+    Side SVG (less the crown's outline group) are as first recorded; the PDF's and the STL's
+    were re-recorded for the flat crown (FR-10, FR-18), which adds the outline and changes the
+    crown and blade parts only (tests/test_crown.py)."""
     got = fingerprint_fresh(name, tmp_path)
     assert got == BASELINE[name]

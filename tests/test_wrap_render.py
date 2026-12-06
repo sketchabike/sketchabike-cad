@@ -25,7 +25,7 @@ from test_solids import _box, _volume
 
 from sabcad.cutlist import HEADER, cells, cut_list, cut_list_csv
 from sabcad.drawing.bends import bend_rows, bend_table_view
-from sabcad.drawing.primitives import text_box
+from sabcad.drawing.primitives import View, text_box
 from sabcad.drawing.rear import rear_views
 from sabcad.drawing.sheet import make_pdf, title_numbers
 from sabcad.drawing.side import side_view
@@ -243,12 +243,16 @@ def _fresh_stl_digest(changes: dict) -> str:
 def test_capped_and_butted_outputs_unchanged(name):
     """FR-5 straight invariance: with no wrap, the STL's facets, the side and rear views' SVG
     and the cut list's CSV are what they were before the wrap (recorded at the commit before
-    it)."""
+    it). The STL digests were re-recorded for the flat crown (FR-10), which changes the crown
+    and the blades only (tests/test_crown.py); the side SVG is compared without its crown."""
     values = dict(straight_defaults(), **CAPPED_DESIGNS[name])
     frame = solve(values)
     want = CAPPED[name]
     assert _fresh_stl_digest(CAPPED_DESIGNS[name]) == want["stl"]
-    views = [side_view(frame, bb_shell_od=values["bb_shell_od"]), *rear_views(
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"])
+    # The flat crown (FR-18) added the side view's OutlineCrown group, and nothing else.
+    side = View(side.name, [i for i in side.items if getattr(i, "tag", "") != "OutlineCrown"])
+    views = [side, *rear_views(
         frame, rear_old=values["rear_old"], dropout_thickness=values["dropout_thickness"],
         ss_top_style=values["ss_top_style"], ss_cap_angle=values["ss_cap_angle"],
         rear_dropout=values["rear_dropout"])]

@@ -44,20 +44,22 @@ def stl_digest(data: bytes) -> str:
     return hashlib.sha256(b"\n".join(sorted(facets))).hexdigest()
 
 
+# Re-recorded for the flat crown (FR-10), which changes the crown and the blades only
+# (tests/test_crown.py: every other part is facet for facet as before).
 # `stl_digest` of designs with no bend, at a seat stay offset of 25 (then the default). The
 # first recording was the byte SHA-256 taken at bd3dd3a, before the sweep; these are the same
 # STLs (a fresh process gives the same bytes), in the order-free form.
 STRAIGHT_STL_SHA256 = {
-    "default": ("1167bff5065d49a444c531db7e1936432af1ba7fb06bb94b5d9f2fc8fb131a50", {}),
-    "straight_stays": ("d2b5cc3ff55beb33841e27be8518696a8c8eaf295e85b55cd4e7f042ec1a1f37",
+    "default": ("d9dff718a5c2bd44708be89ff2298d23cefc359671a92fc26c63bc80ab8b69d1", {}),
+    "straight_stays": ("3672a457d9f3ade82131af31ae7243763da131076162898702f96771695ff14b",
                        STRAIGHT_STAYS),
-    "capped": ("d14672a48046d5fe9c2df1e7d5c5f13ae75a7d30d87cc58ea79786bab3a581f1",
+    "capped": ("4d8f8623f0914dd70f47e2f8099817e3fc06360a7b974c6a952e8925092ea670",
                dict(ss_top_style="capped", ss_cap_angle=20.0)),
-    "butted": ("be4989c01bca4c370396e259c64f0e745bb3873680975abc3656b45e64696f38",
+    "butted": ("c0837e74168a79e3a28faa75df060dae15f7c920144c199e6b6ab993badad66d",
                dict(ss_top_style="butted", ss_cap_angle=25.0, ss_overlap=4.0)),
-    "track_plate": ("b4dfe7921f4cfd31c0c81e6955c86c10fbd3f4bdd00ed476dc85adeefcfcc0a9",
+    "track_plate": ("6c960f2392ed2abe14af2cf0d7eed4a655e464760c367097f27a953f6dd7109f",
                     dict(rear_dropout="track", front_dropout="plate")),
-    "hellenic": ("d6b52b7f708effe68d5cc0ab3fcdee67a6dfd46f679380a7d8579fdfe8fce915",
+    "hellenic": ("554c1cc891c2cfb71a37359e09a044cfa50c661ad260256c53aec1472ddf7933",
                  dict(layout="hellenic")),
 }
 

@@ -54,8 +54,10 @@ from sabcad.drawing.primitives import (
     item_points,
     text_box,
 )
+from sabcad.crown import CROWN_HEIGHT, CROWN_WALL
 from sabcad.curves import path_of, polyline
 from sabcad.model import Frame
+from sabcad.tapers import od_at_node
 from sabcad.tire import tire_side
 from sabcad.wrap import half_path
 
@@ -508,6 +510,19 @@ def _outline(body: _Body, start=None, end=None, caps: tuple[bool, bool] = (False
     return items
 
 
+def _crown_outline(frame: Frame, race: Point, axis_up: Point) -> Polyline:
+    """The fork crown (PRD 6.3) seen from the side: a rectangle CROWN_HEIGHT along the steering
+    axis down from the crown race, and the blade's OD at its crown end plus twice CROWN_WALL
+    across it, centered on the axis."""
+    blade = next(t for t in frame.tubes if t.name == "fork_blade_l")
+    half = (od_at_node(frame, blade, blade.start) + 2 * CROWN_WALL) / 2
+    across = (axis_up[1], -axis_up[0])
+    top = [(race[0] + s * half * across[0], race[1] + s * half * across[1]) for s in (-1, 1)]
+    bottom = [(x - CROWN_HEIGHT * axis_up[0], y - CROWN_HEIGHT * axis_up[1])
+              for x, y in reversed(top)]
+    return Polyline(top + bottom, "outline", closed=True)
+
+
 def _deg_from_back(p_from: Point, p_to: Point) -> float:
     """Angle above horizontal of the line p_from -> p_to that rises to the rear."""
     return math.degrees(math.atan2(p_to[1] - p_from[1], -(p_to[0] - p_from[0])))
@@ -573,6 +588,7 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
                else _outline(ss, start=stay_on)),
         Marked("OutlineForkBlade", _outline(fb, caps=(True, False))),
     ]
+    items.append(Marked("OutlineCrown", [_crown_outline(frame, n["crown_race"], axis_up)]))
     if shell:
         items.append(Marked("OutlineBbShell", [Circle(*shell, "outline")]))
     steerer = tubes["steerer"]

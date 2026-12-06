@@ -32,9 +32,11 @@ FACET = math.sin(2 * math.pi / FN) * FN / (2 * math.pi)  # 48-gon area / circle 
 ROUND = 0.005  # a faceted round section is within 0.5 % of the true circle's area
 
 # The default (straight) design's STL, measured before tubes followed their tapers:
-# the volume (mm^3, from the STL) and the triangle count.
-DEFAULT_STL_VOLUME = 451411.4104045052
-DEFAULT_STL_TRIANGLES = 8818
+# the volume (mm^3, from the STL) and the triangle count. Re-recorded for the flat crown
+# (FR-10), which changes the crown and the blades only (tests/test_crown.py: every other part
+# is facet for facet as before).
+DEFAULT_STL_VOLUME = 432218.4181458466
+DEFAULT_STL_TRIANGLES = 8978
 
 
 def _frustum(h, d1, d2):
@@ -222,14 +224,5 @@ def test_every_tube_tapers_and_builds():
             assert _volume(frame_solid(frame, base)) > 0
 
 
-def test_crown_follows_blade_od_at_crown_end():
-    """The crown is as wide as the blade spacing plus the blade's OD at the crown end."""
-    values = dict(straight_defaults(), fork_blade_taper_end="crown", fork_blade_taper_od=30.0,
-                  fork_blade_taper_length=100.0)
-    frame = solve(values)
-    wide = part_solids(frame, values)["crown"]
-    spacing = frame.nodes["fork_crown_l"][1] - frame.nodes["fork_crown_r"][1]
-    _, size = _box(wide)
-    hta = math.radians(values["head_angle"])
-    assert size[1] == pytest.approx(spacing + 30.0, abs=1e-6)
-    assert size[0] == pytest.approx(30 * math.sin(hta) + 20 * math.cos(hta), abs=0.01)
+# The crown follows the blade's OD at its crown end: tests/test_crown.py ("blade tapered at
+# the crown").

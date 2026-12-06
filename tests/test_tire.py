@@ -363,6 +363,11 @@ BASE_DESIGNS = {
 }
 
 
+def _without_crown(items):
+    """`dump`ed items less the side view's crown outline group (FR-18), added after the baseline."""
+    return [it for it in items if not (it[0] == "Marked" and it[1] == "OutlineCrown")]
+
+
 def _without_ref(items):
     """`dump`ed items less those in the ref style (and the groups that held only those)."""
     out = []
@@ -420,7 +425,8 @@ def test_existing_drawings_differ_only_by_ref_items_and_a_rigid_shift(name):
     values = {**BASE_DESIGNS[name], "rear_tire_width": 60.0}
     frame, side, seat, chain = _views(values)
     base = BASELINE[name]
-    assert _without_ref(dump(side.items)) == base["side"]
+    # The flat crown (FR-18) added the side view's OutlineCrown group, and nothing else.
+    assert _without_crown(_without_ref(dump(side.items))) == base["side"]
     for view, key, pair in ((seat, "seat_stay_along", "seat_stay"),
                             (chain, "chainstay_along", "chainstay")):
         now, old = _without_ref(dump(view.items)), base[key]

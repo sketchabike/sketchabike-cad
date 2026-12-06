@@ -27,8 +27,10 @@ TODAY = "2026-12-01"
 PT = 72 / 25.4
 
 # SHA-256 of page 1's content stream for the straight defaults on TODAY: rendered before the switch,
-# and again when the overview gained the tire's arcs (the other pages' digests did not change).
-PAGE_1_DIGEST = "76ad8e38210351b275bd66cd8b98937b238cf9042b2dc45cfc0c60f1f2341d9f"
+# and again when the overview gained the tire's arcs (the other pages' digests did not change),
+# and again when it gained the fork crown's outline (FR-18; the overview's items are the
+# earlier ones and the outline, shown by tests/test_crown.py and the Side view's tests).
+PAGE_1_DIGEST = "f34a8ccccf74b5dbc7d2cf9d486a597babbf1f069283730ba71c426bcafb1ce8"
 # What only the plan drew: the BB shell outline, O.L.D., the chainstay spacing at the BB and the
 # seat stay spacing at the top.
 PLAN_TAGS = {"OutlineBbShell", "DimOld", "DimCsBb", "DimSsTop"}
@@ -49,7 +51,7 @@ def _tags(stream):
 def test_pdf_pages():
     """FR-17: four pages; page 1, the overview, is byte for byte what it was, on the design the
     digest was recorded on (the defaults with straight stays and blades), the tire's arcs
-    added."""
+    added, and the crown's outline."""
     values = straight_defaults()
     streams = pdf_tools.content_streams(make_pdf(solve(values), values, TODAY))
     assert len(streams) == 4

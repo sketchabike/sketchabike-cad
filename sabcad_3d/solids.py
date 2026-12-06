@@ -18,8 +18,7 @@ Parts (each a separate solid, unioned as they are):
   solid, the receiver's own shape on its axis (a cylinder, or a cone and cylinder when it
   tapers), lengthened by the cut tube's length at both ends so it clears the joint. The cut is kept to the tube's half at
   that end, so the lengthened receiver never removes material elsewhere on the tube. The
-  BB shell is a receiver along y through bb; the fork blades are cut by the crown box.
-  Bores stay open. Head tube, steerer and stay ends at the dropouts are not cut;
+  BB shell is a receiver along y through bb. Bores stay open. Head tube, steerer and stay ends at the dropouts are not cut;
 - seat stay tops (STAY_TOPS, FR-5a), by ss_top_style:
   - capped: the stay is cut by the cap plane through its top node, square to the stay
     turned by ss_cap_angle toward level (tube_solid). Its bore stops one wall thickness
@@ -32,8 +31,13 @@ Parts (each a separate solid, unioned as they are):
     is a dropout end as any stay's; there is no top, so no cap, butt cut or miter. Each side
     tapers from its own dropout end, so the ring is at the large diameter;
 - bb_shell: solid cylinder of bb_shell_od, bb_shell_width long along y, centered on bb;
-- crown: a box with its top face at the crown race, CROWN_HEIGHT down the steering axis,
-  CROWN_DEPTH across it in the side plane, and across y the blade spacing plus a blade OD;
+- crown (PRD 6.3): a flat bar, CROWN_HEIGHT along the steering axis with its top face at the
+  crown race. In plan it is a stadium: the blade centers' spacing long, with semicircular ends
+  of radius blade OD/2 + CROWN_WALL (the blade's OD at its crown end), centered on the blades.
+  It is bored through by the steerer's OD (at its crown end), and each blade enters a socket
+  bore of its crown-end OD along the blade's end leg, from the crown's bottom face up to the
+  socket floor, SOCKET_DEPTH above that face and square to the steering axis. The blade ends
+  at that floor (it is cut by its plane), not mitered into the crown;
 - dropout_rear_l/r, dropout_front_l/r: with the style "plate", axis-aligned plates
   PLATE_LENGTH (x) by dropout_thickness (y) by PLATE_HEIGHT (z), centered on the axle in x
   and z. With any other style, the plate of sabcad.dropouts' convex pieces minus its slot
@@ -50,6 +54,7 @@ from pathlib import Path
 
 from pythonscad import cube, cylinder, export, polygon, polyhedron
 
+from sabcad.crown import CROWN_HEIGHT, CROWN_WALL, SOCKET_DEPTH
 from sabcad.curves import path_of
 from sabcad.dropouts import (PLATE, PLATE_HEIGHT, PLATE_LENGTH, TANG_TUBES, Shape,
                                dropout_shape, plate_mid, shape_polygons, tube_end)
@@ -63,8 +68,6 @@ from sabcad.tube_shape import Path as CenterLine
 from sabcad_3d.stl import check_stl
 
 FN = 48  # facets per round section (divisible by 4: extents along the axes are exact)
-CROWN_HEIGHT = 20.0  # mm along the steering axis
-CROWN_DEPTH = 30.0  # mm across the steering axis, in the side (x, z) plane
 BORE_OVERRUN = 1.0  # mm the bore runs past each tube end, for a clean open end
 CUT_OVERRUN = 1.0  # mm a dropout cut-out runs past each face of the plate, for a clean cut
 CAP_OVERRUN = 1.0  # mm a capped tube runs past its cap plane before the plane cuts it
@@ -366,17 +369,58 @@ def tube_solid(start: Vec3, end: Vec3, od: float, wall: float,
     return _aim(body, start, end)
 
 
-def _crown(frame: Frame, values: dict):
+def _steering_up(frame: Frame) -> Vec3:
+    """The unit vector up the steering axis."""
     n = frame.nodes
     bottom, top = n["head_tube_bottom"], n["head_tube_top"]
     span = math.dist(bottom, top)
-    up = [(t - b) / span for b, t in zip(bottom, top)]
-    blade = next(t for t in frame.tubes if t.name == "fork_blade_l")
-    width = n["fork_crown_l"][1] - n["fork_crown_r"][1] + od_at_node(frame, blade, blade.start)
-    box = cube([CROWN_DEPTH, width, CROWN_HEIGHT], center=True)
+    return tuple((t - b) / span for b, t in zip(bottom, top))
+
+
+def _socket_floor(frame: Frame) -> Vec3:
+    """A point on the plane the blades end on, the bottom of the sockets: SOCKET_DEPTH up the
+    steering axis from the crown's bottom face, so CROWN_HEIGHT - SOCKET_DEPTH below the top
+    face at the crown race."""
+    drop = CROWN_HEIGHT - SOCKET_DEPTH
+    return tuple(c - u * drop for c, u in zip(frame.nodes["crown_race"], _steering_up(frame)))
+
+
+def _blade_leg(frame: Frame, blade) -> Vec3:
+    """The unit direction of the blade's end leg at the crown, pointing down the blade."""
+    n = frame.nodes
+    if blade.bends:
+        return tuple(-t for t in path_of(n, blade).end_tangent)
+    chord = [e - s for s, e in zip(n[blade.start], n[blade.end])]
+    length = math.sqrt(sum(c * c for c in chord))
+    return tuple(c / length for c in chord)
+
+
+def _crown(frame: Frame, values: dict):
+    """The crown (see the module doc): a stadium bar bored by the steerer and the two sockets."""
+    n = frame.nodes
+    up = _steering_up(frame)
+    blades = [t for t in frame.tubes if t.name in ("fork_blade_l", "fork_blade_r")]
+    steerer = next(t for t in frame.tubes if t.name == "steerer")
+    blade_od = od_at_node(frame, blades[0], blades[0].start)
+    spacing = n["fork_crown_l"][1] - n["fork_crown_r"][1]
+    radius = blade_od / 2 + CROWN_WALL
+    # Built along +z, top face at z = 0, then turned onto the steering axis and moved to the race.
+    ends = [cylinder(r=radius, h=CROWN_HEIGHT, fn=FN).translate([0, side * spacing / 2, 0])
+            for side in (-1, 1)]
+    bar = cube([2 * radius, spacing, CROWN_HEIGHT]).translate([-radius, -spacing / 2, 0])
+    bore = cylinder(d=od_at_node(frame, steerer, steerer.start), h=CROWN_HEIGHT + 2, fn=FN)
+    flat = (functools.reduce(operator.or_, ends) | bar) - bore.translate([0, 0, -1])
     tilt = math.degrees(math.atan2(up[0], up[2]))  # turn +z onto the steering axis
-    center = [c - u * CROWN_HEIGHT / 2 for c, u in zip(n["crown_race"], up)]
-    return box.rotate([0, tilt, 0]).translate(center)
+    crown = flat.translate([0, 0, -CROWN_HEIGHT]).rotate([0, tilt, 0]).translate(
+        list(n["crown_race"]))
+    # A socket is the blade's crown-end solid, from its floor down through the bottom face.
+    below = _half_space(_socket_floor(frame), up, 2 * (spacing + CROWN_HEIGHT + 2 * radius))
+    for blade in blades:
+        leg = _blade_leg(frame, blade)
+        start = n[blade.start]
+        end = tuple(s + CROWN_HEIGHT * 2 * c for s, c in zip(start, leg))
+        crown -= _rod(start, end, blade_od, beyond=CROWN_HEIGHT) & below
+    return crown
 
 
 Receiver = tuple[Vec3, Vec3, float, Taper | None]
@@ -452,11 +496,12 @@ def _tang_ends(frame: Frame, values: dict) -> dict[str, Vec3]:
 
 def part_solids(frame: Frame, values: dict) -> dict[str, object]:
     """One PythonSCAD solid per tube name plus bb_shell, crown and the four dropouts. Tube
-    ends are mitered to their receivers (MITERS), the fork blades to the crown; seat stay
+    ends are mitered to their receivers (MITERS), the fork blades end at the crown's socket floor; seat stay
     tops are capped or butted (STAY_TOPS)."""
     n = frame.nodes
     receivers = _receivers(frame, values)
     crown = _crown(frame, values)
+    floor = _socket_floor(frame)
     stay_cap_angle = _stay_cap_angle(values)
     tang_ends = _tang_ends(frame, values)
     parts = {}
@@ -481,8 +526,9 @@ def part_solids(frame: Frame, values: dict) -> dict[str, object]:
             reach = cap_reach(od_at_node(frame, t, t.start), cap_angle) \
                 if node == t.start and cap_angle is not None else 0.0
             solid -= _miter_cut(n[node], far, widest, receivers[receiver], reach)
-        if t.name.startswith("fork_blade"):
-            solid -= crown
+        if t.name.startswith("fork_blade"):  # ends at the sockets' floor
+            solid -= _half_space(floor, tuple(-u for u in _steering_up(frame)),
+                                 2 * (math.dist(n[t.start], built_end) + widest))
         parts[t.name] = solid
     parts["bb_shell"] = _rod(*receivers["bb_shell"][:3])
     parts["crown"] = crown

@@ -126,25 +126,6 @@ def test_dropout_plates(name):
     assert (low[1] + size[1] / 2) * sign > 0  # left plate at +y, right at -y
 
 
-def test_crown(hw1):
-    """FR-10: a simple crown at the crown race joins both blade tops: a box 20 mm along
-    the steering axis (top face at crown_race), 30 mm deep across it in the side plane,
-    and fork_blade_spacing_crown + fork_blade_od wide in y. Expected bounding box by hand:
-    tilted at the head angle, it is 30 sin(HTA) + 20 cos(HTA) in x, 30 cos(HTA) +
-    20 sin(HTA) in z, centered 10 mm down the steering axis from crown_race."""
-    frame, parts = hw1
-    hta = math.radians(VALUES["head_angle"])
-    width = VALUES["fork_blade_spacing_crown"] + VALUES["fork_blade_od"]
-    low, size = _box(parts["crown"])
-    assert size == pytest.approx((30 * math.sin(hta) + 20 * math.cos(hta), width,
-                                  30 * math.cos(hta) + 20 * math.sin(hta)), abs=0.01)
-    rx, ry, rz = frame.nodes["crown_race"]
-    # The steering axis points up and back: (-cos HTA, 0, sin HTA); 10 mm down it.
-    want = (rx + 10 * math.cos(hta), ry, rz - 10 * math.sin(hta))
-    center = tuple(lo + s / 2 for lo, s in zip(low, size))
-    assert center == pytest.approx(want, abs=0.01)
-
-
 def _tube_solids(frame):
     """Every Frame tube before mitring (FR-8: a cylinder on its center line; a tapering one,
     PRD 5.2, with its taper, to its nodes: the model's plate-dropout stays end there)."""
@@ -245,30 +226,13 @@ def _outside_cylinder(a, b, od):
     return clearance
 
 
-def _outside_crown(frame, values):
-    """Signed distance (Chebyshev, enough for the sign) outside the crown box (FR-10):
-    top face at the crown race, 20 mm down the steering axis, 30 mm deep in the side plane,
-    fork_blade_spacing_crown + fork_blade_od wide."""
-    n = frame.nodes
-    up = _unit(_sub(n["head_tube_top"], n["head_tube_bottom"]))
-    across = _cross((0.0, 1.0, 0.0), up)
-    center = tuple(c - 10 * u for c, u in zip(n["crown_race"], up))
-    width = values["fork_blade_spacing_crown"] + values["fork_blade_od"]
-
-    def clearance(p):
-        d = _sub(p, center)
-        return max(abs(_dot(d, up)) - 10, abs(_dot(d, across)) - 15, abs(d[1]) - width / 2)
-    return clearance
-
-
 def _receivers(frame, values):
     """Receiver name -> clearance function (PRD 6.3: the BB shell is a cylinder of
     bb_shell_od along y through bb)."""
     n = frame.nodes
     bb = n["bb"]
     found = {"bb_shell": _outside_cylinder(bb, (bb[0], bb[1] + 1, bb[2]),
-                                           values["bb_shell_od"]),
-             "crown": _outside_crown(frame, values)}
+                                           values["bb_shell_od"])}
     for tube in ("seat_tube", "top_tube", "head_tube"):
         t = next(t for t in frame.tubes if t.name == tube)
         found[tube] = _outside_cylinder(n[t.start], n[t.end], t.od)
@@ -282,9 +246,7 @@ def _joints(layout):
             ("chainstay_l", "cs_bb_l", "bb_shell"), ("chainstay_r", "cs_bb_r", "bb_shell"),
             ("down_tube", "dt_ht", "head_tube"), ("top_tube", "tt_ht", "head_tube"),
             ("top_tube", "st_tt", "seat_tube"),
-            ("seat_stay_l", "ss_top_l", stays), ("seat_stay_r", "ss_top_r", stays),
-            ("fork_blade_l", "fork_crown_l", "crown"),
-            ("fork_blade_r", "fork_crown_r", "crown")]
+            ("seat_stay_l", "ss_top_l", stays), ("seat_stay_r", "ss_top_r", stays)]
 
 
 def _od_at(frame, tube, near, s):
@@ -347,12 +309,12 @@ def _model(layout, **changes):
 
 
 @pytest.mark.parametrize("layout", ["diamond", "hellenic"])
-@pytest.mark.parametrize("joint", range(11), ids=lambda i: _joints("diamond")[i][0] + "@"
+@pytest.mark.parametrize("joint", range(9), ids=lambda i: _joints("diamond")[i][0] + "@"
                          + _joints("diamond")[i][1])
 def test_miter(layout, joint):
     """PRD 6.3, 3D conventions: each listed tube end is cut by its receiver's outer solid
-    (the BB shell, head tube, seat tube, the top tube for Hellenic seat stays, the crown box
-    for the fork blades). Around the tube, the last mid-wall point inside the receiver
+    (the BB shell, head tube, seat tube, the top tube for Hellenic seat stays).
+    Around the tube, the last mid-wall point inside the receiver
     (by MARGIN) has no material, and the first one past it outside the receiver keeps its
     material. At least one angle reaches into the receiver, so the check is not empty."""
     frame, values, parts = _model(layout)
@@ -876,19 +838,18 @@ def test_export_silent_failure_is_error(tmp_path, monkeypatch):
 # Every part's volume (mm^3), bounding box minimum corner and size at the defaults with
 # rear_dropout and front_dropout "plate", measured from part_solids at the commit before the
 # dropout styles were built (a read-only script: solve, part_solids, then _volume and _box of
-# each part).
+# each part). The crown and the fork blades are not here: the flat crown (PRD 6.3, FR-10)
+# replaced the box and cut the blades at its socket floor, so they are pinned in
+# tests/test_crown.py (volume and extents by hand, and every other part's digest as before).
 PARTS_BEFORE_DROPOUT_STYLES = {
     ('diamond', 'bb_shell'): (76899.76719882786, (-19.0, -34.0, -19.0), (38.0, 68.0, 38.0)),
     ('diamond', 'chainstay_l'): (21749.005524775068, (-416.389457718025, 11.139449688532505, -8.380536754184691), (403.0414955143858, 70.37904883724123, 89.32750910082554)),
     ('diamond', 'chainstay_r'): (21749.00552477529, (-416.389457718025, -81.51849852577374, -8.380536754184693), (403.0414955143858, 70.37904883724123, 89.32750910082554)),
-    ('diamond', 'crown'): (57240.00000000093, (423.46174747342917, -47.7, 381.7165117677407), (34.71203537635358, 95.4, 28.291640157151505)),
     ('diamond', 'down_tube'): (50902.301067553904, (-4.362638376634692, -15.9, -3.4999161036551136), (423.227696117263, 31.8, 451.19964101752527)),
     ('diamond', 'dropout_front_l'): (7200.000000000044, (574.0126551295797, 50.0, 55.0), (40.0, 6.0, 30.0)),
     ('diamond', 'dropout_front_r'): (7199.999999999952, (574.0126551295797, -56.0, 55.0), (40.0, 6.0, 30.0)),
     ('diamond', 'dropout_rear_l'): (7199.999999999917, (-434.1255848169731, 67.5, 55.0), (40.0, 6.0, 30.0)),
     ('diamond', 'dropout_rear_r'): (7200.000000000077, (-434.1255848169731, -73.5, 55.0), (40.0, 6.0, 30.0)),
-    ('diamond', 'fork_blade_l'): (24281.94314078808, (433.2449485513873, 23.21666591399976, 64.60653721375189), (172.28199584768413, 42.463707762398755, 346.1598225817642)),
-    ('diamond', 'fork_blade_r'): (24281.943140789164, (433.2449485513873, -65.68037367639847, 64.60653721375189), (172.28199584768413, 42.46370776239871, 346.1598225817642)),
     ('diamond', 'head_tube'): (15349.880205078996, (373.6379947795517, -18.0, 411.2232693060608), (77.50041379911818, 36.0, 144.27252407881957)),
     ('diamond', 'seat_stay_l'): (18467.086878662587, (-420.7972022345058, 7.991757705484425, 65.49134237794993), (282.7448258142838, 70.44880428454192, 412.38816944580265)),
     ('diamond', 'seat_stay_r'): (18467.086878667003, (-420.7972022345058, -78.44056199002635, 65.49134237794993), (282.7448258142838, 70.44880428454192, 412.38816944580265)),
@@ -898,14 +859,11 @@ PARTS_BEFORE_DROPOUT_STYLES = {
     ('hellenic', 'bb_shell'): (76899.76719882786, (-19.0, -34.0, -19.0), (38.0, 68.0, 38.0)),
     ('hellenic', 'chainstay_l'): (21749.005524775068, (-416.389457718025, 11.139449688532505, -8.380536754184691), (403.0414955143858, 70.37904883724123, 89.32750910082554)),
     ('hellenic', 'chainstay_r'): (21749.00552477529, (-416.389457718025, -81.51849852577374, -8.380536754184693), (403.0414955143858, 70.37904883724123, 89.32750910082554)),
-    ('hellenic', 'crown'): (57240.00000000093, (423.46174747342917, -47.7, 381.7165117677407), (34.71203537635358, 95.4, 28.291640157151505)),
     ('hellenic', 'down_tube'): (50902.301067553904, (-4.362638376634692, -15.9, -3.4999161036551136), (423.227696117263, 31.8, 451.19964101752527)),
     ('hellenic', 'dropout_front_l'): (7200.000000000044, (574.0126551295797, 50.0, 55.0), (40.0, 6.0, 30.0)),
     ('hellenic', 'dropout_front_r'): (7199.999999999952, (574.0126551295797, -56.0, 55.0), (40.0, 6.0, 30.0)),
     ('hellenic', 'dropout_rear_l'): (7199.999999999917, (-434.1255848169731, 67.5, 55.0), (40.0, 6.0, 30.0)),
     ('hellenic', 'dropout_rear_r'): (7200.000000000077, (-434.1255848169731, -73.5, 55.0), (40.0, 6.0, 30.0)),
-    ('hellenic', 'fork_blade_l'): (24281.94314078808, (433.2449485513873, 23.21666591399976, 64.60653721375189), (172.28199584768413, 42.463707762398755, 346.1598225817642)),
-    ('hellenic', 'fork_blade_r'): (24281.943140789164, (433.2449485513873, -65.68037367639847, 64.60653721375189), (172.28199584768413, 42.46370776239871, 346.1598225817642)),
     ('hellenic', 'head_tube'): (15349.880205078996, (373.6379947795517, -18.0, 411.2232693060608), (77.50041379911818, 36.0, 144.27252407881957)),
     ('hellenic', 'seat_stay_l'): (21985.89218854353, (-420.14488223164426, 7.86818350687133, 64.68774188973731), (393.9063052085694, 70.59253047868958, 445.24129129791095)),
     ('hellenic', 'seat_stay_r'): (21985.892188537906, (-420.14488223164426, -78.46071398556091, 64.68774188973731), (393.9063052085694, 70.5925304786896, 445.24129129791095)),

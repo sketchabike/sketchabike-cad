@@ -19,6 +19,7 @@ from sabcad.dropouts import (
     tang_circle,
     tube_band,
 )
+from sabcad.crown import CROWN_CLEARANCE
 from sabcad.curves import ARC_STEP, BendError, active, arc_middles, bend_names, leg_direction, path_of, polyline
 from sabcad.layouts import LAYOUTS
 from sabcad.model import DesignWarning, Frame, SolveError, Vec3
@@ -31,6 +32,7 @@ from sabcad.tapers import (
     end_od,
     is_straight,
     od_along,
+    od_at_node,
     od_at_point,
     physical_length,
 )
@@ -328,11 +330,36 @@ def _post_solve(values: dict, frame: Frame) -> list[Problem]:
     problems += _tapers_too_long(values, frame)
     problems += _far_side_after_solve(values, frame)
     problems += _bend_problems(values, frame)
+    problems += _blades_overlap_steerer(values, frame)
     if values["ss_top_style"] == WRAPAROUND:
         problems += _wrap_problems(values, frame)
     if frame.layout == "diamond" and values["seat_stay_offset"] <= frame.numbers["seat_tube_ctc"]:
         problems += _stay_join_problems(values, frame)
     return problems
+
+
+
+
+def _blades_overlap_steerer(values: dict, frame: Frame) -> list[Problem]:
+    """The fork blades' sockets must not break into the steerer's bore (FR-5, FR-10): the
+    blades' center spacing at the crown less the blade OD at its crown end must be at least the
+    steerer's OD at its crown end plus CROWN_CLEARANCE. Both ODs are the tapered profile's at
+    the crown (`od_at_node`), the way the crown is built."""
+    tubes = {t.name: t for t in frame.tubes}
+    blade, steerer = tubes["fork_blade_l"], tubes["steerer"]
+    blade_od = od_at_node(frame, blade, blade.start)
+    steerer_od = od_at_node(frame, steerer, steerer.start)
+    spacing = values["fork_blade_spacing_crown"]
+    need = blade_od + steerer_od + CROWN_CLEARANCE
+    if spacing >= need - _EPS:
+        return []
+    names = ("fork_blade_spacing_crown", "fork_blade_od", *_taper_names(values, "fork_blade"),
+             "steerer_od", *_taper_names(values, "steerer"))
+    return [Problem(names, (
+        f"Fork blades overlap the steerer at the crown: their centers are {_fmt(spacing)} mm "
+        f"apart, less than the blade OD at the crown ({_fmt(blade_od)} mm) plus the steerer OD "
+        f"at the crown ({_fmt(steerer_od)} mm) plus {_fmt(CROWN_CLEARANCE)} mm, "
+        f"{_fmt(round(need, 2))} mm ({', '.join(names)})."))]
 
 
 def _unit(v: Vec3) -> Vec3:

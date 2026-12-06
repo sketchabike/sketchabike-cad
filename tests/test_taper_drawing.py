@@ -45,10 +45,16 @@ def _views(values):
 
 
 def straight_dump() -> dict:
-    """Every view's items of the straight designs, as JSON-ready data."""
-    return {name: [dataclasses.asdict(view)
-                   for view in _views(dict(STRAIGHT_STAYS, **changes))]
-            for name, changes in STRAIGHT.items()}
+    """Every view's items of the straight designs, as JSON-ready data, less the side view's
+    OutlineCrown group: the flat crown (FR-18) added it after the fixture was recorded, and
+    changed nothing else."""
+    views = {name: [dataclasses.asdict(view)
+                    for view in _views(dict(STRAIGHT_STAYS, **changes))]
+             for name, changes in STRAIGHT.items()}
+    for group in views.values():
+        for view in group:
+            view["items"] = [i for i in view["items"] if i.get("tag") != "OutlineCrown"]
+    return views
 
 
 def _group(view, tag):

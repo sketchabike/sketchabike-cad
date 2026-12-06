@@ -467,6 +467,16 @@ IDs are stable; every test names the requirement it covers.
   chord (the dropout end's first): "The {tube} tangent at its {dropout|far} end is A degrees
   off its chord, more than 15 (the bends' offsets, positions and planes)." Each shows as every
   warning does (below).
+  And **[P]**, for the fork crown (FR-10): blades whose sockets would break into the steerer's
+  bore. The two blades' center spacing at the crown, less the blade's OD at its crown end,
+  must be at least the steerer's OD at its crown end plus 2 mm, i.e.
+  `fork_blade_spacing_crown` >= blade OD + steerer OD + 2 mm, both ODs taken with the tapers
+  applied (the profile's value at the crown end, as the crown is built); equality is allowed.
+  The problem reads "Fork blades overlap the steerer at the crown: their centers are S mm
+  apart, less than the blade OD at the crown (B mm) plus the steerer OD at the crown (T mm)
+  plus 2 mm, N mm (`fork_blade_spacing_crown`, `fork_blade_od`, `steerer_od`, and the taper
+  inputs of a tube that tapers)." At the defaults, 70 mm against 25.4 + 28.6 + 2 = 56 mm, it
+  does not refuse. A refused design has no drawings and no STL, as with every refusal.
   And, with a dropout style other than `plate` (FR-11), these rules (the bend rule only for a bent tube), each problem naming the
   style input first and worded in one place **[P]**:
   - A rear stay or fork blade whose center-line length is at most its tang distance + 1 mm
@@ -607,7 +617,8 @@ IDs are stable; every test names the requirement it covers.
 
 - FR-8. Round tubes at outside diameter on the solved center lines; hollow when wall is given. **[U]**
 - FR-9. BB shell at its real width and OD; head tube at its real OD and length. **[U]**
-- FR-10. Straight-blade fork, blades raked at the crown, with steerer and a simple crown. **[U]**
+- FR-10. Straight-blade fork, blades raked at the crown, with steerer and a simple flat crown
+  (below). **[U]**
 - FR-11. Simple plate dropouts at both axle positions at the set spacings. **[U]**
   Plate definition **[U]** (a builder expects O.L.D. to be the inside spacing): one plate per side at each axle, `dropout_thickness` thick along y, 40 mm along
   x and 30 mm along z, centered on the axle in x and z. The plates' INNER faces sit at
@@ -687,8 +698,8 @@ IDs are stable; every test names the requirement it covers.
   design with every tube straight gives the same STL as before tapers **[P]**. **[U]** Every
   tube end that joins another part is mitered to it: the tube is cut by that part's outer
   solid (the part's own shape on its axis, a cylinder, or the cone and cylinder of a tapered
-  receiver, with the end diameters kept past its ends, long enough to clear the joint; the
-  crown box for the fork blades). A flared head tube, say, is cut into by the down tube along
+  receiver, with the end diameters kept past its ends, long enough to clear the joint;
+  fork blades are not mitered: they end at the crown's socket floor, below). A flared head tube, say, is cut into by the down tube along
   the cone's surface. Seat tube, down tube and chainstays are cut by the BB shell; top tube
   and down tube by the head tube; the top tube's rear end by the seat tube; seat stay tops
   by the seat tube (diamond) or the top tube (Hellenic). The cut changes no center line or
@@ -712,7 +723,7 @@ IDs are stable; every test names the requirement it covers.
     **[U]** / **[P]**. With `plate` it runs to its node, as today. Its other end (miter, cap,
     crown) is unchanged, and no center line or number changes **[U]**. For a bent stay or
     blade (5.2) the end features follow the end leg at each end: the tube end at the tang, the
-    cap or butt plane, and the half of the tube a miter cuts (the BB shell, the crown) **[P]**.
+    cap or butt plane, and the half of the tube a miter cuts (the BB shell); a blade's top end is cut by the socket floor plane, square to the steering axis, whatever its end leg **[P]**.
   - A bent tube's body (5.2) is swept along its center line, not a rod along its chord
     **[P]**. The outer surface is a polyhedron of 48-sided rings (the facets of a straight
     tube), each ring square to the center line, its diameter the taper profile's at the
@@ -741,10 +752,25 @@ IDs are stable; every test names the requirement it covers.
     facets as the native one. A design without a wrap is unchanged, byte for byte.
 
   The
-  BB shell is solid (no wall input); the crown is a box 20 mm along the steering axis, 30 mm
-  deep, as wide as `fork_blade_spacing_crown` + the blade's OD at its crown end (`fork_blade_od`,
-  or `fork_blade_taper_od` when the blade tapers at the crown), top face at the crown race. A
-  capped seat stay's cap reach is that of its OD at its top end.
+  BB shell is solid (no wall input); a capped seat stay's cap reach is that of its OD at its top
+  end.
+  - The crown (FR-10) is flat, with no inputs **[P]**. It is 20 mm along the steering axis, its
+    top face at the crown race. In plan (square to the axis) it is a bar with semicircular ends,
+    a stadium: the ends are centered on the two blades, `fork_blade_spacing_crown` apart, with
+    radius B/2 + 4 mm, B the blade's OD at its crown end (`fork_blade_od`, or
+    `fork_blade_taper_od` when the blade tapers at the crown). A bore of the steerer's OD at its
+    crown end (`steerer_od`, or `steerer_taper_od` when it tapers at the crown) runs through it
+    along the axis. Each blade enters a socket: a bore of B along the blade's end leg at the
+    crown (its chord for a straight blade), from the crown's bottom face up to the socket
+    floor, 15 mm above that face along the axis (5 mm under the top face), the plane square
+    to the axis. The blade is not mitered into the crown: its top end is cut by the socket
+    floor's plane, so its top ring lies in that plane. The blades' spacing is refused where the
+    sockets would break into the steerer's bore (FR-5). The crown's volume is the stadium's
+    area times 20, less the bore, and less each socket's section square to the axis times 15 mm,
+    divided by the cosine of the angle between the blade's end leg and the axis (a prism
+    between two parallel planes), within the mesh. A blade leaning far enough from the axis
+    (more than about 11 degrees at the default dimensions) lets its socket reach the stadium's
+    side wall at the bottom face; the model does not refuse that.
 - FR-12. STL written by the command line and by the web page's STL download, then checked:
   file exists, size > 0, valid STL header and triangle count (ASCII or binary). A failed
   check is an error. **[P]**
@@ -881,7 +907,7 @@ IDs are stable; every test names the requirement it covers.
   there, parallel to the legs and concentric round the arcs, the profile measured along the
   developed length; a projected arc is a sampled polyline, since it is not a circle unless its
   plane faces the view; a dimension's clearance counts how far a bent tube reaches from its
-  chord) **[P]**, fork, axle position marks (no wheels), and dimensions and angles for: seat and head
+  chord) **[P]**, fork, the fork crown's outline (below), axle position marks (no wheels), and dimensions and angles for: seat and head
   angles, seat tube length, top tube length, head tube length, chainstay length, BB drop,
   fork length and rake, stack, reach, wheelbase. **[U]** (list **[P]**)
   Drawing conventions **[P]**: side view maps model x→x, z→y; one chainstay, seat
@@ -889,7 +915,11 @@ IDs are stable; every test names the requirement it covers.
   (rake foot → crown race → head tube bottom, head tube top → steerer top) so it never
   overprints the head tube center line; STA is measured at the BB and HTA at the rake foot
   point on the axis, both from the rear horizontal; dimensions are placed to clear tubes
-  and each other. A dimension or extension line is broken where it would pass behind another
+  and each other. The fork crown (FR-10) is drawn as a closed outline, a rectangle 20 mm along
+  the steering axis down from the crown race and B + 8 mm across it (B the blade's OD at its
+  crown end), centered on the axis, in the `outline` style (group `OutlineCrown`); it is a
+  line like the tubes' outlines, so labels keep their clearances from it and it is never
+  broken **[P]**. A dimension or extension line is broken where it would pass behind another
   label, leaving 1 mm clear around the label; tube outlines and center lines are never broken.
   This holds on every page and on screen **[P]**. A center-to-center dimension's extension
   lines start on the center line; a dimension to a physical point starts at that point as

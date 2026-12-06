@@ -12,6 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from sabcad.drawing.primitives import View
 from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import view_svg
@@ -48,11 +49,13 @@ def fingerprint(name: str, stl_dir: Path | None) -> dict:
     assert not problems, problems
     pdf = make_pdf(frame, v, TODAY)
     streams = b"".join(re.findall(rb"stream\n(.*?)\nendstream", pdf, re.S))
+    side = side_view(frame, bb_shell_od=v["bb_shell_od"])
+    # The flat crown (FR-18) added the side view's OutlineCrown group; "side" is without it.
+    side = View(side.name, [i for i in side.items if getattr(i, "tag", "") != "OutlineCrown"])
     out = {
         "numbers": digest(numbers_text(frame, []).encode()),
         "pdf": digest(streams),
-        "side": digest(view_svg(side_view(frame, bb_shell_od=v["bb_shell_od"]),
-                                margin=25.0).encode()),
+        "side": digest(view_svg(side, margin=25.0).encode()),
     }
     if stl_dir is not None:
         from sabcad_3d.solids import export_stl
