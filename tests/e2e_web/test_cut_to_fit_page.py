@@ -14,10 +14,12 @@ import pytest
 from conftest import core_text, download, field, open_ready, retype, wait_text
 from playwright.sync_api import expect
 from test_dropout_styles import choose, selected
-from test_files import FILE_PROBLEMS, bounding_box, load, shown, triangles, volume
+from test_files import (FILE_PROBLEMS, bounding_box, load, refused_text, shown, triangles,
+                        update_id, volume)
 from test_form import (HEAD_ANGLE, core_chainstays_svg, core_seatstays_svg, core_side_svg,
                        dom_items, svg_items)
 
+from sabcad.cli import design_from_text
 from sabcad.design_io import to_json
 from sabcad.dropouts import cut_notes
 from sabcad.params import defaults
@@ -157,6 +159,31 @@ def test_load_keeps_the_choice_and_the_note(page, site, tmp_path):
     drawings_are_the_cores(page, values)
     saved = download(page, "Save JSON")
     assert saved.path().read_bytes() == to_json(values).encode("utf-8")
+
+
+def test_a_refused_load_leaves_a_shown_cut_to_fit_design_as_it_was(page, site, tmp_path):
+    """FR-30, FR-20: a file the page refuses changes nothing of a shown `cut_to_fit` design: the
+    note keeps its text, the rear select its choice, and the Side drawing is still the core's."""
+    values = {**defaults(), "rear_dropout": "cut_to_fit"}
+    refused = tmp_path / "notes.json"
+    refused.write_text("These are notes, not a design.\n", encoding="utf-8")
+    _, _, problems = design_from_text(refused.read_text(encoding="utf-8"))
+    assert problems
+    open_ready(page, site)
+    choose(page, "rear_dropout", "cut_to_fit")
+    wait_text(page, "#numbers", core_text(values))
+    expect(page.locator(NOTE)).to_be_visible()
+    assert note_text(page) == REAR_NOTE
+    inputs, update = shown(page), update_id(page)
+    load(page, refused)
+    wait_text(page, FILE_PROBLEMS, refused_text(f"Could not load {refused.name}:", problems))
+    assert shown(page) == inputs
+    assert update_id(page) == update, "a refused load sends no update"
+    expect(page.locator(NOTE)).to_be_visible()
+    assert note_text(page) == REAR_NOTE
+    assert selected(page, "rear_dropout") == LABEL
+    page.get_by_role("tab", name="Side", exact=True).click()
+    assert dom_items(page.locator("#view-side svg")) == svg_items(core_side_svg(values))
 
 
 @pytest.mark.pythonscad
