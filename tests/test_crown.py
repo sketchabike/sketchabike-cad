@@ -15,12 +15,13 @@ along the steering axis and the wider of the blade's and steerer's ODs + 8 deep.
 
 import hashlib
 import math
+from dataclasses import replace
 
 import pytest
 from straight import straight_defaults
 from test_solids import _volume
 
-from sabcad.crown import crown_ods
+from sabcad.crown import crown_ods, socket_width
 from sabcad.curves import path_of
 from sabcad.drawing.primitives import Marked, Polyline
 from sabcad.drawing.side import side_view
@@ -362,6 +363,22 @@ def test_socket_width_by_hand(changes, want):
         assert bottom > floor and bottom > 22.0 + 0.1
     assert crown_ods(frame)[1] == pytest.approx(expected, abs=1e-9)
 
+
+
+@pytest.mark.parametrize("lift", [0.0, 50.0], ids=["perpendicular", "points up"])
+def test_socket_width_raises_on_a_leg_that_does_not_point_down(lift):
+    """No input range reaches a blade whose end leg is not heading down the steering axis (cosine
+    0 or below); it is an internal error, not a divide by zero and not a value."""
+    frame, _ = _built(straight_defaults())
+    blade = next(t for t in frame.tubes if t.name == "fork_blade_l")
+    up, start = _up(frame), frame.nodes[blade.start]
+    leg = tuple(c * 100.0 for c in _unit(_sub(frame.nodes[blade.end], start)))
+    along_up = _dot(leg, up)
+    # Remove the leg's component along the axis, then add `lift` back along it.
+    end = tuple(s + c - along_up * u + lift * u for s, c, u in zip(start, leg, up))
+    bent = replace(frame, nodes=dict(frame.nodes, **{blade.end: end}))
+    with pytest.raises(ValueError, match="end leg does not run down the steering axis"):
+        socket_width(bent)
 
 # --- The Side view ---------------------------------------------------------------------------
 

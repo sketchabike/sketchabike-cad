@@ -708,7 +708,7 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
               "chainstay": cs.clearance}
     items += _dimensions(items, n, num, foot, rake, fwd, radius, text_size, wrapped)
     drawn = break_dim_lines(items)
-    if not tire:
+    if tire is None:
         return View("side", drawn)
     # The tire is a reference: added last, so it moves no dimension and breaks no dimension line.
     return View("side", drawn + [tire_arcs(frame, tire, [t for i in drawn for t in _texts(i)])])

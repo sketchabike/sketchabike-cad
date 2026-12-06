@@ -51,6 +51,9 @@ def socket_width(frame: Frame) -> float:
     alike."""
     blade = next(t for t in frame.tubes if t.name == "fork_blade_l")
     cosine = -sum(c * u for c, u in zip(blade_leg(frame, blade), steering_up(frame)))
+    if cosine <= 0:
+        raise ValueError("The fork blade's end leg does not run down the steering axis at the "
+                         "crown")
     length = developed_length(frame, blade)
     return max(od_along(blade, length - min(drop / cosine, length), length)
                for drop in (CROWN_HEIGHT - SOCKET_DEPTH, CROWN_HEIGHT))
