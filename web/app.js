@@ -925,6 +925,11 @@ function internalError(detail) {
   showResult({error: detail});
 }
 
+// The cut-to-fit notes of the shown frame (FR-20) belong to the drawings: hidden on the 3D tab
+// and when there are none, a refused design or an error included.
+let cutNotes = [];
+let shownView = 'side';
+
 // The problems (the core's text, in red) or an internal error (FR-32: a traceback from the
 // bridge, or an error of the page's own, under Details); neither means the frame is valid.
 // A valid frame may have design warnings (FR-5), in amber, as the core words them for the PDF;
@@ -942,11 +947,6 @@ function showResult({problems = null, error = null, warnings = [], notes = []}) 
   drawing.classList.toggle('stale', !valid);
   updateButtons();
 }
-
-// The cut-to-fit notes of the shown frame (FR-20) belong to the drawings: hidden on the 3D tab
-// and when there are none, a refused design or an error included.
-let cutNotes = [];
-let shownView = 'side';
 
 function showCutNote() {
   $('cut-note').textContent = cutNotes.join('\n');
