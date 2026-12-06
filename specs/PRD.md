@@ -636,7 +636,7 @@ IDs are stable; every test names the requirement it covers.
   plate mid-plane: the rear chainstay and seat stay dropout ends use their own spacing
   inputs and must land within the plate (FR-5); the fork blade dropout ends are at
   y = ±(front_old/2 + dropout_thickness/2). The chainstay view of page 2 (FR-19a) dimensions O.L.D.
-  between the inner faces. Page 3 and the 3D model use the same plate constants from one module.
+  between the inner faces (between the ticks for `cut_to_fit`, which has no plate there). Page 3 and the 3D model use the same plate constants from one module.
 
   Dropout styles **[U]** / **[P]**:
   - Styles **[U]**: at the rear `vertical_hanger` (the default), `vertical`, or `track`, a
@@ -701,7 +701,9 @@ IDs are stable; every test names the requirement it covers.
   - The hanger lobe and its eye are on the right plate only (−y, the drive side) **[P]**.
   - One module (`sabcad.dropouts`) defines the shape, as convex pieces, for page 3 and the
     3D model; the same pieces build both, with no `hull()` **[P]**. The chainstay view of page 2
-    keeps its 40 mm plate as a symbol for every style (FR-19a) **[U]**, and for `cut_to_fit` too **[P]**.
+    keeps its 40 mm plate as a symbol for every style (FR-19a) **[U]** but `cut_to_fit`, which has no plate there: a thin axle
+    center line crosses the view, with short ticks at ±O.L.D./2, and the O.L.D. dimension measures between the
+    ticks **[U]** (ticks 10 mm long, the line 10 mm past each tick **[B]**).
 - 3D conventions **[P]**: tubes are cylinders on their center lines; a tapered tube (5.2) is
   a cone from its `taper_od` at its tapered end over its `taper_length`, then a cylinder of
   its `od`, joined, and its bore is the same shape at 2 wall less (a bore running 1 mm past
@@ -812,7 +814,7 @@ IDs are stable; every test names the requirement it covers.
   public release. If that release comes first, the migration adds `plate` at both ends,
   which reproduces version 3 exactly **[P]**. Version 5 adds the 24 taper inputs (5.2). A
   version-4 file is migrated by the core (and so in the browser): for each tube it gains
-  `<t>_taper_end` = the end the tube had when format 5 was current (`MIGRATION_FILLS[5]`), `<t>_taper_od` = the file's `<t>_od` and
+  `<t>_taper_end` = the end the tube had when format 5 was current (`MIGRATION_FILLS[5]`), `<t>_taper_od` = the file's `<t>_od` as stored, a number or not (a value that is not a number is then reported by the checks, naming `<t>_taper_od` too), and
   `<t>_taper_length` = 0, so it solves, draws and builds as before, and saves as version 5 (then, below, 6).
   **Every migration fills an added input with the value it had when that format was current,
   never with today's default**, so changing a default never reshapes a saved design. The
@@ -1128,7 +1130,11 @@ IDs are stable; every test names the requirement it covers.
     or cap detail. The chainstay view also draws
     the BB shell (a rectangle, `bb_shell_width` along y by `bb_shell_od` across the stays) and
     the two dropout plates (a 40 mm symbol, its thickness `dropout_thickness`, centered at the
-    plate's mid-plane), and no seat stay; the seat stay view draws the seat stays only.
+    plate's mid-plane; not for `cut_to_fit`, which has a thin axle center line through the
+    axle node, with a tick square to it at y = ±`rear_old`/2, each 10 mm long, the line
+    10 mm past each tick **[B]**, and the O.L.D. dimension and the dropout spacing's
+    extension lines start behind the ticks and the node by half a tick, not half a plate
+    **[B]**), and no seat stay; the seat stay view draws the seat stays only.
   - **Dimensions.** On the far side of the stays from the side view, so that they never reach
     toward it **[P]**:
     - the length, from the dropout node to the far node (V for a wrap-around), along the far
