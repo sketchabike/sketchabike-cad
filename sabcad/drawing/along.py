@@ -28,11 +28,13 @@ from sabcad.drawing.primitives import (TEXT_SIZE, Arc, Circle, Line, Marked, Poi
                                        Text, View, arc_points, text_box, translate)
 from sabcad.drawing.rear import TRUE_LABEL_GAP
 from sabcad.drawing.side import _Body, _outline, _tube_body, end_stop
-from sabcad.dropouts import PLATE_LENGTH, end_length, plate_mid
+from sabcad.dropouts import CUT_TO_FIT, PLATE_LENGTH, end_length, plate_mid
 from sabcad.model import Frame
 from sabcad.tire import tire_section
 from sabcad.wrap import tube_wrap
 
+OLD_TICK = 10.0  # mm: each O.L.D. tick at a cut_to_fit rear's axle line, square to it (FR-11)
+AXLE_OVERHANG = 10.0  # mm: that axle line runs this far past each tick
 ALONG_CLEAR = 30.0  # mm: every item of an along view this far from every item of the side view
 # The stacked length and station rows' spacing, and the first row's distance from the stay's
 # geometry: the smallest at which every tab's labels clear at its whole-drawing view (FR-28,
@@ -74,6 +76,18 @@ def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickn
                    (b[0] - od * d2[0], b[1] - od * d2[1]), (a[0] - od * d2[0], a[1] - od * d2[1])]
         items = [Marked("OutlineChainstayAlongBbShell", [Polyline(corners, "outline", True)])]
         axle = n3["cs_dropout_l"]
+        if dropouts is not None and dropouts["rear_dropout"] == CUT_TO_FIT:
+            # No plate to hang O.L.D. on: an axle line with a tick at each inner face's y.
+            top, bottom = (point((axle[0], s * (rear_old / 2 + AXLE_OVERHANG), axle[2]))
+                           for s in (1, -1))
+            items.append(Marked("CenterChainstayAlongAxle", [Polyline([top, bottom], "center")]))
+            ends = [(point((axle[0] - OLD_TICK / 2 * d2[0], y, axle[2] - OLD_TICK / 2 * d2[1])),
+                     point((axle[0] + OLD_TICK / 2 * d2[0], y, axle[2] + OLD_TICK / 2 * d2[1])))
+                    for y in (rear_old / 2, -rear_old / 2)]
+            items.append(Marked("OutlineChainstayAlongOldTicks",
+                                [Line(a, b, "outline") for a, b in ends]))
+            old = [(rear_old, "Old", "O.L.D. ", ends[0][0], ends[1][0])]
+            return items, shell, old, OLD_TICK / 2
         half = (PLATE_LENGTH / 2, dropout_thickness / 2)
         for side_tag, sign in (("L", 1), ("R", -1)):
             c = point((axle[0], sign * plate_mid(rear_old, dropout_thickness), axle[2]))
