@@ -178,3 +178,28 @@ def test_the_page_stl_matches_the_native_stl(page, site, tmp_path):
     assert volume(native) > 0
     assert volume(downloaded) == pytest.approx(volume(native), abs=0.5)
     assert bounding_box(downloaded) == pytest.approx(bounding_box(native), abs=0.001)
+
+
+def test_reset_to_defaults_leaves_no_note(page, site):
+    """FR-31, FR-20: with both ends "Not listed (cut to fit)" and the note shown, "Reset to
+    defaults" hides the note, shows the defaults' dropout labels, and the Side drawing is the
+    core's default drawing."""
+    open_ready(page, site)
+    choose(page, "rear_dropout", "cut_to_fit")
+    choose(page, "front_dropout", "cut_to_fit")
+    expect(page.locator(NOTE)).to_be_visible()
+    assert note_text(page) == f"{REAR_NOTE}\n{FRONT_NOTE}"
+    before = page.locator("#drawing").get_attribute("data-update-id")
+    page.get_by_text("Menu", exact=True).click()
+    page.get_by_role("button", name="Reset to defaults").click()
+    expect(page.locator('#inputs [name="rear_dropout"]')).to_have_value("vertical_hanger")
+    # The dropouts leave every number as it was: wait for the update the reset causes.
+    page.wait_for_function(
+        "(id) => document.getElementById('drawing').dataset.updateId !== id", arg=before)
+    wait_text(page, "#numbers", core_text(defaults()))
+    expect(page.locator(NOTE)).to_be_hidden()
+    assert note_text(page) == ""
+    assert selected(page, "rear_dropout") == HANGER
+    assert selected(page, "front_dropout") == "Vertical fork end"
+    page.get_by_role("tab", name="Side", exact=True).click()
+    assert dom_items(page.locator("#view-side svg")) == svg_items(core_side_svg(defaults()))
