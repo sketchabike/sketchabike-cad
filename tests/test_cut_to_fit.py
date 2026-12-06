@@ -349,16 +349,28 @@ def _digest(solid) -> str:
     return hashlib.sha256(repr(sorted(triangles)).encode()).hexdigest()[:16]
 
 
+REAR_TUBES = ("chainstay_l", "chainstay_r", "seat_stay_l", "seat_stay_r")
+FRONT_TUBES = ("fork_blade_l", "fork_blade_r")
+# (design, end, the parts that are that end's stays or blades, the parts that are not built,
+# the other end's dropouts). A wrap-around seat stay is one part, `seat_stay_l`.
+CASES_3D = [
+    pytest.param({}, "rear", REAR_TUBES, (), ("dropout_front_l", "dropout_front_r"),
+                 id="diamond-rear"),
+    pytest.param({}, "front", FRONT_TUBES, (), ("dropout_rear_l", "dropout_rear_r"),
+                 id="diamond-front"),
+    pytest.param(WRAP, "rear", ("chainstay_l", "chainstay_r", "seat_stay_l"), ("seat_stay_r",),
+                 ("dropout_front_l", "dropout_front_r"), id="wrap-around-rear"),
+    pytest.param(WRAP, "front", FRONT_TUBES, ("seat_stay_r",),
+                 ("dropout_rear_l", "dropout_rear_r"), id="wrap-around-front"),
+]
+
+
 @pytest.mark.pythonscad
-@pytest.mark.parametrize("design", [{}, WRAP], ids=["diamond", "wrap-around"])
-@pytest.mark.parametrize("end, tubes, others", [
-    ("rear", ("chainstay_l", "chainstay_r", "seat_stay_l", "seat_stay_r"),
-     ("dropout_front_l", "dropout_front_r")),
-    ("front", ("fork_blade_l", "fork_blade_r"), ("dropout_rear_l", "dropout_rear_r"))])
-def test_3d_has_no_dropout_at_that_end(design, end, tubes, others):
+@pytest.mark.parametrize("design, end, tubes, absent, others", CASES_3D)
+def test_3d_has_no_dropout_at_that_end(design, end, tubes, absent, others):
     """FR-9, FR-11: no dropout part at a `cut_to_fit` end; its stays or blades are `plate`'s
-    solids (to the node, square), and every other part is the library design's. A wrap-around
-    seat stay is one part, `seat_stay_l`."""
+    solids (to the node, square), and every other part is the library design's. Every named
+    part must be built in all three designs, and `absent` ones in none."""
     from sabcad_3d.solids import part_solids
     key = {f"{end}_dropout": "cut_to_fit"}
     ctf, frame_ctf = solved(**design, **key)
@@ -368,8 +380,8 @@ def test_3d_has_no_dropout_at_that_end(design, end, tubes, others):
                           ((frame_ctf, ctf), (frame_plate, plate), (frame_lib, lib)))
     assert not {f"dropout_{end}_l", f"dropout_{end}_r"} & set(mine)
     assert set(mine) == set(base) - {f"dropout_{end}_l", f"dropout_{end}_r"}
-    tubes = [t for t in tubes if t in mine]
-    assert tubes
+    for built in (mine, theirs, base):
+        assert set(tubes) <= set(built) and not set(absent) & set(built)
     for name in tubes:
         assert _digest(mine[name]) == _digest(theirs[name]) != _digest(base[name]), name
     for name in set(mine) - set(tubes):
