@@ -21,7 +21,7 @@ from sabcad.drawing.primitives import text_width
 from sabcad.drawing.bends import bend_table_view
 from sabcad.drawing.compose import page2_view, page3_views
 from sabcad.drawing.rear import second_row
-from sabcad.drawing.sheet import STAY_NOTE, make_pdf, title_numbers
+from sabcad.drawing.sheet import make_pdf, title_numbers
 from sabcad.drawing.side import side_view
 from sabcad.outputs import check_pdf
 from sabcad.pdf.page import (
@@ -102,15 +102,13 @@ def test_pages_one_to_three_unchanged(sheet):
     frame, v, path, streams = sheet
     title = TitleBlock(v["design_name"], "2026-12-04", frame.layout, __version__,
                        title_numbers(frame.numbers), tuple(w.message for w in frame.warnings))
-    noted = TitleBlock(v["design_name"], "2026-12-04", frame.layout, __version__,
-                       title_numbers(frame.numbers), tuple(w.message for w in frame.warnings),
-                       (STAY_NOTE,))
     table = bend_table_view(frame)  # the bend table stands on page 3 of a bent design
     alone = render_pdf([
         overview_page(lambda size: side_view(frame, bb_shell_od=v["bb_shell_od"],
-                                             text_size=size, tire=v), title),
-        layout_page([page2_view(frame, v)], noted),
-        layout_page([*page3_views(frame, v), *([table] if table else [])], noted,
+                                             text_size=size, tire=v,
+                                             dropouts=v), title),
+        layout_page([page2_view(frame, v)], title),
+        layout_page([*page3_views(frame, v), *([table] if table else [])], title,
                     second_row(frame))])
     assert streams[:3] == pdf_tools.content_streams(alone)
     boxes = re.findall(rb"/MediaBox \[[^\]]*\]", path.read_bytes())

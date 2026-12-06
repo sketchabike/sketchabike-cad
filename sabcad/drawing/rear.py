@@ -68,23 +68,9 @@ from sabcad.drawing.primitives import (
     text_box,
     translate,
 )
-from sabcad.drawing.side import _Body, _Curved, _outline, _tube_body
-from sabcad.dropouts import (
-    HANGER_HOLE_D,
-    PLATE,
-    PLATE_HEIGHT,
-    PLATE_LENGTH,
-    REAR_STYLES,
-    drawing_facets,
-    dropout_shape,
-    hidden_by,
-    outline_segments,
-    shape_polygons,
-    tube_band,
-    band_pieces,
-    tube_end,
-    _toward,
-)
+from sabcad.drawing.side import (_Body, _Curved, _outline, _tube_body, dropout_items,
+                                 stay_body)
+from sabcad.dropouts import PLATE, REAR_STYLES, end_length, tube_end
 from sabcad.model import Frame
 from sabcad.stay_tops import built_cap_angle, cap_offset
 from sabcad.tube_shape import Arc as ArcPiece
@@ -170,8 +156,8 @@ def rear_views(frame: Frame, *, rear_old: float, dropout_thickness: float,
     top = None if wrapped else _Top(built_cap_angle(ss_top_style, ss_cap_angle),
                                     frame.numbers["seat_stay_tip"])
     return [_dropout_side(frame, rear_dropout, rear_old, dropout_thickness),
-            _stay_view(frame, "chainstay_l", "Chainstay"),
-            _stay_view(frame, "seat_stay_l", "SeatStay", top)]
+            _stay_view(frame, "chainstay_l", "Chainstay", rear_dropout),
+            _stay_view(frame, "seat_stay_l", "SeatStay", rear_dropout, top)]
 
 
 def second_row(frame: Frame) -> tuple[str, ...]:
@@ -230,7 +216,7 @@ def _stub(frame: Frame, tube: str, plate: bool) -> _Stub:
     t = next(t for t in frame.tubes if t.name == tube)
     axle, far = _side(frame.nodes[t.end]), _side(frame.nodes[t.start])
     if t.bends or t.wrap_radius:  # drawn along its center line, as far as STAY_REACH of the drawing
-        body = _stay_body(frame, t, axle, far)
+        body = stay_body(frame, t, axle, far)
         begin = 0.0 if plate else math.dist(frame.nodes[t.end], tube_end(frame, tube))
         reach = body.distance_at(STAY_REACH)
         if begin >= reach:
@@ -244,54 +230,16 @@ def _stub(frame: Frame, tube: str, plate: bool) -> _Stub:
     reach = min(STAY_REACH, run)  # a stay shorter than the stub stops at its far node
     if begin >= reach:
         raise ValueError(f"The {tube} is no longer than its dropout tang.")
-    return _Stub(axle, u, begin, reach, _stay_body(frame, t, axle, far))
-
-
-def _stay_body(frame: Frame, tube, rear: Point, other: Point, curved: bool = True) -> _Body:
-    """The stay drawn from its dropout end `rear` to its other end `other`, with its
-    profile (the tubes run from the other end to the dropout end). A bent stay is drawn along
-    its center line in the side plane (from its dropout node), unless not `curved`: then
-    straight, as long as it is, `rear` to `other`."""
-    body = _tube_body(frame, tube, other, rear, curved=curved)
-    if body.curved:
-        return body.reversed()
-    if body.profile is None:
-        return _Body(rear, other, tube.od / 2)
-    length = body.length
-    return _Body(rear, other, tube.od / 2,
-                 [(length - d, r) for d, r in reversed(body.profile)])
+    return _Stub(axle, u, begin, reach, stay_body(frame, t, axle, far))
 
 
 def _dropout_side(frame: Frame, style: str, old: float, thickness: float) -> View:
     """The drive-side rear dropout in true shape, with the stays' stubs and the stay angle
     (FR-19, FR-22)."""
     plate = style == PLATE
-    start = "node" if plate else "tang"
     stubs = {name: _stub(frame, f"{name}_r", plate) for name in ("chainstay", "seat_stay")}
     axle = _side(frame.nodes["rear_axle"])
-
-    circles: list = []
-    if plate:
-        w, h = PLATE_LENGTH / 2, PLATE_HEIGHT / 2
-        corners = [(axle[0] - w, axle[1] - h), (axle[0] + w, axle[1] - h),
-                   (axle[0] + w, axle[1] + h), (axle[0] - w, axle[1] + h)]
-        segments = list(zip(corners, corners[1:] + corners[:1]))
-    else:
-        shape = dropout_shape("rear", style, "r", frame, old=old, thickness=thickness)
-        facets = drawing_facets(max(d.r for hull in shape.pieces + shape.cutouts for d in hull))
-        pieces, cutouts = shape_polygons(shape, facets)
-        # The first cut-out is the slot; the others are the hanger's eye hole, drawn as a
-        # circle so that no polygon edge meets it.
-        segments = outline_segments(pieces, cutouts[:1])
-        circles = [Circle(hole[0].center, HANGER_HOLE_D / 2, "outline")
-                   for hole in shape.cutouts[1:]]
-    covers = []  # each convex
-    for name in stubs:
-        if stubs[name].body.curved:
-            covers += bent_covers(frame, f"{name}_r", start=start)
-        else:
-            covers += band_pieces(tube_band(frame, f"{name}_r", start=start))
-    outline = [Line(a, b, "outline") for a, b in hidden_by(segments, covers)] + circles
+    outline = dropout_items(frame, "rear", style, old=old, thickness=thickness)
 
     items: list = [Marked("OutlineDropoutSide", outline)]
     for name, tag in (("chainstay", "Chainstay"), ("seat_stay", "SeatStay")):
@@ -304,29 +252,6 @@ def _dropout_side(frame: Frame, style: str, old: float, thickness: float) -> Vie
     items.append(Marked("AxleDropoutSide", axle_mark(axle)))
     items.append(Marked("DimStayAngle", _stay_angle_dim(frame, stubs, axle)))
     return View("dropout_side", break_dim_lines(items))
-
-
-def bent_covers(frame: Frame, tube: str, *, start: str) -> list[list[Point]]:
-    """The convex counter-clockwise pieces that cover a bent stay's side-plane band, from
-    `start` ("tang": the tube's end, or "node": the dropout node) to its far node: a
-    quadrilateral between each two samples of its center line, as wide as the tube there.
-    Each runs SEAM_OVERLAP past its ends along its edges, so that a segment lying across
-    where two meet is inside one of them (as sabcad.dropouts.band_pieces does)."""
-    from sabcad.dropouts import SEAM_OVERLAP
-    t = next(t for t in frame.tubes if t.name == tube)
-    if start not in ("tang", "node"):
-        raise ValueError(f"Unknown band start {start!r}.")
-    body = _stay_body(frame, t, None, None)
-    begin = math.dist(frame.nodes[t.end], tube_end(frame, tube)) if start == "tang" else 0.0
-    right, left = (body.edge_points(side, begin, body.length) for side in (-1, 1))
-    pieces = []
-    for (_, r0), (_, r1), (_, l0), (_, l1) in zip(right, right[1:], left, left[1:]):
-        if math.dist(r0, r1) < 1e-9 or math.dist(l0, l1) < 1e-9:
-            continue
-        k = SEAM_OVERLAP
-        pieces.append([_toward(r0, r1, k), _toward(r1, r0, k),
-                       _toward(l1, l0, k), _toward(l0, l1, k)])
-    return pieces
 
 
 def _stub_edges(stub: _Stub) -> list:
@@ -375,18 +300,20 @@ def _apart(p: list[Point], q: list[Point]) -> bool:
     return False
 
 
-def _stay_view(frame: Frame, tube: str, tag: str, top: _Top | None = None) -> View:
+def _stay_view(frame: Frame, tube: str, tag: str, style: str, top: _Top | None = None) -> View:
     """The true-length view of the stay `tube`: a straight stay in its own vertical plane
-    (`_true_view`); a bent one as its developed strip (the straightened center line, a tick
-    at the start and end of each arc), with its bend-plane views below it."""
+    (`_true_items`); a bent one as its developed strip (the straightened center line, a tick
+    at the start and end of each arc), with its bend-plane views below it. Its outline begins
+    at its dropout's tang, or at the node for `plate`; a wrap-around's strip, which runs from
+    one dropout to the other, ends at the other's tang too."""
     t = next(t for t in frame.tubes if t.name == tube)
     name = f"{tube.removesuffix('_l')}_true"
     if not t.bends and not t.wrap_radius:
-        return View(name, break_dim_lines(_true_items(frame, tube, tag, top)))
-    strip = _true_items(frame, tube, tag, top, developed=True)
+        return View(name, break_dim_lines(_true_items(frame, tube, tag, style, top)))
+    strip = _true_items(frame, tube, tag, style, top, developed=True)
     strip.append(_arc_ticks(frame, t, tag))
     floor = bbox(strip)[1]
-    blocks = _bend_plane_blocks(frame, t, tag)
+    blocks = _bend_plane_blocks(frame, t, tag, style)
     if t.wrap_radius:
         blocks += _wrap_blocks(frame, t, tag)
     for block in blocks:
@@ -398,7 +325,7 @@ def _stay_view(frame: Frame, tube: str, tag: str, top: _Top | None = None) -> Vi
 
 def _arc_ticks(frame: Frame, t, tag: str) -> Marked:
     """A tick across the developed strip at the start and the end of each arc."""
-    body = _stay_body(frame, t, (0.0, 0.0), (frame.numbers[f"tube_length:{t.name}"], 0.0),
+    body = stay_body(frame, t, (0.0, 0.0), (frame.numbers[f"tube_length:{t.name}"], 0.0),
                       curved=False)
     marks = sorted({round(x, 9) for row in bend_rows(frame) if row.tube == t.name
                     for x in (row.arc_start, row.arc_end) if x is not None})
@@ -407,14 +334,15 @@ def _arc_ticks(frame: Frame, t, tag: str) -> Marked:
                    for x in marks])
 
 
-def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
+def _bend_plane_blocks(frame: Frame, t, tag: str, style: str) -> list[list]:
     """The bend-plane views of the bent stay `t`, one for each plane its bends are in: the
     curve in that plane, x along the chord from the dropout node and y across it, the chord
     as a reference; each bend of the plane with its position along the chord and its offset
     dimensioned (below and left of the curve, STACK_STEP apart) and its radius and turn
     stated in one label beside its bend point, away from the chord (labels on one side stacked
     STACK_STEP apart). A bend in another plane is not true in this one, so it is only
-    drawn. A stay with bends in one plane has one view."""
+    drawn. A stay with bends in one plane has one view. The outline begins square at the
+    stay's tang (the node for `plate`), as in the other views."""
     from sabcad.tapers import outline_profile, radii_along
     a, b = frame.nodes[t.end], frame.nodes[t.start]
     path = path_of(frame.nodes, t)
@@ -447,7 +375,8 @@ def _bend_plane_blocks(frame: Frame, t, tag: str) -> list[list]:
         block = [Marked(f"Center{tag}Bend{suffix}", body.center_items()),
                  Marked(f"Center{tag}BendChord{suffix}",
                         [Line((0.0, 0.0), (chord, 0.0), "center")]),
-                 Marked(f"Outline{tag}Bend{suffix}", _outline(body)),
+                 Marked(f"Outline{tag}Bend{suffix}",
+                        _outline(body, stops=(end_length(frame, t.name, style), None))),
                  Marked(f"Note{tag}Plane{suffix}",
                         [Text((0.0, ymax + BEND_DIM_GAP / 2), f"Plane {plane:.0f}°")])]
         here = [(k, bend) for k, bend in bends if bend.plane == plane]
@@ -621,16 +550,11 @@ def _ring_block(frame: Frame, t, tag: str, wrap, row) -> list:
                        f"Ring: R{row.radius:.1f}mm, turn {row.turn:.1f}°", [dim])
 
 
-def _true_view(frame: Frame, tube: str, tag: str, top: _Top | None = None) -> View:
-    """The stay `tube` in its own vertical plane (see `_true_items`)."""
-    return View(f"{tube.removesuffix('_l')}_true",
-                break_dim_lines(_true_items(frame, tube, tag, top)))
-
-
-def _true_items(frame: Frame, tube: str, tag: str, top: _Top | None = None,
+def _true_items(frame: Frame, tube: str, tag: str, style: str, top: _Top | None = None,
                 developed: bool = False) -> list:
-    """The items of the stay `tube` in its own vertical plane. With `top`, the seat stay's top
-    end as built, its length to tip and cap angle (FR-5a); without, both ends left open.
+    """The items of the stay `tube` in its own vertical plane. Its outline begins square at its
+    dropout's tang (the node for the `plate` style `style`). With `top`, the seat stay's top
+    end as built, its length to tip and cap angle (FR-5a); without, its other end is left open.
     `developed`: the stay straightened to its developed length along the x axis (a bent
     stay's strip), without the angle to horizontal; the groups are named ...Developed."""
     n = frame.nodes
@@ -643,7 +567,7 @@ def _true_items(frame: Frame, tube: str, tag: str, top: _Top | None = None,
     else:
         horizontal = math.hypot(other3[0] - rear3[0], other3[1] - rear3[1])
         rear, other = (0.0, rear3[2]), (horizontal, other3[2])
-    body = _stay_body(frame, t, rear, other, curved=False)  # its normal n points up
+    body = stay_body(frame, t, rear, other, curved=False)  # its normal n points up
     length = body.length
 
     # The angle to horizontal is drawn at the dropout end: a horizontal ray forward and an
@@ -662,12 +586,16 @@ def _true_items(frame: Frame, tube: str, tag: str, top: _Top | None = None,
     if top is not None and top.cap is not None and side > 0 and developed:
         reach = max(reach, _cap_height(body, top.cap) + 6.0)  # past the cap angle's rays
     offset = side * (body.r + reach)
+    begin = end_length(frame, tube, style)  # true lengths: the strip is the tube's own length
+    far = None  # a wrap-around's strip, from one dropout to the other, ends at the other's tang
+    if t.wrap_radius:
+        far = length - end_length(frame, tube.removesuffix("_l") + "_r", style)
     if top is None:
-        outline = _outline(body)
+        outline = _outline(body, stops=(begin, far))
         lengths = [Marked(f"Dim{tag}{kind}", linear_dim(rear, other, offset, mm_label(length),
                                                    gap=TRUE_LABEL_GAP))]
     else:
-        outline = _top_end(body, top.cap or 0.0)
+        outline = _top_end(body, top.cap or 0.0, begin)
         lengths = _stay_lengths(body, top, offset, tag, kind)
     items: list = [Marked(f"Center{tag}{kind}", [Line(rear, other, "center")]),
                    Marked(f"Outline{tag}{kind}", outline),
@@ -694,23 +622,26 @@ def _true_items(frame: Frame, tube: str, tag: str, top: _Top | None = None,
     return items
 
 
-def _top_end(body: _Body, cap: float) -> list:
+def _top_end(body: _Body, cap: float, begin: float = 0.0) -> list:
     """The stay's outline with its top end as built (FR-5a, sabcad.stay_tops): on the cap
     line through the top node, turned `cap` degrees from square toward level. So the upper
     edge (+n) ends (OD/2) tan(cap) short of the node, the lower edge as far past it, and the
     cap joins them (sabcad.stay_tops.cap_offset); 0 is square at the node. The dropout end
-    is left open."""
+    is square at `begin`, the distance of the tang from the dropout node."""
     k = cap_offset(2 * body.r_at(body.length), cap)  # the cap is on the top end's diameter
-    (upper_start, upper_node), (lower_start, lower_node) = body.edge(1), body.edge(-1)
+    (_, upper_start), (_, lower_start) = (body.edge_points(side, begin)[0] for side in (1, -1))
+    (upper_node, lower_node) = body.edge(1)[1], body.edge(-1)[1]
     upper_end, lower_end = _at(upper_node, body.u, -k), _at(lower_node, body.u, k)
+    start = Line(upper_start, lower_start, "outline")
     if body.profile is None:
         return [Line(upper_start, upper_end, "outline"),
-                Line(lower_start, lower_end, "outline"), Line(upper_end, lower_end, "outline")]
+                Line(lower_start, lower_end, "outline"), Line(upper_end, lower_end, "outline"),
+                start]
     # A tapered stay: each edge follows the profile up to the cap line.
-    upper = [p for _, p in body.edge_points(1, 0.0, body.length - k)][:-1] + [upper_end]
-    lower = [p for _, p in body.edge_points(-1)] + [lower_end]
+    upper = [p for _, p in body.edge_points(1, begin, body.length - k)][:-1] + [upper_end]
+    lower = [p for _, p in body.edge_points(-1, begin)] + [lower_end]
     return [Line(p, q, "outline") for edge in (upper, lower) for p, q in zip(edge, edge[1:])
-            if math.dist(p, q) > 1e-9] + [Line(upper_end, lower_end, "outline")]
+            if math.dist(p, q) > 1e-9] + [Line(upper_end, lower_end, "outline"), start]
 
 
 def _stay_lengths(body: _Body, top: _Top, offset: float, tag: str, kind: str = "True") -> list:

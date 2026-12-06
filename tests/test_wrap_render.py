@@ -244,7 +244,9 @@ def test_capped_and_butted_outputs_unchanged(name):
     """FR-5 straight invariance: with no wrap, the STL's facets, the side and rear views' SVG
     and the cut list's CSV are what they were before the wrap (recorded at the commit before
     it). The STL digests were re-recorded for the flat crown (FR-10), which changes the crown
-    and the blades only (tests/test_crown.py); the side SVG is compared without its crown."""
+    and the blades only (tests/test_crown.py); the side SVG is compared without its crown.
+    The true-length views were re-recorded for the stays' ends at their tangs (FR-19): the
+    side and the dropout view are as first recorded."""
     values = dict(straight_defaults(), **CAPPED_DESIGNS[name])
     frame = solve(values)
     want = CAPPED[name]
@@ -432,7 +434,9 @@ def test_developed_strip_shows_each_arc_and_the_whole_length():
     want = [h["leg"], h["leg"] + arc, h["leg"] + arc + h["ring"], h["leg"] + 2 * arc + h["ring"]]
     assert ticks == pytest.approx(want, abs=1e-5)
     outline = _outline_points(_group(view, "OutlineSeatStayDeveloped"))
-    assert max(x for x, _ in outline) == pytest.approx(h["total"])
+    # the strip runs from one dropout to the other, and its outline from tang to tang (FR-19)
+    assert min(x for x, _ in outline) == pytest.approx(30.0)
+    assert max(x for x, _ in outline) == pytest.approx(h["total"] - 30.0)
 
 
 def View_of(group):
@@ -442,14 +446,17 @@ def View_of(group):
 
 def test_tapered_strip_is_symmetric():
     """FR-19, review focus 2: the developed strip of a tapered wrap is narrow at both ends
-    and full width in the middle: its outline's half width at x and at (length - x) agree."""
+    and full width in the middle: its outline's half width at its tang and at (length - tang)
+    agree."""
     frame, values = make(**WRAP)
     total = frame.numbers["tube_length:seat_stay_l"]
     view = views_of(frame, values)["seat_stay_true"]
     pts = _outline_points(_group(view, "OutlineSeatStayDeveloped"))
     ys = sorted({round(y, 6) for _, y in pts})
     assert ys[-1] - ys[0] == pytest.approx(16.0)  # full width in the middle
-    ends = [y for x, y in pts if x < 1e-6 or x > total - 1e-6]
+    # the outline begins and ends at the tangs, 30 mm from each node (FR-19), where the tube
+    # is at its tapered diameter
+    ends = [y for x, y in pts if abs(x - 30.0) < 1e-6 or abs(x - (total - 30.0)) < 1e-6]
     assert max(ends) - min(ends) == pytest.approx(12.5)  # the tapered ends, both
 
 

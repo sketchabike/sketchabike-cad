@@ -44,7 +44,7 @@ from sabcad.drawing.primitives import (
 from sabcad.drawing.bends import bend_table_view
 from sabcad.drawing.compose import page2_view, page3_views
 from sabcad.drawing.rear import second_row
-from sabcad.drawing.sheet import STAY_NOTE, make_pdf, title_numbers
+from sabcad.drawing.sheet import make_pdf, title_numbers
 from sabcad.drawing.side import side_view
 from sabcad.outputs import check_pdf
 from straight import straight_defaults
@@ -114,7 +114,8 @@ def _n(stream) -> int:
 def _side_at(name):
     """The side view of a case laid out for a given text size (model mm)."""
     frame, values = solve(CASES[name]), CASES[name]
-    return lambda size: side_view(frame, bb_shell_od=values["bb_shell_od"], text_size=size)
+    return lambda size: side_view(frame, bb_shell_od=values["bb_shell_od"], text_size=size,
+                                  dropouts=values)
 
 
 def _in_drawing(tags) -> bool:
@@ -153,12 +154,11 @@ def test_one_to_one_pages_unchanged(name):
     rear triangle's details exactly as the 1:1 layout makes them on its own (layout_page of
     page2_view and page3_views at the FR-21 text size): the same content streams, byte for
     byte, and the same page sizes. The overview is added in front and changes nothing on
-    them. Both carry the stay note."""
+    them. Neither carries a note row."""
     frame, path, streams = _render(name)
     v = CASES[name]
     title = TitleBlock(v["design_name"], TODAY, frame.layout, __version__,
-                       title_numbers(frame.numbers), tuple(w.message for w in frame.warnings),
-                       (STAY_NOTE,))  # the note row of pages 2 and 3 (FR-20)
+                       title_numbers(frame.numbers), tuple(w.message for w in frame.warnings))
     table = bend_table_view(frame)  # the bend table stands on page 3 of a bent design
     alone = render_pdf([
         layout_page([page2_view(frame, v)], title),
@@ -170,14 +170,13 @@ def test_one_to_one_pages_unchanged(name):
 
 
 @pytest.mark.parametrize("name", list(CASES))
-def test_overview_has_no_stay_note(name):
-    """FR-17, FR-20: the stay note is on pages 2 and 3 only: page 1's text has none of it,
-    whatever the design, and its band is as the numbers and warnings make it."""
+def test_no_page_has_a_stay_note(name):
+    """FR-17, FR-20: the stays end at their dropouts, so no page carries a note that they are
+    drawn to the axle: the text of pages 1, 2 and 3 has none of it, whatever the design."""
     _, path, streams = _render(name)
-    assert "Stays are drawn" not in pdf_tools.text(path, 1)
-    assert STAY_NOTE.split()[0] not in [t for _, t, *_ in pdf_tools.text_runs(streams[0])]
-    for page in (2, 3):
-        assert "Stays are drawn" in pdf_tools.text(path, page)
+    for page in (1, 2, 3):
+        assert "Stays are drawn" not in pdf_tools.text(path, page)
+    assert "Stays" not in [t for _, t, *_ in pdf_tools.text_runs(streams[0])]
 
 
 # --- FR-17 scale ----------------------------------------------------------------------------

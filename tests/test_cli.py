@@ -384,7 +384,7 @@ def test_page_too_large_exits_1_writes_nothing(tmp_path, stl):
     result = run(design, *(() if stl else ("--no-stl",)))
     assert result.returncode == 1, result.stderr
     assert result.stderr.splitlines() == [
-        "- PDF not built (PageTooLarge: page would be 5239 x 2694 mm; the limit is "
+        "- PDF not built (PageTooLarge: page would be 5239 x 2684 mm; the limit is "
         "5000 mm per side)"]
     assert result.stdout == ""
     assert (tmp_path / "huge.pdf").read_bytes() == b"old pdf"

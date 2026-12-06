@@ -52,9 +52,9 @@ def page2_view(frame: Frame, values: dict) -> View:
     """Page 2 (FR-17): the side view with the rear tire's arcs, with the seat stays' and the
     chainstays' along-the-stay views beside it (FR-19a), each a marked group and each with the
     tire's section."""
-    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tire=values)
-    seat = seat_stay_along(frame, side, tire=values)
-    chain = chainstay_along(frame, side, **_sizes(values), tire=values)
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tire=values, dropouts=values)
+    seat = seat_stay_along(frame, side, tire=values, dropouts=values)
+    chain = chainstay_along(frame, side, **_sizes(values), tire=values, dropouts=values)
     return View("side", side.items + [Marked("seatstayalong", seat.items),
                                       Marked("chainstayalong", chain.items)])
 
@@ -72,9 +72,9 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     - chainstays: the dropout view, the chainstay view and the chainstays' true-length view,
       left to right;
     - seatstays: the seat stays' true-length view, the wrap's second row below it."""
-    side = side_view(frame, bb_shell_od=values["bb_shell_od"])
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"], dropouts=values)
     rear = {v.name: v for v in _rear(frame, values)}
-    seat = seat_stay_along(frame, side, tire=values)
+    seat = seat_stay_along(frame, side, tire=values, dropouts=values)
     # The arcs are broken behind every label as the screen enlarges it (FR-28, FR-18a), at the
     # tab's whole-drawing scale. That scale is taken from the tab with the whole arcs in it.
     # Breaking only removes pieces, and the margin comes from the labels alone, so that tab's
@@ -87,7 +87,8 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     return {
         "side": View("side", side.items + [arcs, Marked("seatstayalong", seat.items)]),
         "chainstays": combine_views([rear["dropout_side"],
-                                     chainstay_along(frame, side, **_sizes(values), tire=values),
+                                     chainstay_along(frame, side, **_sizes(values), tire=values,
+                                                     dropouts=values),
                                      rear["chainstay_true"]], gap=TAB_GAP),
         "seatstays": combine_views([rear["seat_stay_true"]], below=second_row(frame),
                                    gap=TAB_GAP),

@@ -137,6 +137,18 @@ def tube_end(frame: Frame, tube: str) -> Vec3:
     return tuple(n + d * c for n, c in zip(node, u))
 
 
+def tang_length(frame: Frame, tube: str) -> float:
+    """How far a stay or blade stops from its dropout node: the tang distance, along the
+    tube (the same as the distance from the node to `tube_end`)."""
+    return math.dist(frame.nodes[_tube(frame, tube).end], tube_end(frame, tube))
+
+
+def end_length(frame: Frame, tube: str, style: str) -> float:
+    """How far from its dropout node the outline of the stay or blade `tube` ends in a
+    drawing (PRD FR-18, FR-19): at its tang, or at the node itself for the `plate` style."""
+    return 0.0 if style == PLATE else tang_length(frame, tube)
+
+
 def hidden_limit(od: float, offset: float, thickness: float, k: float) -> float:
     """The largest tang radius whose plate section stays HIDDEN_MARGIN inside the stay, to
     first order: sqrt(R^2 - a^2/(1 - k^2)), R = od/2 - margin, a = offset + thickness/2,
@@ -296,6 +308,24 @@ def outline_segments(pieces: list[list[Point]], cutouts: list[list[Point]]) -> l
         for a, b in edges(cutout):
             out += _cutout_edge_parts(a, b, pieces, cutouts[:i] + cutouts[i + 1:])
     return _unique(out)
+
+
+def drawn_outline(frame: Frame, end: str, style: str, *, old: float, thickness: float
+                  ) -> tuple[list[Segment], list[Disc]]:
+    """The right plate of the dropout at `end` as the drawings show it, in the side plane
+    (model x, z): its outline segments, unhidden, and its round holes (the hanger's eye, a
+    circle so that no polygon edge meets it). `plate` is its PLATE_LENGTH x PLATE_HEIGHT
+    rectangle centered on the axle, with no holes (PRD FR-11, FR-19)."""
+    if style == PLATE:
+        ax, _, az = frame.nodes[f"{end}_axle"]
+        w, h = PLATE_LENGTH / 2, PLATE_HEIGHT / 2
+        corners = [(ax - w, az - h), (ax + w, az - h), (ax + w, az + h), (ax - w, az + h)]
+        return list(zip(corners, corners[1:] + corners[:1])), []
+    shape = dropout_shape(end, style, "r", frame, old=old, thickness=thickness)
+    facets = drawing_facets(max(d.r for hull in shape.pieces + shape.cutouts for d in hull))
+    pieces, cutouts = shape_polygons(shape, facets)
+    # The first cut-out is the slot; the others are the hanger's eye hole.
+    return outline_segments(pieces, cutouts[:1]), [hole[0] for hole in shape.cutouts[1:]]
 
 
 def tube_band(frame: Frame, tube: str, *, start: str) -> list[Point]:

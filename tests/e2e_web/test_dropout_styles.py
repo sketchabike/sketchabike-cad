@@ -81,9 +81,10 @@ def test_dropout_inputs_show_labels(page, site):
 @pytest.mark.parametrize("style", REAR.choices)
 def test_each_rear_style_redraws_rear_tab(page, site, style):
     """FR-28, FR-18: for each rear style the Chainstays tab shows the core's views for those
-    values, element by element, and the Side tab is the core's side view for them: the one it
-    was (no node moves), except for the plate style, where the default stays (tapered, PRD
-    5.2) end at their nodes, so their taper starts there and their outline moves."""
+    values, element by element, and the Side tab is the core's side view for them: it draws
+    that style's dropout and the stays end at their tangs (FR-18), so it differs from the
+    default's for every other style but the first (a different shape or a plate), and the
+    vertical style without a hanger has the default's outline less the hanger."""
     values = {**defaults(), "rear_dropout": style}
     open_ready(page, site)
     side_before = dom_items(page.locator("#view-side svg"))
@@ -98,7 +99,7 @@ def test_each_rear_style_redraws_rear_tab(page, site, style):
     page.get_by_role("tab", name="Side").click()
     side = dom_items(page.locator("#view-side svg"))
     assert side == svg_items(core_side_svg(values))
-    assert (side == side_before) == (style != "plate")
+    assert (side == side_before) == (style == "vertical_hanger")
 
 
 STYLES_3D = [(rear, "vertical") for rear in REAR.choices] + [("vertical_hanger", "plate")]

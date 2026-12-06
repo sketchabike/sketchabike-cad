@@ -1229,7 +1229,6 @@ function selectTab(tab) {
     $(t.getAttribute('aria-controls')).hidden = !selected;
   }
   $('view-hint').textContent = HINTS[tab.dataset.view];
-  $('stay-note').hidden = tab.dataset.view === '3d';
   if (model.open) model.opened();
   else model.closed();
 }

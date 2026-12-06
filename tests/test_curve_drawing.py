@@ -18,7 +18,7 @@ import pytest
 
 import pdf_tools
 from pdf_tools import overlap
-from test_taper_drawing import FIXTURE, _group, _rear, straight_dump
+from test_taper_drawing import _group, _rear, recorded_dump, straight_dump
 
 from sabcad.curves import bend_axes, path_of
 from sabcad.drawing.primitives import Arc, Circle, Line, Marked, Polyline, Text, text_box
@@ -107,7 +107,7 @@ def dense(frame, t, axes, step=0.25):
 
 def test_straight_views_unchanged():
     """FR-18, FR-19: with no bends every view is exactly what it was before curves."""
-    assert json.loads(json.dumps(straight_dump())) == json.loads(FIXTURE.read_text())
+    assert json.loads(json.dumps(straight_dump())) == recorded_dump()
 
 
 def test_straight_stay_keeps_its_view_beside_a_bent_one():
@@ -440,7 +440,7 @@ def test_dropout_view_cover_pieces_are_convex():
     """FR-19, tapers lesson: the pieces that hide the dropout's lines behind a bent stay's
     band are convex (the separating-axis clipping needs it), also where the stay bends close
     to the dropout."""
-    from sabcad.drawing.rear import bent_covers
+    from sabcad.drawing.side import bent_covers
     frame, values = make(chainstay_bend1_pos=40.0, chainstay_bend1_offset=15.0,
                          chainstay_bend1_plane=90.0, chainstay_bend1_radius=60.0)
     for piece in bent_covers(frame, "chainstay_r", start="tang"):

@@ -311,8 +311,9 @@ def test_seat_stay_top_end(name):
     the cap drawn between their ends (0.01 mm). Butted, both edges end square at the node.
     Capped, the angle is labeled "<a>°" and measured from square: for a non-zero angle, an
     arc centered on the top node sweeps |a| (0.01°) from a line square to the stay to one
-    along the cap; at 0° there is no arc. Butted, no cap angle is shown. The default stay
-    tapers (PRD 5.2), so this is the straight twin; the tapered one is below."""
+    along the cap; at 0° there is no arc. Butted, no cap angle is shown. The outline begins
+    square at the tang, 30 mm from the dropout node (FR-18, FR-19). The default stay tapers
+    (PRD 5.2), so this is the straight twin; the tapered one is below."""
     values = dict(CASES[name], **STRAIGHT_STAYS)
     _, _, stream = _render(values, "rear-straight-" + name)
     dropout, top, u, n = _seat_stay_axis(stream)
@@ -323,12 +324,16 @@ def test_seat_stay_top_end(name):
     k = r * math.tan(math.radians(a))
     paths = [[_local(p, dropout, u, n) for p in pts]
              for _, _, _, pts in _tagged(stream, "OutlineSeatStayTrue")]
-    assert len(paths) == 3
+    assert len(paths) == 4  # two edges, the cap, and the closing line at the tang
+    tang = 30.0
     upper, lower = ([p for p in paths if all(q[1] == pytest.approx(edge, abs=0.01) for q in p)]
                     for edge in (r, -r))
-    assert sorted(q[0] for q in upper[0]) == pytest.approx([0, length - k], abs=0.01)
-    assert sorted(q[0] for q in lower[0]) == pytest.approx([0, length + k], abs=0.01)
-    [end] = [p for p in paths if p not in upper + lower]
+    assert sorted(q[0] for q in upper[0]) == pytest.approx([tang, length - k], abs=0.01)
+    assert sorted(q[0] for q in lower[0]) == pytest.approx([tang, length + k], abs=0.01)
+    start, end = sorted((p for p in paths if p not in upper + lower),
+                        key=lambda p: min(q[0] for q in p))
+    assert [x for x, _ in start] == pytest.approx([tang, tang], abs=0.01)
+    assert sorted(y for _, y in start) == pytest.approx([-r, r], abs=0.01)
     lower_end, upper_end = sorted(end, key=lambda q: q[1])
     assert [*upper_end, *lower_end] == pytest.approx([length - k, r, length + k, -r], abs=0.01)
 
@@ -356,8 +361,9 @@ def test_seat_stay_top_end(name):
 @pytest.mark.parametrize("name", list(STAY_TOP_CASES))
 def test_seat_stay_top_end_tapered(name):
     """FR-19, PRD 5.2: the default seat stay's true-length view. The edges follow the
-    profile: the end diameter from the dropout node to the tube end (the tang distance
-    along), then linearly to the stay's own diameter over the taper length, then that. The
+    profile from the tube end (the tang distance along), where the outline begins square with
+    the end diameter (the narrow stretch between the node and the tang is inside the dropout
+    and not drawn): linearly to the stay's own diameter over the taper length, then that. The
     top end is as for a straight stay: the upper edge ends (OD/2) tan a short of the
     center line's length and the lower edge as much past it (capped; butted, a = 0)."""
     from sabcad.dropouts import TANG_DISTANCE
@@ -378,14 +384,17 @@ def test_seat_stay_top_end_tapered(name):
     paths = [[_local(p, dropout, u, n) for p in pts]
              for _, _, _, pts in _tagged(stream, "OutlineSeatStayTrue")]
     edges = [p for p in paths if p[0][1] * p[1][1] > 0]  # along one side of the stay
-    assert len(edges) >= 6  # each edge: dropout end, taper, rest (a cap may be split)
+    assert len(edges) >= 4  # each edge: taper, rest (a cap may be split)
+    [start] = [p for p in paths if len(p) == 2 and abs(p[0][0] - tang) < 0.01
+               and abs(p[1][0] - tang) < 0.01]  # the closing line at the tang
+    assert sorted(y for _, y in start) == pytest.approx([-end_od / 2, end_od / 2], abs=0.01)
     for path in edges:
         for x, y in path:
             assert abs(y) == pytest.approx(half_width(x), abs=0.01), (x, y)
-    # the kinks, on both edges: at the tube end and where the taper ends
+    # the kinks, on both edges: where the edges begin at the tube end, and where the taper ends
     xs = sorted(x for path in edges for x, _ in path)
-    for kink in (tang, tang + taper):
-        assert sum(abs(x - kink) < 0.01 for x in xs) == 4  # two edges, two segments each
+    assert sum(abs(x - tang) < 0.01 for x in xs) == 2  # one segment of each edge begins there
+    assert sum(abs(x - (tang + taper)) < 0.01 for x in xs) == 4  # two edges, two segments each
     corners = [(x, y) for path in paths for x, y in path if abs(abs(y) - od / 2) < 0.01]
     for want in ((length - k, od / 2), (length + k, -od / 2)):  # the cap's two ends
         assert any(math.dist(want, c) < 0.01 for c in corners), want
@@ -936,10 +945,10 @@ def test_short_stay_stub_stops_at_its_node(style):
 
 def test_page3_grows_by_the_view():
     """FR-19, FR-21: page 3's height is that of its true-length views (551 mm diamond, 590 mm
-    Hellenic: the stacked stay lengths are LABEL_ROOM apart, FR-18) plus the stay note's row
-    (FR-20, 6 mm: 557 and 596 mm), and its width is the width of the dropout view and the two
+    Hellenic: the stacked stay lengths are LABEL_ROOM apart, FR-18), with no note row
+    (FR-20: 551 and 590 mm), and its width is the width of the dropout view and the two
     true-length views, their two 15 mm gaps and the margins, rounded up (within 1 mm)."""
-    for layout, h in (("diamond", 557), ("hellenic", 596)):
+    for layout, h in (("diamond", 551), ("hellenic", 590)):
         v = dict(straight_defaults(), layout=layout, design_name=layout)
         frame, path, _ = _render(v, f"rear-grows-{layout}")
         widths = [b[2] - b[0] for b in (view.bbox() for view in views_of(frame, v))]

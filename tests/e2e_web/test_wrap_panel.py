@@ -124,8 +124,7 @@ def first_load_is_clean(page) -> None:
 
 def test_first_load_shows_no_problems_and_no_warnings(page, site):
     """Product rule (FR-5): a fresh page (a new browser context, so nothing autosaved) opens on
-    the default design with the engine ready, the drawing shown, no problem and no warning. The
-    stay note, which is information on every design, is shown and is not a warning."""
+    the default design with the engine ready, the drawing shown, no problem and no warning."""
     page.set_viewport_size({"width": 1280, "height": 800})
     page.add_init_script("window.__storedAtStart = localStorage.getItem('sabcad.values');")
     page.goto(site)
@@ -133,7 +132,6 @@ def test_first_load_shows_no_problems_and_no_warnings(page, site):
     assert page.evaluate("window.__storedAtStart") is None  # nothing autosaved before this load
     wait_text(page, "#numbers", core_text(defaults()))
     first_load_is_clean(page)
-    expect(page.locator("#stay-note")).to_be_visible()
     screenshot(page, "wrap-first-load")
 
 

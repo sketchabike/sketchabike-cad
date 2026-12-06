@@ -27,8 +27,8 @@ from sabcad.drawing.dims import linear_dim, mm_label, upright
 from sabcad.drawing.primitives import (TEXT_SIZE, Arc, Circle, Line, Marked, Point, Polyline,
                                        Text, View, arc_points, text_box, translate)
 from sabcad.drawing.rear import TRUE_LABEL_GAP
-from sabcad.drawing.side import _Body, _outline, _tube_body
-from sabcad.dropouts import PLATE_LENGTH, plate_mid
+from sabcad.drawing.side import _Body, _outline, _tube_body, end_stop
+from sabcad.dropouts import PLATE_LENGTH, end_length, plate_mid
 from sabcad.model import Frame
 from sabcad.tire import tire_section
 from sabcad.wrap import tube_wrap
@@ -45,20 +45,24 @@ _SLACK = 1e-6  # mm: float noise allowed in the clearance
 _CHUNK = 8  # segments in a run, in the search for D
 
 
-def seat_stay_along(frame: Frame, side: View, tire: dict | None = None) -> View:
+def seat_stay_along(frame: Frame, side: View, tire: dict | None = None,
+                    dropouts: dict | None = None) -> View:
     """The seat stays in their common plane, beside `side`: above and behind the side view's
     seat stay line (n up and back). Given the design's values as `tire`, the rear tire's section
-    in that plane is drawn (sabcad.tire.tire_section)."""
+    in that plane is drawn (sabcad.tire.tire_section). Given them as `dropouts`, the stays end at
+    their dropouts (PRD FR-19a), else at the nodes."""
     return _view(frame, side, "seat_stay_along", "seat_stay", "SeatStay", up=True,
-                 extra=lambda project, point, d2, n: ([], None, [], 0.0), tire=tire)
+                 extra=lambda project, point, d2, n: ([], None, [], 0.0), tire=tire,
+                 dropouts=dropouts)
 
 
 def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickness: float,
                     bb_shell_od: float, bb_shell_width: float,
-                    tire: dict | None = None) -> View:
+                    tire: dict | None = None, dropouts: dict | None = None) -> View:
     """The chainstays in their common plane, below `side`'s chainstay line: with the BB shell
     (bb_shell_width along y, bb_shell_od across the stays) and the dropout plates, and, given
-    the design's values as `tire`, the rear tire's section in that plane."""
+    the design's values as `tire`, the rear tire's section in that plane. Given them as
+    `dropouts`, the stays end at their dropouts (PRD FR-19a), else at the nodes."""
     n3 = frame.nodes
 
     def extra(project, point, d2, n):
@@ -84,16 +88,18 @@ def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickn
         return items, shell, old, PLATE_LENGTH / 2
 
     return _view(frame, side, "chainstay_along", "chainstay", "Chainstay", up=False, extra=extra,
-                 tire=tire)
+                 tire=tire, dropouts=dropouts)
 
 
 def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
-          extra: Callable, tire: dict | None) -> View:
+          extra: Callable, tire: dict | None, dropouts: dict | None) -> View:
     """The view of the stay pair `pair` (tag `tag`): its stays, then what `extra` adds; moved
     clear of `side` along n, up and back (`up`) or down. `extra(project, point, d2, n)` gives
     (more items, the body the stays' outlines end on or None, the extra spacings behind the
     dropouts as (span, tag, label prefix, point, point), how far behind the dropout node the
-    dropout spacing's extension lines start). `tire`, the design's values or None, adds the
+    dropout spacing's extension lines start). `dropouts`, the design's values or None, ends each
+    stay's outline square at its dropout's tang (the node for `plate`); a wrap-around, drawn
+    whole from one dropout to the other, at both. `tire`, the design's values or None, adds the
     tire's section circle once the dimensions are placed: a reference, so no dimension moves
     for it, but a view item, so the offset keeps it ALONG_CLEAR from the side view."""
     nodes = frame.nodes
@@ -132,7 +138,14 @@ def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
                           project=project, origin=origin)
         suffix = "Wrap" if wrap else t.name[-1].upper()
         items.append(Marked(f"Center{tag}Along{suffix}", body.center_items()))
-        items.append(Marked(f"Outline{tag}Along{suffix}", _outline(body, start=shell)))
+        stops = (None, None)
+        if dropouts is not None:
+            style = dropouts["rear_dropout"]
+            # A wrap-around, drawn whole from its right dropout to its left, stops at both tangs.
+            first = end_length(frame, f"{pair}_r", style) if wrap else None
+            stops = (first, end_stop(frame, t.name, style, body))
+        items.append(Marked(f"Outline{tag}Along{suffix}", _outline(body, start=shell,
+                                                                    stops=stops)))
     items += added
     items += _dimensions(frame, left, tag, point, d2, n, items, spans, foot)
     if tire is not None:

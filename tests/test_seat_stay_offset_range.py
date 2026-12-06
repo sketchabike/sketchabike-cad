@@ -316,6 +316,9 @@ def test_existing_designs_are_byte_identical(name, tmp_path):
     SVG and the STL) keep the fingerprints recorded before the range grew. The numbers and the
     Side SVG (less the crown's outline group) are as first recorded; the PDF's and the STL's
     were re-recorded for the flat crown (FR-10, FR-18), which adds the outline and changes the
-    crown and blade parts only (tests/test_crown.py)."""
+    crown and blade parts only (tests/test_crown.py); the PDFs again for the dropouts in the
+    Side view and the stays' ends (FR-18, FR-19), which add the dropout outlines and cut the
+    stays' and blades' outlines at their tangs, and take away the stay note (FR-20): the
+    numbers, the Side SVG (which draws no dropout) and the STL are as first recorded."""
     got = fingerprint_fresh(name, tmp_path)
     assert got == BASELINE[name]

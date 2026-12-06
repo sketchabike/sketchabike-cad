@@ -541,8 +541,7 @@ IDs are stable; every test names the requirement it covers.
   defaults on a fresh page, with nothing autosaved, give a design with no refusal and no
   design warning (FR-5, FR-5a), on the page, in the PDF and in the numbers. The rule is met by
   the defaults themselves, never by hiding or muting a warning: a default that would warn is
-  changed. The stay note of FR-28 is information shown with every design, not a warning, and
-  is not affected. Two tests hold it: the core's, on the defaults (and the defaults with
+  changed. Two tests hold it: the core's, on the defaults (and the defaults with
   Wrap-around), and the browser's, on a fresh first load in Chromium and Firefox, which also
   shows that a design known to warn (Butted) does show its warning through the same elements **[P]**.
 
@@ -657,8 +656,9 @@ IDs are stable; every test names the requirement it covers.
     side-plane band, which hides the dropout's lines (FR-19), is its profile polygon, not a
     rectangle: 4 points, or 6 when the taper ends along the tube **[P]**.
   - The joint is a tang that the stay or blade slides over **[U]**. Stays and blades are cut
-    back in 3D only (3D conventions), and no node moves, so no number changes with the style
-    **[U]**; nor do pages 1 and 2 (FR-19) **[U]**, or any warning (FR-5) **[P]**.
+    back in 3D (3D conventions) and end at their tangs in every drawing (FR-18, FR-19, FR-19a);
+    no node moves, so no number changes with the style **[U]**, and neither does any warning
+    (FR-5) **[P]**. The drawings do show the style: the side view draws each dropout (FR-18).
   - Our own shapes: circles and slots only, nothing traced **[U]**. Reference drawings, and
     any copies or traced outlines of them, never enter the repository; the 3D model may be
     derived from references **[U]**.
@@ -937,7 +937,27 @@ IDs are stable; every test names the requirement it covers.
   width and T the steerer's OD at its crown end: 36.6 mm at the defaults), centered on the
   axis, in the `outline` style (group `OutlineCrown`); it is a
   line like the tubes' outlines, so labels keep their clearances from it and it is never
-  broken **[P]**. A dimension or extension line is broken where it would pass behind another
+  broken **[P]**. The dropouts and the stays' and blade's ends **[U]** (a finished bike diagram
+  with dropouts does not run its stay outlines to the axle, which is not accurate for length;
+  they taper to where they join the dropout) **[P]**: the Side view (page 2, the overview and the Side tab) draws the
+  drive-side (right) plate of each dropout, as page 3's dropout view does, as outlines
+  (`OutlineDropoutRear`, `OutlineDropoutFront`, in the `outline` style, drawn before the tire):
+  the rear's the style's shape with the hanger's eye as a circle when it has one, the front's the
+  `vertical` shape, with the constants of FR-11; each hides its lines under the band of the
+  stays (the blade) that is nearer the viewer, exactly as FR-19's dropout view does, so the
+  rear's lines are page 3's, the same lines in the same place. `plate` draws its 40 x 30 mm
+  rectangle centered on the axle, hidden the same way, the bands starting at the node. Every
+  stay's and blade's outline ends square at its tang (`dropouts.tube_end`: the dropout node plus
+  the tang distance along the end leg) with a closing line across it, as wide as the tube is
+  there, its edges tapering into it as the profile says (a bent tube's edges, parallel to its
+  legs and concentric round its arcs, as before); for `plate` it ends square at the node, the
+  plate's own definition. A wrap-around's two tangs are the same, at each end of the one tube.
+  The far ends are as before (the crown's outline is the blade's far end). The center lines
+  still run node to node, to the axle, as geometry; the axle marks, every dimension's value and
+  the cut list (whose cut length already runs to the tang) are unchanged. The dropouts and the
+  shortened outlines are lines like the tubes': labels keep their clearances from them, they
+  are never broken, and a dimension line is placed clear of them as of every outline
+  **[P]**. A dimension or extension line is broken where it would pass behind another
   label, leaving 1 mm clear around the label; tube outlines and center lines are never broken.
   This holds on every page and on screen **[P]**. A center-to-center dimension's extension
   lines start on the center line; a dimension to a physical point starts at that point as
@@ -1008,7 +1028,8 @@ IDs are stable; every test names the requirement it covers.
   Tube outlines in the true-length views and the dropout side view's stubs follow
   the tapered profile (FR-21); in the true-length seat stay the cap is drawn at the top end's
   diameter. In the dropout side view a stay hides the plate's outline under its profile
-  band, which is concave for a flared stay, so it hides in two convex parts **[P]**.
+  band, which is concave for a flared stay, so it hides in two convex parts **[P]**. The true-length views' stays begin square at their tangs
+  (at the node for `plate`), as in every drawing (FR-18) **[P]**.
   The dropout side view **[U]** / **[P]**:
   - The first view on page 3, left of the true-length views: the drive-side rear dropout at 1:1,
     in true shape. Model (x, z) maps to drawing (x, y) as on page 2: front to the right, seen
@@ -1017,17 +1038,21 @@ IDs are stable; every test names the requirement it covers.
     mark, each stay's projected center line from the axle to 80 mm out **[P]**, and each
     stay's edges from its tube end (square) to that reach (open). The plate's outline is
     hidden inside a stay's band, as the stay is nearer the viewer. `plate` shows its
-    rectangle, with the stays to the axle **[U]**.
+    rectangle, with the stays from the node **[U]**.
   - One dimension, θ: the angle between the chainstay and seat stay center lines at the axle,
     in the side plane, its arc at about 60 mm **[P]**, its label horizontal with no prefix
     ("65.9°" at the defaults, "58.3°" Hellenic). It is the angle a builder matches when
     choosing a real dropout. No constant of FR-11 is dimensioned **[U]**.
-  - The true-length views are unchanged, item for item: their stays are drawn to the dropout
-    end, center to center **[U]**.
+  - The true-length views draw their stay from its tang (the node for `plate`) with a closing
+    line across, the center line, the axle mark, the dimensions and the length of the stay
+    unchanged: the length is center to center, to the node. A bent stay's developed strip begins
+    at its tang too; a wrap-around's, from one dropout to the other, ends at the other's tang as
+    well. The bend-plane views below it begin at the tang too (their dimensions still measure from
+    the node); the wrap's join and ring views show an arc of the tube, not an end **[P]**.
   - The page grows by the view and its gap. The title block is unchanged on every page,
     with no style line, so pages 1 and 2 do not change with the style; the wider block may
     wrap a warning onto fewer rows on page 3 **[U]**.
-  - The front dropout is not drawn: 3D only, until a page details the fork **[U]**.
+  - The front dropout is drawn in the side view (FR-18); this page details the rear **[U]**.
   - The Chainstays tab (FR-28) shows the view first, with the PDF's items **[P]**.
   A bent stay (curves, 5.2) changes pages 2 and 3 so **[P]**: the along views (FR-19a) draw each
   stay's projected center line and edges; on page 3 the dropout view's stub follows the end leg and then the bend, its
@@ -1089,8 +1114,10 @@ IDs are stable; every test names the requirement it covers.
     projection).
   - **Content.** Both stays' center lines and edges at the outside diameter, following the taper
     profile (FR-21). A bent stay is its projection: its center line and edges as the curve
-    seen in the plane. A wrap-around seat stay is drawn whole, ring included. The stays' ends
-    are drawn square, with no seat tube, top tube or cap detail. The chainstay view also draws
+    seen in the plane. A wrap-around seat stay is drawn whole, ring included. Each stay's outline ends
+    square at its tang, or at the node for `plate`, with a closing line across (FR-18); a
+    wrap-around's, from one dropout to the other, ends at both. There is no seat tube, top tube
+    or cap detail. The chainstay view also draws
     the BB shell (a rectangle, `bb_shell_width` along y by `bb_shell_od` across the stays) and
     the two dropout plates (a 40 mm symbol, its thickness `dropout_thickness`, centered at the
     plate's mid-plane), and no seat stay; the seat stay view draws the seat stays only.
@@ -1133,13 +1160,11 @@ IDs are stable; every test names the requirement it covers.
   `Sketch-A-Bike CAD 0.1.0`) on every page, on one row; the block has the same number of rows
   and the same height as before. The PDF document info carries `Sketch-A-Bike CAD` as Creator
   and Producer. **[P]**
-  Pages 2 and 3 (not page 1) also carry a plain note row under the block's other rows, in the
-  same text as the number rows: "Stays are drawn center to center to the axle; cut them to fit
-  the dropout (see the dropout view, page 3)." It wraps like a warning, never widens the block,
-  and applies with every rear dropout style. **[P]**
+  There is no note row: the stay outlines end at their dropouts, so no note about the axle is
+  needed. **[P]**
 - FR-21. Page layout is deterministic **[P]**:
   - tube outlines on every page follow each tube's taper (5.2): each edge is a polyline through the profile's bends (none where the diameter is constant, and no zero-length segment when the taper ends at the tube's end or its end diameter equals its diameter) **[P]**;
-  - margin 15 mm on all sides; title block band 50 mm high along the bottom, full width; its frame is 45 mm high, leaving the band's top 5 mm empty so drawings never touch the frame **[P]**. 50 mm is the minimum: the band grows by one row for each extra number row (the number columns grow downward, never adding a column) for each warning row (FR-5) and, on pages 2 and 3, for each row of the note (FR-20), and on page 1 (fixed A4) the drawing area shrinks to match, which can change the overview scale **[U]**. With the PRD defaults page 1 is at 1:8 (derived) **[P]**; the page widens if a narrow drawing would leave the title block too little room **[P]**;
+  - margin 15 mm on all sides; title block band 50 mm high along the bottom, full width; its frame is 45 mm high, leaving the band's top 5 mm empty so drawings never touch the frame **[P]**. 50 mm is the minimum: the band grows by one row for each extra number row (the number columns grow downward, never adding a column) for each warning row (FR-5), and on page 1 (fixed A4) the drawing area shrinks to match, which can change the overview scale **[U]**. With the PRD defaults page 1 is at 1:8 (derived) **[P]**; the page widens if a narrow drawing would leave the title block too little room **[P]**;
   - page width and height = content bounding box + margins + title block, rounded up to whole mm;
   - maximum 5000 mm per side; larger is an error;
   - line weights: outlines 0.35 mm, center lines 0.25 mm dash-dot, dimensions 0.18 mm, and the rear tire's reference lines (style `ref`) 0.18 mm continuous;
@@ -1267,10 +1292,6 @@ from a link with nothing to install.
     On screen, lines keep the PDF's relative weights at a fixed screen width (4 px per mm of
     the PDF line width, dashes scaled alike), so they stay visible at any zoom; the SVG
     itself keeps the PDF's mm widths. **[P]**
-  - A plain note line under the Side, Chainstays and Seat stays drawings (not amber, hidden on the 3D tab, after
-    the views and before any warnings) reads "Stays are drawn center to center to the axle; cut
-    them to fit the dropout (see the dropout view)." It shows with every dropout style. The
-    PDF's note on pages 2 and 3 says the same, with "page 3" added (FR-20, FR-30). **[U]**
   - On screen, every drawing label is shown at least 9 px tall, so the dimensions read at
     the whole-drawing view; once zoomed in far enough that the label's true size (3.5 mm,
     FR-21) is larger, it is shown at that size. Each label is scaled about its own anchor
@@ -1311,8 +1332,6 @@ from a link with nothing to install.
     PDF writer is deterministic (FR-23: no creation dates or IDs), so the same values and
     the same date string give the same bytes. The page passes the browser's local date as
     `YYYY-MM-DD`.
-    Its pages 2 and 3 carry the stay note of FR-20; the web page shows the same line, without
-    "page 3", under the Side, Chainstays and Seat stays drawings (FR-28).
   - Cut list is the CSV of FR-35, byte-identical to the command line's for the same values
     (UTF-8). Its "Cut list" button sits after STL in the top bar, which stays on one line at
     1280 px and wraps its buttons onto two rows at 390 px (the existing wrap, FR-33), never overflowing.

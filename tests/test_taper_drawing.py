@@ -44,17 +44,31 @@ def _views(values):
     return [side_view(frame, bb_shell_od=v["bb_shell_od"]), *_rear(frame, v)]
 
 
-def straight_dump() -> dict:
-    """Every view's items of the straight designs, as JSON-ready data, less the side view's
-    OutlineCrown group: the flat crown (FR-18) added it after the fixture was recorded, and
-    changed nothing else."""
-    views = {name: [dataclasses.asdict(view)
-                    for view in _views(dict(STRAIGHT_STAYS, **changes))]
-             for name, changes in STRAIGHT.items()}
+# The groups the fixture's drawing code did not have, or drew to the axle: the flat crown's
+# outline (FR-18), and the true-length views' stay outlines, which begin at the tang since
+# FR-19 (tests/test_stay_ends.py checks them). The rest of every view is compared whole.
+NOT_RECORDED = ("OutlineCrown", "OutlineChainstayTrue", "OutlineSeatStayTrue")
+
+
+def _recorded_groups(views: dict) -> dict:
+    """`views` (name -> list of views as data) less the NOT_RECORDED groups."""
     for group in views.values():
         for view in group:
-            view["items"] = [i for i in view["items"] if i.get("tag") != "OutlineCrown"]
+            view["items"] = [i for i in view["items"] if i.get("tag") not in NOT_RECORDED]
     return views
+
+
+def straight_dump() -> dict:
+    """Every view's items of the straight designs, as JSON-ready data, less the NOT_RECORDED
+    groups."""
+    return _recorded_groups({name: [dataclasses.asdict(view)
+                                    for view in _views(dict(STRAIGHT_STAYS, **changes))]
+                             for name, changes in STRAIGHT.items()})
+
+
+def recorded_dump() -> dict:
+    """The fixture's views, less the NOT_RECORDED groups."""
+    return _recorded_groups(json.loads(FIXTURE.read_text()))
 
 
 def _group(view, tag):
@@ -64,8 +78,7 @@ def _group(view, tag):
 
 def test_straight_outline_unchanged():
     """FR-18, FR-19: a design with every taper straight draws exactly as before tapers."""
-    expected = json.loads(FIXTURE.read_text())
-    assert json.loads(json.dumps(straight_dump())) == expected
+    assert json.loads(json.dumps(straight_dump())) == recorded_dump()
 
 
 def test_tapered_stay_outline_has_kink():

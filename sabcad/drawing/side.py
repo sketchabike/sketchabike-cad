@@ -56,6 +56,8 @@ from sabcad.drawing.primitives import (
 )
 from sabcad.crown import CROWN_HEIGHT, CROWN_WALL, crown_ods
 from sabcad.curves import path_of, polyline
+from sabcad.dropouts import (PLATE, TANG_TUBES, SEAM_OVERLAP, _toward, band_pieces, drawn_outline,
+                             end_length, hidden_by, tang_length, tube_band)
 from sabcad.model import Frame
 from sabcad.tire import tire_side
 from sabcad.wrap import half_path
@@ -313,6 +315,72 @@ def _wrap_body(frame: Frame, tube, axes: tuple[int, int], project=None,
                       profile, origin=origin)
 
 
+def stay_body(frame: Frame, tube, rear: Point, other: Point, curved: bool = True) -> _Body:
+    """The stay (or fork blade) drawn from its dropout end `rear` to its other end `other`, with its
+    profile (the tubes run from the other end to the dropout end). A bent stay is drawn along
+    its center line in the side plane (from its dropout node), unless not `curved`: then
+    straight, as long as it is, `rear` to `other`."""
+    body = _tube_body(frame, tube, other, rear, curved=curved)
+    if body.curved:
+        return body.reversed()
+    if body.profile is None:
+        return _Body(rear, other, tube.od / 2)
+    length = body.length
+    return _Body(rear, other, tube.od / 2,
+                 [(length - d, r) for d, r in reversed(body.profile)])
+
+
+def bent_covers(frame: Frame, tube: str, *, start: str) -> list[list[Point]]:
+    """The convex counter-clockwise pieces that cover a bent stay's side-plane band, from
+    `start` ("tang": the tube's end, or "node": the dropout node) to its far node: a
+    quadrilateral between each two samples of its center line, as wide as the tube there.
+    Each runs SEAM_OVERLAP past its ends along its edges, so that a segment lying across
+    where two meet is inside one of them (as sabcad.dropouts.band_pieces does)."""
+    t = next(t for t in frame.tubes if t.name == tube)
+    if start not in ("tang", "node"):
+        raise ValueError(f"Unknown band start {start!r}.")
+    body = stay_body(frame, t, None, None)
+    begin = tang_length(frame, tube) if start == "tang" else 0.0
+    right, left = (body.edge_points(side, begin, body.length) for side in (-1, 1))
+    pieces = []
+    for (_, r0), (_, r1), (_, l0), (_, l1) in zip(right, right[1:], left, left[1:]):
+        if math.dist(r0, r1) < 1e-9 or math.dist(l0, l1) < 1e-9:
+            continue
+        k = SEAM_OVERLAP
+        pieces.append([_toward(r0, r1, k), _toward(r1, r0, k),
+                       _toward(l1, l0, k), _toward(l0, l1, k)])
+    return pieces
+
+
+def dropout_items(frame: Frame, end: str, style: str, *, old: float, thickness: float) -> list:
+    """The drive-side (right) dropout at `end` ("rear" or "front") in the side plane, as an
+    outline: its plate's segments and eye, hidden where the right stays' or blade's band covers
+    them, as the stay is nearer the viewer (PRD FR-18, FR-19). The bands start at the tang, or at
+    the node for `plate`. Page 3's dropout view and the side view draw the same lines."""
+    segments, holes = drawn_outline(frame, end, style, old=old, thickness=thickness)
+    start = "node" if style == PLATE else "tang"
+    covers: list = []
+    for key in TANG_TUBES[end]:
+        name = f"{key}_r"
+        t = next(t for t in frame.tubes if t.name == name)
+        covers += (bent_covers(frame, name, start=start) if t.bends or t.wrap_radius
+                   else band_pieces(tube_band(frame, name, start=start)))
+    return ([Line(a, b, "outline") for a, b in hidden_by(segments, covers)]
+            + [Circle(hole.center, hole.r, "outline") for hole in holes])
+
+
+def end_stop(frame: Frame, tube: str, style: str, body: _Body) -> float:
+    """Where the outline of the stay or blade `tube`, drawn as `body` from its far end to its
+    dropout node, stops: the distance from the far end along `body`, its length less the tang
+    distance (none for `plate`, which stops at the node). A bent tube's distances are developed
+    ones, the tang's own; a straight tube's follow its drawn length, in proportion."""
+    t = next(t for t in frame.tubes if t.name == tube)
+    cut = end_length(frame, tube, style)
+    if not body.curved:
+        cut *= body.length / math.dist(frame.nodes[t.start], frame.nodes[t.end])
+    return body.length - cut
+
+
 def _wrap_cap(body: _Curved) -> Polyline:
     """The front of a wrap's ring seen from the side, where the tube turns back: its end-on
     section, a half circle of the tube's radius round the end of the center line, on the side
@@ -387,8 +455,10 @@ def _t_leaving_circle(p0: Point, u: Point, center: Point, r: float) -> float | N
     return along + math.sqrt(r * r - perp2)
 
 
-def _trim(body: _Body, side: int, start, end) -> tuple[Point, Point]:
-    """One edge of `body`, trimmed at the start/end receivers (None, _Body or circle)."""
+def _trim(body: _Body, side: int, start, end,
+          stops: tuple[float | None, float | None] = (None, None)) -> tuple[Point, Point]:
+    """One edge of `body`, trimmed at the start/end receivers (None, _Body or circle), and cut
+    at `stops`, the distances along the center line where it begins and ends (None: no cut)."""
     p0, p1 = body.edge(side)
     u, length = body.u, body.length
     t0, t1 = 0.0, length
@@ -408,7 +478,14 @@ def _trim(body: _Body, side: int, start, end) -> tuple[Point, Point]:
         t = hit(end, body.a)
         if t is not None and t0 < t <= length:
             t1 = t
+    t0, t1 = _stopped(t0, t1, stops)
     return ((p0[0] + t0 * u[0], p0[1] + t0 * u[1]), (p0[0] + t1 * u[0], p0[1] + t1 * u[1]))
+
+
+def _stopped(t0: float, t1: float, stops: tuple[float | None, float | None]):
+    """The distances t0, t1 cut to `stops` (None: not cut)."""
+    return (t0 if stops[0] is None else max(t0, stops[0]),
+            t1 if stops[1] is None else min(t1, stops[1]))
 
 
 def _crossing(p: Point, q: Point, c: Point, d: Point) -> float | None:
@@ -443,12 +520,13 @@ def _circle_ts(p: Point, q: Point, center: Point, r: float) -> list[float]:
     return [s for s in roots if 0 <= s <= 1]
 
 
-def _trim_edge(body: _Body, side: int, start, end) -> list[Point]:
+def _trim_edge(body: _Body, side: int, start, end,
+               stops: tuple[float | None, float | None] = (None, None)) -> list[Point]:
     """One edge of a tapered `body` (or one meeting a tapered receiver) as a polyline,
     trimmed at the start and end receivers (None, _Body or circle). The same rules as
     `_trim`, along the profile: the start receiver trims at the edge's first meeting with
     its facing edge, the end receiver at its first meeting after that, a circle at the
-    last place the edge leaves it."""
+    last place the edge leaves it. Then it is cut at `stops` (see `_trim`)."""
     pts = body.edge_points(side)
 
     def meetings(receiver, toward) -> list[float]:
@@ -476,6 +554,7 @@ def _trim_edge(body: _Body, side: int, start, end) -> list[Point]:
     if isinstance(end, _Body):
         found = [t for t in meetings(end, body.a) if t0 < t <= body.length]
         t1 = found[0] if found else t1
+    t0, t1 = _stopped(t0, t1, stops)
     return [p for _, p in body.edge_points(side, t0, t1)]
 
 
@@ -492,16 +571,20 @@ def _tapered(*bodies) -> bool:
     return any(isinstance(b, _Body) and (b.profile or b.curved) for b in bodies)
 
 
-def _outline(body: _Body, start=None, end=None, caps: tuple[bool, bool] = (False, False)):
+def _outline(body: _Body, start=None, end=None, caps: tuple[bool, bool] = (False, False),
+             stops: tuple[float | None, float | None] = (None, None)):
     """Both edges (trimmed) and the requested square end caps. A tapered tube's edges are
-    polylines along its profile, with no zero-length segment."""
+    polylines along its profile, with no zero-length segment. An end with a stop (a distance
+    along the center line, where a stay or blade ends at its dropout) ends square there, with
+    its cap."""
+    caps = (caps[0] or stops[0] is not None, caps[1] or stops[1] is not None)
     if not _tapered(body, start, end):
-        left = _trim(body, 1, start, end)
-        right = _trim(body, -1, start, end)
+        left = _trim(body, 1, start, end, stops)
+        right = _trim(body, -1, start, end, stops)
         items = [Line(*left, "outline"), Line(*right, "outline")]
         ends = [(left[0], right[0]), (left[1], right[1])]
     else:
-        left, right = (_trim_edge(body, s, start, end) for s in (1, -1))
+        left, right = (_trim_edge(body, s, start, end, stops) for s in (1, -1))
         items = [Line(p, q, "outline") for edge in (left, right)
                  for p, q in zip(edge, edge[1:]) if math.dist(p, q) > 1e-9]
         ends = [(left[0], right[0]), (left[-1], right[-1])]
@@ -528,12 +611,17 @@ def _deg_from_back(p_from: Point, p_to: Point) -> float:
 
 
 def side_view(frame: Frame, bb_shell_od: float | None = None,
-              text_size: float = TEXT_SIZE, tire: dict | None = None) -> View:
+              text_size: float = TEXT_SIZE, tire: dict | None = None,
+              dropouts: dict | None = None) -> View:
     """The side elevation of `frame`: geometry, axle marks and FR-18 dimensions, with the
     labels laid out for `text_size` (mm, in the drawing's own units).
 
     The Frame carries no BB shell; given `bb_shell_od`, the shell is drawn as a circle and
     the seat tube, down tube and chainstay outlines end on it, else they run to the BB.
+    Given the design's values as `dropouts` (rear_dropout, front_dropout, rear_old, front_old,
+    dropout_thickness), the drive-side dropouts are drawn (OutlineDropoutRear and
+    OutlineDropoutFront), and each stay and blade ends square at its tang, or at the node for a
+    `plate` (PRD FR-18); else they run to the axle, as before.
     Given the design's values as `tire`, the rear tire's two arcs are drawn in the rear triangle
     (sabcad.tire.tire_side), broken behind the labels as they are printed (tire_arcs). The
     screen's tab does not use this: it breaks the arcs as the screen enlarges the labels
@@ -554,6 +642,14 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
     stay_on = {"seat_tube": st, "top_tube": tt}[STAY_TOP_ON[frame.layout]]
     shell = (n["bb"], bb_shell_od / 2) if bb_shell_od else None
     wrapped = bool(tubes["seat_stay_l"].wrap_radius)  # one tube, drawn to the ring's front
+    style = {"chainstay_l": "rear_dropout", "seat_stay_l": "rear_dropout",
+             "fork_blade_l": "front_dropout"}
+
+    def stops(name: str, b: _Body) -> tuple[float | None, float | None]:
+        """Where `b`'s outline stops at its dropout; none without the design's `dropouts`."""
+        if dropouts is None:
+            return (None, None)
+        return (None, end_stop(frame, name, dropouts[style[name]], b))
 
     items: list = []
     # Center lines (FR-18, FR-22): full node-to-node lengths.
@@ -582,10 +678,11 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
                                                ss if wrapped else None)),
         Marked("OutlineTopTube", _outline(tt, start=st, end=ht)),
         Marked("OutlineDownTube", _outline(dt, start=shell, end=ht)),
-        Marked("OutlineChainstay", _outline(cs, start=shell)),
-        Marked("OutlineSeatStay", _outline(ss) + [_wrap_cap(ss)] if wrapped
-               else _outline(ss, start=stay_on)),
-        Marked("OutlineForkBlade", _outline(fb, caps=(True, False))),
+        Marked("OutlineChainstay", _outline(cs, start=shell, stops=stops("chainstay_l", cs))),
+        Marked("OutlineSeatStay", _outline(ss, stops=stops("seat_stay_l", ss)) + [_wrap_cap(ss)]
+               if wrapped else _outline(ss, start=stay_on, stops=stops("seat_stay_l", ss))),
+        Marked("OutlineForkBlade", _outline(fb, caps=(True, False),
+                                            stops=stops("fork_blade_l", fb))),
     ]
     items.append(Marked("OutlineCrown", [_crown_outline(frame, n["crown_race"], axis_up)]))
     if shell:
@@ -597,6 +694,12 @@ def side_view(frame: Frame, bb_shell_od: float | None = None,
                                        frame.nodes["head_tube_top"])
                              / math.dist(frame.nodes[steerer.start], frame.nodes[steerer.end]))
         items.append(Marked("OutlineSteerer", _outline(visible, caps=(False, True))))
+
+    if dropouts is not None:
+        for end, tag in (("rear", "Rear"), ("front", "Front")):
+            items.append(Marked(f"OutlineDropout{tag}", dropout_items(
+                frame, end, dropouts[f"{end}_dropout"], old=dropouts[f"{end}_old"],
+                thickness=dropouts["dropout_thickness"])))
 
     items.append(Marked("AxleRear", axle_mark(n["rear_axle"])))
     items.append(Marked("AxleFront", axle_mark(fa)))
