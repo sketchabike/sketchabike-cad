@@ -241,7 +241,12 @@ def test_drawings_end_at_the_node(layout):
     for name, view in views_of(ctf, frame_ctf).items():
         mine, theirs = groups(view.items), groups(views_of(plate, frame_plate)[name].items)
         assert not DROPOUT_GROUPS & set(mine), name
-        assert set(theirs) - set(mine) <= DROPOUT_GROUPS, name
+        # The `plate` drawing has each `cut_to_fit` end's dropout group, and only those are gone.
+        gone = {"side": {"OutlineDropoutRear", "OutlineDropoutFront"},
+                "page2": {"OutlineDropoutRear", "OutlineDropoutFront"},
+                "page3_dropout_side": {"OutlineDropoutSide"}}.get(name, set())
+        assert gone <= set(theirs), name
+        assert set(theirs) - set(mine) == gone, name
         for tag in mine:
             same(mine[tag], theirs[tag], (name, tag))
     assert {"OutlineChainstay", "OutlineSeatStay", "OutlineForkBlade"} <= set(
