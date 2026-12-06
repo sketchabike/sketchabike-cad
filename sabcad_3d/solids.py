@@ -33,10 +33,11 @@ Parts (each a separate solid, unioned as they are):
 - bb_shell: solid cylinder of bb_shell_od, bb_shell_width long along y, centered on bb;
 - crown (PRD 6.3): a flat bar, CROWN_HEIGHT along the steering axis with its top face at the
   crown race. In plan it is a stadium: the blade centers' spacing long, with semicircular ends
-  of radius blade OD/2 + CROWN_WALL (the blade's OD at its crown end), centered on the blades,
+  of radius W/2 + CROWN_WALL, centered on the blades,
   and a round boss about the steering axis of radius steerer OD/2 + CROWN_WALL (at its crown
   end). It is bored through by the steerer's OD (at its crown end), and each blade enters a
-  socket bore of the blade's largest OD inside it (sabcad.crown.socket_od), along the blade's
+  socket bore of the width W, the blade's largest OD between the socket floor and the bottom face
+  (sabcad.crown.socket_width), along the blade's
   end leg, from the crown's bottom face up to the
   socket floor, SOCKET_DEPTH above that face and square to the steering axis. The blade ends
   at that floor (it is cut by its plane), not mitered into the crown;
@@ -56,7 +57,8 @@ from pathlib import Path
 
 from pythonscad import cube, cylinder, export, polygon, polyhedron
 
-from sabcad.crown import CROWN_HEIGHT, CROWN_WALL, SOCKET_DEPTH, crown_ods, socket_od
+from sabcad.crown import (CROWN_HEIGHT, CROWN_WALL, SOCKET_DEPTH, blade_leg, crown_ods,
+                          steering_up)
 from sabcad.curves import path_of
 from sabcad.dropouts import (PLATE, PLATE_HEIGHT, PLATE_LENGTH, TANG_TUBES, Shape,
                                dropout_shape, plate_mid, shape_polygons, tube_end)
@@ -371,41 +373,23 @@ def tube_solid(start: Vec3, end: Vec3, od: float, wall: float,
     return _aim(body, start, end)
 
 
-def _steering_up(frame: Frame) -> Vec3:
-    """The unit vector up the steering axis."""
-    n = frame.nodes
-    bottom, top = n["head_tube_bottom"], n["head_tube_top"]
-    span = math.dist(bottom, top)
-    return tuple((t - b) / span for b, t in zip(bottom, top))
-
-
 def _socket_floor(frame: Frame) -> Vec3:
     """A point on the plane the blades end on, the bottom of the sockets: SOCKET_DEPTH up the
     steering axis from the crown's bottom face, so CROWN_HEIGHT - SOCKET_DEPTH below the top
     face at the crown race."""
     drop = CROWN_HEIGHT - SOCKET_DEPTH
-    return tuple(c - u * drop for c, u in zip(frame.nodes["crown_race"], _steering_up(frame)))
-
-
-def _blade_leg(frame: Frame, blade) -> Vec3:
-    """The unit direction of the blade's end leg at the crown, pointing down the blade."""
-    n = frame.nodes
-    if blade.bends:
-        return tuple(-t for t in path_of(n, blade).end_tangent)
-    chord = [e - s for s, e in zip(n[blade.start], n[blade.end])]
-    length = math.sqrt(sum(c * c for c in chord))
-    return tuple(c / length for c in chord)
+    return tuple(c - u * drop for c, u in zip(frame.nodes["crown_race"], steering_up(frame)))
 
 
 def _crown(frame: Frame, values: dict):
     """The crown (see the module doc): the stadium of the blades and the steerer's round boss,
     bored by the steerer and by the two sockets."""
     n = frame.nodes
-    up = _steering_up(frame)
+    up = steering_up(frame)
     blades = [t for t in frame.tubes if t.name in ("fork_blade_l", "fork_blade_r")]
-    blade_od, steerer_od = crown_ods(frame)
+    _, socket, steerer_od = crown_ods(frame)
     spacing = n["fork_crown_l"][1] - n["fork_crown_r"][1]
-    radius = blade_od / 2 + CROWN_WALL
+    radius = socket / 2 + CROWN_WALL
     # Built along +z, top face at z = 0, then turned onto the steering axis and moved to the race.
     ends = [cylinder(r=radius, h=CROWN_HEIGHT, fn=FN).translate([0, side * spacing / 2, 0])
             for side in (-1, 1)]
@@ -416,15 +400,14 @@ def _crown(frame: Frame, values: dict):
     tilt = math.degrees(math.atan2(up[0], up[2]))  # turn +z onto the steering axis
     crown = flat.translate([0, 0, -CROWN_HEIGHT]).rotate([0, tilt, 0]).translate(
         list(n["crown_race"]))
-    # A socket is as wide as its blade's largest OD inside it, from its floor down through the
-    # bottom face (where the blade leaves it, CROWN_HEIGHT / cos down its end leg).
+    # A socket is W wide (the blade's largest OD between its floor and the bottom face), from its
+    # floor down through the bottom face.
     below = _half_space(_socket_floor(frame), up, 2 * (spacing + CROWN_HEIGHT + 2 * radius))
     for blade in blades:
-        leg = _blade_leg(frame, blade)
+        leg = blade_leg(frame, blade)
         start = n[blade.start]
-        along = CROWN_HEIGHT / -sum(c * u for c, u in zip(leg, up))
         end = tuple(s + CROWN_HEIGHT * 2 * c for s, c in zip(start, leg))
-        crown -= _rod(start, end, socket_od(frame, blade, along), beyond=CROWN_HEIGHT) & below
+        crown -= _rod(start, end, socket, beyond=CROWN_HEIGHT) & below
     return crown
 
 
@@ -532,7 +515,7 @@ def part_solids(frame: Frame, values: dict) -> dict[str, object]:
                 if node == t.start and cap_angle is not None else 0.0
             solid -= _miter_cut(n[node], far, widest, receivers[receiver], reach)
         if t.name.startswith("fork_blade"):  # ends at the sockets' floor
-            solid -= _half_space(floor, tuple(-u for u in _steering_up(frame)),
+            solid -= _half_space(floor, tuple(-u for u in steering_up(frame)),
                                  2 * (math.dist(n[t.start], built_end) + widest))
         parts[t.name] = solid
     parts["bb_shell"] = _rod(*receivers["bb_shell"][:3])

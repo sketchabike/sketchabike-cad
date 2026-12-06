@@ -511,9 +511,10 @@ def _outline(body: _Body, start=None, end=None, caps: tuple[bool, bool] = (False
 
 def _crown_outline(frame: Frame, race: Point, axis_up: Point) -> Polyline:
     """The fork crown (PRD 6.3) seen from the side: a rectangle CROWN_HEIGHT along the steering
-    axis down from the crown race, and the wider of the blade's and the steerer's ODs at their
-    crown ends plus twice CROWN_WALL across it, centered on the axis."""
-    half = (max(crown_ods(frame)) + 2 * CROWN_WALL) / 2
+    axis down from the crown race, and the wider of the blades' socket width W and the steerer's OD
+    at its crown end plus twice CROWN_WALL across it, centered on the axis."""
+    _, socket, steerer = crown_ods(frame)
+    half = (max(socket, steerer) + 2 * CROWN_WALL) / 2
     across = (axis_up[1], -axis_up[0])
     top = [(race[0] + s * half * across[0], race[1] + s * half * across[1]) for s in (-1, 1)]
     bottom = [(x - CROWN_HEIGHT * axis_up[0], y - CROWN_HEIGHT * axis_up[1])

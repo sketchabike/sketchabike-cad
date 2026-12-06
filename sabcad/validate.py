@@ -337,25 +337,49 @@ def _post_solve(values: dict, frame: Frame) -> list[Problem]:
     return problems
 
 
-
-
 def _blades_overlap_steerer(values: dict, frame: Frame) -> list[Problem]:
     """The fork blades' sockets must not break into the steerer's bore (FR-5, FR-10): the
     blades' center spacing at the crown less the blade OD at its crown end must be at least the
     steerer's OD at its crown end plus CROWN_CLEARANCE. Both ODs are the tapered profile's at
-    the crown (`crown_ods`), the way the crown is built."""
-    blade_od, steerer_od = crown_ods(frame)
+    the crown (`crown_ods`). A socket can be wider than that OD (`_crown_warnings`)."""
+    blade_od, _, steerer_od = crown_ods(frame)
     spacing = values["fork_blade_spacing_crown"]
     need = blade_od + steerer_od + CROWN_CLEARANCE
     if spacing >= need - _EPS:
         return []
-    names = ("fork_blade_spacing_crown", "fork_blade_od", *_taper_names(values, "fork_blade"),
-             "steerer_od", *_taper_names(values, "steerer"))
+    names = _crown_names(values)
     return [Problem(names, (
         f"Fork blades overlap the steerer at the crown: their centers are {_fmt(spacing)} mm "
         f"apart, less than the blade OD at the crown ({_fmt(blade_od)} mm) plus the steerer OD "
         f"at the crown ({_fmt(steerer_od)} mm) plus {_fmt(CROWN_CLEARANCE)} mm, "
         f"{_fmt(round(need, 2))} mm ({', '.join(names)})."))]
+
+
+def _crown_names(values: dict) -> tuple[str, ...]:
+    """The inputs that set the crown's spacing rules: the spacing, both ODs and their tapers."""
+    return ("fork_blade_spacing_crown", "fork_blade_od", *_taper_names(values, "fork_blade"),
+            "steerer_od", *_taper_names(values, "steerer"))
+
+
+def _crown_warnings(values: dict, frame: Frame) -> list[DesignWarning]:
+    """A design that passes the refusal above, but whose sockets come within CROWN_CLEARANCE of
+    the steerer's bore (FR-5, FR-10): the spacing is under W + the steerer's OD +
+    CROWN_CLEARANCE, W the sockets' width, the blade's widest OD between the socket floor and the
+    crown's bottom face. That is more than the blade's OD at the crown end for a blade that
+    tapers smaller at the crown. Under W + the steerer's OD the socket breaks into the bore. The
+    design still builds."""
+    _, socket, steerer_od = crown_ods(frame)
+    spacing = values["fork_blade_spacing_crown"]
+    need = socket + steerer_od + CROWN_CLEARANCE
+    if spacing >= need - _EPS:
+        return []
+    names = _crown_names(values)
+    return [DesignWarning(names, (
+        f"Fork blade sockets come within {_fmt(CROWN_CLEARANCE)} mm of the steerer at the "
+        f"crown: their centers are {_fmt(spacing)} mm apart, less than the blade's widest OD "
+        f"in its socket ({_fmt(round(socket, 2))} mm) plus the steerer OD at the crown "
+        f"({_fmt(steerer_od)} mm) plus {_fmt(CROWN_CLEARANCE)} mm, {_fmt(round(need, 2))} mm "
+        f"({', '.join(names)})."))]
 
 
 def _unit(v: Vec3) -> Vec3:
@@ -896,7 +920,8 @@ def _design_warnings(values: dict, frame: Frame) -> tuple[DesignWarning, ...]:
     chainstays that overhang the BB shell faces, by -cs_inset_bb (the solved spacing gives
     exactly that inset, PRD 5.4; exactly flush, inset 0, is no overhang); then the seat
     stay tops' warnings, butted stays with partial overlap and stays that meet at the top
-    (sabcad.stay_tops)."""
+    (sabcad.stay_tops); then the bend warnings; then the crown's: sockets within 2 mm of the
+    steerer."""
     warnings = []
     inset = values["cs_inset_bb"]
     if inset < 0:
@@ -909,6 +934,7 @@ def _design_warnings(values: dict, frame: Frame) -> tuple[DesignWarning, ...]:
         stay_od=end_od(values, "seat_stay", "top"),
         receiving_od=_receiving_od(values, frame), receiving_tube=tube)
     warnings += _bend_warnings(values, frame)
+    warnings += _crown_warnings(values, frame)
     return tuple(warnings)
 
 

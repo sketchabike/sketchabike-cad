@@ -465,18 +465,27 @@ IDs are stable; every test names the requirement it covers.
   tube's outside diameter there: "{Tube} bend k radius R mm is less than 3 times the outside
   diameter there, D mm (<t>_bend<k>_radius)."; then an end tangent more than 15 degrees off the
   chord (the dropout end's first): "The {tube} tangent at its {dropout|far} end is A degrees
-  off its chord, more than 15 (the bends' offsets, positions and planes)." Each shows as every
+  off its chord, more than 15 (the bends' offsets, positions and planes)."; then, for the fork crown, a socket near the steerer: "Fork blade sockets come within 2 mm of the
+  steerer at the crown: their centers are S mm apart, less than the blade's widest OD in its
+  socket (W mm) plus the steerer OD at the crown (T mm) plus 2 mm, N mm (the refusal's inputs)."
+  It is given for a design the refusal below passes, whose spacing is under W + steerer OD +
+  2 mm (equality is allowed); under W + steerer OD the socket breaks into the bore. The design
+  still builds, with its drawings and STL. W is the blade's widest OD in its socket (FR-10), its
+  OD at the crown end when the blade does not taper there, so the defaults, and any design with
+  no taper at the crown, give no such warning. Each shows as every
   warning does (below).
   And **[P]**, for the fork crown (FR-10): blades whose sockets would break into the steerer's
   bore. The two blades' center spacing at the crown, less the blade's OD at its crown end,
   must be at least the steerer's OD at its crown end plus 2 mm, i.e.
   `fork_blade_spacing_crown` >= blade OD + steerer OD + 2 mm, both ODs taken with the tapers
-  applied (the profile's value at the crown end, as the crown is built); equality is allowed.
-  The problem reads "Fork blades overlap the steerer at the crown: their centers are S mm
-  apart, less than the blade OD at the crown (B mm) plus the steerer OD at the crown (T mm)
-  plus 2 mm, N mm (`fork_blade_spacing_crown`, `fork_blade_od`, `steerer_od`, and the taper
-  inputs of a tube that tapers)." At the defaults, 70 mm against 25.4 + 28.6 + 2 = 56 mm, it
-  does not refuse. A refused design has no drawings and no STL, as with every refusal.
+  applied (the profile's value at the crown end); equality is allowed. The problem reads "Fork
+  blades overlap the steerer at the crown: their centers are S mm apart, less than the blade OD
+  at the crown (B mm) plus the steerer OD at the crown (T mm) plus 2 mm, N mm
+  (`fork_blade_spacing_crown`, `fork_blade_od`, `steerer_od`, and the taper inputs of a tube
+  that tapers)." At the defaults, 70 mm against 25.4 + 28.6 + 2 = 56 mm, it does not refuse.
+  A refused design has no drawings and no STL, as with every refusal. A blade that tapers
+  smaller at the crown has sockets wider than its end (W, FR-10), which the refusal does not
+  see; the warning below does.
   And, with a dropout style other than `plate` (FR-11), these rules (the bend rule only for a bent tube), each problem naming the
   style input first and worded in one place **[P]**:
   - A rear stay or fork blade whose center-line length is at most its tang distance + 1 mm
@@ -757,18 +766,20 @@ IDs are stable; every test names the requirement it covers.
   - The crown (FR-10) is flat, with no inputs **[P]**. It is 20 mm along the steering axis, its
     top face at the crown race. In plan (square to the axis) it is a bar with semicircular ends,
     a stadium: the ends are centered on the two blades, `fork_blade_spacing_crown` apart, with
-    radius B/2 + 4 mm, B the blade's OD at its crown end (`fork_blade_od`, or
-    `fork_blade_taper_od` when the blade tapers at the crown). A round boss about the steering
+    radius W/2 + 4 mm, W the sockets' width (below). A round boss about the steering
     axis joins the stadium, radius T/2 + 4 mm, T the steerer's OD at its crown end
     (`steerer_od`, or `steerer_taper_od` when it tapers at the crown), so that there are at
     least 4 mm of crown all round the steerer's bore, however wide the steerer is; no design is
     refused for it. A bore of T runs through the crown along the axis. Each blade enters a
     socket: a bore along the blade's end leg at the crown (its chord for a straight blade),
     from the crown's bottom face up to the socket floor, 15 mm above that face along the axis
-    (5 mm under the top face), the plane square to the axis. A socket is as wide as the blade's
-    largest OD inside it: the larger of its OD at the crown end and where it leaves the crown's
-    bottom face, 20 mm / cos of the leg's tilt down the blade (the profile is linear along a
-    taper), so a blade that tapers smaller at the crown still fits. The blade is not mitered
+    (5 mm under the top face), the plane square to the axis. A socket is W wide, W being the
+    blade's largest OD inside it: the larger of its ODs at the socket floor and where it leaves
+    the crown's bottom face, measured down the blade's end leg (5 mm and 20 mm along the axis,
+    each over the cosine of the leg's tilt; above the floor the crown is solid, so the OD there
+    does not count, and the profile is linear along a taper). Both blades have the same W. So a
+    blade that tapers smaller at the crown still fits, and one that tapers larger at the crown
+    gets no wider a socket than it needs. The blade is not mitered
     into the crown: its top end is cut by the socket floor's plane, so its top ring lies in that
     plane. The blades' spacing is refused where the sockets would break into the steerer's bore
     (FR-5). The crown is one solid. Its volume is the plan's area (the stadium and the boss) times
@@ -922,8 +933,9 @@ IDs are stable; every test names the requirement it covers.
   overprints the head tube center line; STA is measured at the BB and HTA at the rake foot
   point on the axis, both from the rear horizontal; dimensions are placed to clear tubes
   and each other. The fork crown (FR-10) is drawn as a closed outline, a rectangle 20 mm along
-  the steering axis down from the crown race and max(B, T) + 8 mm across it (B the blade's OD
-  and T the steerer's OD, each at its crown end: 36.6 mm at the defaults), centered on the axis, in the `outline` style (group `OutlineCrown`); it is a
+  the steering axis down from the crown race and max(W, T) + 8 mm across it (W the sockets'
+  width and T the steerer's OD at its crown end: 36.6 mm at the defaults), centered on the
+  axis, in the `outline` style (group `OutlineCrown`); it is a
   line like the tubes' outlines, so labels keep their clearances from it and it is never
   broken **[P]**. A dimension or extension line is broken where it would pass behind another
   label, leaving 1 mm clear around the label; tube outlines and center lines are never broken.

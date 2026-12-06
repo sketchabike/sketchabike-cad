@@ -20,6 +20,7 @@ import pytest
 from straight import straight_defaults
 from test_solids import _volume
 
+from sabcad.crown import crown_ods
 from sabcad.curves import path_of
 from sabcad.drawing.primitives import Marked, Polyline
 from sabcad.drawing.side import side_view
@@ -50,6 +51,16 @@ CASES = {
         steerer_taper_length=150.0, fork_blade_od=28.6, fork_blade_taper_od=28.6,
         fork_blade_spacing_crown=80.0),
     "steerer straight at 38.1": dict(straight_defaults(), steerer_od=38.1, steerer_taper_od=38.1),
+    # W, not the blade's OD at the crown end, sets the sockets and the walls.
+    "steep crown taper 10 over 20": dict(straight_defaults(), fork_blade_taper_end="crown",
+                                         fork_blade_taper_od=10.0, fork_blade_taper_length=20.0),
+    "blade larger toward the crown": dict(straight_defaults(), fork_blade_taper_end="crown",
+                                          fork_blade_taper_od=32.0,
+                                          fork_blade_taper_length=100.0),
+    "blade 35 to 25 at the crown": dict(straight_defaults(), fork_blade_od=35.0,
+                                        fork_blade_taper_end="crown", fork_blade_taper_od=25.0,
+                                        fork_blade_taper_length=20.0,
+                                        fork_blade_spacing_crown=80.0),
 }
 
 
@@ -108,10 +119,12 @@ def _blade_od_down(values, depth):
 
 
 def _socket_od(values, leg, up):
-    """The socket's width by hand: the larger of the blade's ODs at the crown and where it leaves
-    the bottom face, 20 / cos along the leg."""
-    along = HEIGHT / -_dot(leg, up)
-    return max(_blade_od_down(values, 0.0), _blade_od_down(values, along))
+    """W by hand: the larger of the blade's ODs at the socket floor (5 mm under the race along the
+    steering axis) and at the bottom face (20 mm), each 1 / cos of the leg's tilt along the leg.
+    Above the floor the crown is solid, so the OD at the race does not count."""
+    cosine = -_dot(leg, up)
+    return max(_blade_od_down(values, (HEIGHT - DEPTH) / cosine),
+               _blade_od_down(values, HEIGHT / cosine))
 
 
 def _polygon(r, center, n=FN):
@@ -153,10 +166,10 @@ def _plan_area(polygons, steps=20000):
     return total
 
 
-def _crown_plan(spacing, blade_od, steerer_od):
-    """The crown's plan, by hand: the two FN-gons of the blade ends, radius blade OD/2 + 4, at
+def _crown_plan(spacing, socket, steerer_od):
+    """The crown's plan, by hand: the two FN-gons of the blade ends, radius W/2 + 4, at
     +-spacing/2, the bar between them, and the boss, an FN-gon of radius steerer OD/2 + 4."""
-    r = blade_od / 2 + WALL
+    r = socket / 2 + WALL
     bar = [(-r, -spacing / 2), (r, -spacing / 2), (r, spacing / 2), (-r, spacing / 2)]
     return [_polygon(r, (0, -spacing / 2)), _polygon(r, (0, spacing / 2)), bar,
             _polygon(steerer_od / 2 + WALL, (0, 0))]
@@ -174,11 +187,12 @@ def test_crown_volume(case):
     values = CASES[case]
     frame, parts = _built(values)
     up = _up(frame)
-    blade_od, leg = _ends(frame, "fork_blade_l")
+    _, leg = _ends(frame, "fork_blade_l")
     steerer_od = _steerer_od(frame)
-    plan = _plan_area(_crown_plan(values["fork_blade_spacing_crown"], blade_od, steerer_od))
+    wide = _socket_od(values, leg, up)
+    plan = _plan_area(_crown_plan(values["fork_blade_spacing_crown"], wide, steerer_od))
     bore = FACET * math.pi * (steerer_od / 2) ** 2 * HEIGHT
-    socket = FACET * math.pi * (_socket_od(values, leg, up) / 2) ** 2 * DEPTH / -_dot(leg, up)
+    socket = FACET * math.pi * (wide / 2) ** 2 * DEPTH / -_dot(leg, up)
     want = plan * HEIGHT - bore - 2 * socket
     assert _volume(parts["crown"]) == pytest.approx(want, rel=2e-4)
 
@@ -187,9 +201,8 @@ def test_crown_volume(case):
 @pytest.mark.parametrize("case", CASES)
 def test_crown_extent(case):
     """FR-10: the top face lies at the crown race and the bottom face 20 mm down the steering
-    axis; across the frame it spans the wider of the stadium (the blade spacing plus the blade's
-    crown-end OD plus two walls of 4 mm) and the boss (the steerer's crown-end OD plus two
-    walls)."""
+    axis; across the frame it spans the wider of the stadium (the blade spacing plus W plus two
+    walls of 4 mm) and the boss (the steerer's crown-end OD plus two walls)."""
     values = CASES[case]
     frame, parts = _built(values)
     up, race = _up(frame), frame.nodes["crown_race"]
@@ -197,9 +210,10 @@ def test_crown_extent(case):
     heights = [_dot(_sub(v, race), up) for v in vertices]
     assert max(heights) == pytest.approx(0.0, abs=1e-6)
     assert min(heights) == pytest.approx(-HEIGHT, abs=1e-6)
-    blade_od, _ = _ends(frame, "fork_blade_l")
+    _, leg = _ends(frame, "fork_blade_l")
     across = max(v[1] for v in vertices) - min(v[1] for v in vertices)
-    assert across == pytest.approx(max(values["fork_blade_spacing_crown"] + blade_od + 2 * WALL,
+    wide = _socket_od(values, leg, up)
+    assert across == pytest.approx(max(values["fork_blade_spacing_crown"] + wide + 2 * WALL,
                                        _steerer_od(frame) + 2 * WALL), abs=1e-6)
 
 
@@ -247,7 +261,8 @@ def test_crown_is_one_solid_with_a_wall_round_the_bore(case):
 
 @pytest.mark.pythonscad
 @pytest.mark.parametrize("case", ["defaults", "blade tapered at the crown",
-                                  "wide spacing, fat blades"])
+                                  "wide spacing, fat blades", "steep crown taper 10 over 20",
+                                  "blade larger toward the crown"])
 @pytest.mark.parametrize("name", ["fork_blade_l", "fork_blade_r"])
 def test_sockets_fit_their_blades(case, name):
     """FR-10: a socket is as wide as the blade's largest OD inside it. A blade that tapers
@@ -321,6 +336,33 @@ def test_crown_material_by_probe():
     assert crown.inside(between)
 
 
+@pytest.mark.parametrize("changes, want", [
+    # Tapered larger toward the crown: 32 at the race, linear to 25.4 over 100 mm along the blade;
+    # W is the OD at the floor (5 / cos down), not 32 and not the smaller OD at the bottom face.
+    (dict(fork_blade_taper_end="crown", fork_blade_taper_od=32.0, fork_blade_taper_length=100.0),
+     "floor"),
+    # Tapered smaller: 22 at the race growing over 60 mm: W is the OD at the bottom face.
+    (dict(fork_blade_taper_end="crown", fork_blade_taper_od=22.0, fork_blade_taper_length=60.0),
+     "bottom"),
+    ({}, "plain"),
+])
+def test_socket_width_by_hand(changes, want):
+    """FR-10: W is the larger of the blade's ODs at the socket floor and at the bottom face, each
+    measured along the end leg; no taper: the blade's OD."""
+    values = dict(straight_defaults(), **changes)
+    frame, _ = _built(values)
+    _, leg = _ends(frame, "fork_blade_l")
+    cosine = -_dot(leg, _up(frame))
+    floor, bottom = (_blade_od_down(values, d / cosine) for d in (HEIGHT - DEPTH, HEIGHT))
+    expected = {"floor": floor, "bottom": bottom, "plain": 25.4}[want]
+    assert max(floor, bottom) == pytest.approx(expected)
+    if want == "floor":
+        assert floor > bottom and floor < 32.0 - 0.1  # not the OD at the race
+    if want == "bottom":
+        assert bottom > floor and bottom > 22.0 + 0.1
+    assert crown_ods(frame)[1] == pytest.approx(expected, abs=1e-9)
+
+
 # --- The Side view ---------------------------------------------------------------------------
 
 
@@ -364,6 +406,12 @@ def test_side_outline_is_as_deep_as_the_wider_of_blade_and_steerer():
                           fork_blade_spacing_crown=90.0), 40.0 + 8.0),
         "steerer 38.1 at the crown": (dict(steerer_taper_end="crown", steerer_taper_od=38.1,
                                            steerer_taper_length=150.0), 38.1 + 8.0),
+        # W decides, not the blade's OD at the crown end (25, which would give 36.6): the blade
+        # of 35 is 35 wide again where it leaves the bottom face, 20 mm down.
+        "blade 35 to 25 at the crown": (dict(fork_blade_od=35.0, fork_blade_taper_end="crown",
+                                             fork_blade_taper_od=25.0,
+                                             fork_blade_taper_length=20.0,
+                                             fork_blade_spacing_crown=80.0), 35.0 + 8.0),
     }
     for name, (changes, across) in cases.items():
         values = dict(straight_defaults(), **changes)
@@ -407,6 +455,11 @@ def test_refused_just_under_the_edge():
      47.4),
     ({"fork_blade_taper_end": "crown", "fork_blade_taper_od": 20.0,
       "fork_blade_taper_length": 120.0}, 50.6),
+    # The refusal reads the blade's OD at the crown end, whatever the taper does below it.
+    ({"fork_blade_taper_end": "crown", "fork_blade_taper_od": 22.0,
+      "fork_blade_taper_length": 60.0}, 52.6),
+    ({"fork_blade_taper_end": "crown", "fork_blade_taper_od": 32.0,
+      "fork_blade_taper_length": 100.0}, 62.6),
     # A taper at the other end leaves the crown end's OD alone.
     ({"steerer_taper_end": "top", "steerer_taper_od": 20.0, "steerer_taper_length": 80.0}, 56.0),
 ])
@@ -415,6 +468,96 @@ def test_the_edge_follows_the_ods_at_the_crown(changes, edge):
     them, 0.01 mm under it is refused and the edge itself is not."""
     assert _problems(fork_blade_spacing_crown=edge, **changes) == []
     assert _problems(fork_blade_spacing_crown=round(edge - 0.01, 2), **changes) != []
+
+
+# --- The warning: a socket wider than the blade's end comes near the steerer (FR-5) -----------
+
+WARNED = "Fork blade sockets come within 2 mm of the steerer at the crown"
+PROBES = [(10.0, 20.0, 41.0), (16.0, 40.0, 47.0)]
+
+
+def _warnings(**changes):
+    frame, problems = check(dict(defaults(), **changes))
+    assert problems == [], [p.message for p in problems]
+    return [w for w in frame.warnings if w.message.startswith(WARNED)], frame
+
+
+def _hand_edge(**changes):
+    """The least spacing (two decimals) that clears W + the steerer's OD + 2 mm, with W by hand
+    (`_socket_od`) on the frame at that spacing, settled in a few rounds (the blades' lean, which
+    sets W, moves a little with the spacing)."""
+    spacing = 56.0
+    for _ in range(4):
+        values = dict(defaults(), fork_blade_spacing_crown=spacing, **changes)
+        frame, problems = check(values)
+        assert problems == []
+        _, leg = _ends(frame, "fork_blade_l")
+        need = _socket_od(values, leg, _up(frame)) + _steerer_od(frame) + 2.0
+        spacing = math.ceil(need * 100 - 1e-6) / 100
+    return spacing
+
+
+@pytest.mark.parametrize("taper_od, length, spacing", PROBES)
+def test_a_steep_crown_taper_is_warned_not_refused(taper_od, length, spacing):
+    """FR-5: a blade tapered to 10 over 20 mm is 25.4 wide again at the bottom face, so at 41 mm
+    its socket cuts 6.5 mm into the steerer's bore (a 16 over 40 one, 1.15 mm, at 47): the
+    refusal reads the blade's OD at the crown end (10 or 16, so 40.6 or 46.6 mm clear them), so
+    both build, with the one warning, and no other. Both get their drawings and STL."""
+    changes = dict(fork_blade_taper_end="crown", fork_blade_taper_od=taper_od,
+                   fork_blade_taper_length=length, fork_blade_spacing_crown=spacing)
+    assert _problems(**changes) == []
+    frame, problems = check(dict(defaults(), **changes))
+    assert problems == [] and frame is not None
+    [warning] = frame.warnings
+    assert warning.message.startswith(WARNED)
+    assert "widest OD in its socket" in warning.message
+    assert warning.params == ("fork_blade_spacing_crown", "fork_blade_od",
+                              "fork_blade_taper_end", "fork_blade_taper_od",
+                              "fork_blade_taper_length", "steerer_od")
+
+
+def test_the_warning_reads_like_the_refusal():
+    """FR-5: the warning gives the spacing, W, the steerer's OD and their sum with 2 mm, and
+    names the refusal's inputs (the blade's taper inputs among them when it tapers)."""
+    [warning], _ = _warnings(fork_blade_taper_end="crown", fork_blade_taper_od=10.0,
+                             fork_blade_taper_length=20.0, fork_blade_spacing_crown=41.0)
+    assert warning.message == (
+        "Fork blade sockets come within 2 mm of the steerer at the crown: their centers are 41 "
+        "mm apart, less than the blade's widest OD in its socket (25.4 mm) plus the steerer OD "
+        "at the crown (28.6 mm) plus 2 mm, 56 mm (fork_blade_spacing_crown, fork_blade_od, "
+        "fork_blade_taper_end, fork_blade_taper_od, fork_blade_taper_length, steerer_od).")
+
+
+def test_the_warning_edge_is_w_plus_the_steerer_plus_2():
+    """FR-5: a blade tapered smaller at the crown (22 over 60) has W 23.1 at the bottom face and
+    B 22 at its end: spacings under B + 28.6 + 2 = 52.6 are refused; from there to the edge at W
+    + 28.6 + 2 (by hand) they are warned; the edge itself and over it are not, and 0.01 under it
+    is."""
+    changes = dict(fork_blade_taper_end="crown", fork_blade_taper_od=22.0,
+                   fork_blade_taper_length=60.0)
+    edge = _hand_edge(**changes)
+    assert 52.6 < edge < 54.0
+    assert _warnings(fork_blade_spacing_crown=edge, **changes)[0] == []
+    assert _warnings(fork_blade_spacing_crown=round(edge - 0.01, 2), **changes)[0] != []
+    assert _warnings(fork_blade_spacing_crown=52.6, **changes)[0] != []
+    assert _problems(fork_blade_spacing_crown=52.6, **changes) == []
+    assert _problems(fork_blade_spacing_crown=52.59, **changes) != []
+
+
+def test_no_warning_for_an_untapered_blade_at_the_refusal_edge():
+    """FR-5: W = B for a blade with no taper at the crown, so at the refusal's edge (56 mm) and
+    over it there is no warning; the defaults have no problem and no warning."""
+    assert _warnings(fork_blade_spacing_crown=56.0)[0] == []
+    frame, problems = check(defaults())
+    assert problems == [] and frame.warnings == ()
+
+
+def test_a_blade_larger_toward_the_crown_is_not_warned_for_its_end():
+    """FR-5: tapered larger toward the crown (32 over 100), the OD at the race is B = 32 but W is
+    the smaller OD at the floor (31.67), so the warning's edge is under the refusal's (62.6)."""
+    changes = dict(fork_blade_taper_end="crown", fork_blade_taper_od=32.0,
+                   fork_blade_taper_length=100.0)
+    assert _warnings(fork_blade_spacing_crown=62.6, **changes)[0] == []
 
 
 def test_a_refusal_gives_no_frame():

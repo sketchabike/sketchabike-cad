@@ -15,9 +15,11 @@ import pytest
 from conftest import (core_text, download, expect_downloads, field, open_ready, retype,
                       screenshot, wait_text)
 from playwright.sync_api import expect
-from test_files import bounding_box, triangles, volume
+from test_files import bounding_box, load, triangles, volume
 from test_form import core_side_svg, dom_items, svg_items
 
+from sabcad.design_io import to_json
+from sabcad.numbers import warnings_text
 from sabcad.params import defaults
 from sabcad.validate import check
 from sabcad_3d.stl import check_stl
@@ -77,3 +79,24 @@ def test_overlapping_blades_are_refused(page, site):
     expect(page.locator("#problems")).to_be_hidden()
     expect(page.locator("#drawing")).not_to_have_class(re.compile(r"\bstale\b"))
     expect_downloads(page, enabled=True)
+
+
+def test_a_socket_near_the_steerer_is_warned(page, site, tmp_path):
+    """FR-5, FR-30: a blade tapered to 10 over 20 mm at the crown, at 41 mm spacing, is not
+    refused but its socket (25.4 wide at the bottom face) cuts into the steerer's bore: the page
+    shows the core's one warning, in the warnings box, and keeps the downloads on."""
+    values = {**defaults(), "fork_blade_taper_end": "crown", "fork_blade_taper_od": 10.0,
+              "fork_blade_taper_length": 20.0, "fork_blade_spacing_crown": 41.0}
+    frame, problems = check(values)
+    assert problems == [] and len(frame.warnings) == 1
+    path = tmp_path / "near.sabcad.json"
+    path.write_text(to_json(values), encoding="utf-8")
+    open_ready(page, site)
+    load(page, path)
+    wait_text(page, "#numbers", core_text(values))
+    wait_text(page, "#warnings", warnings_text(frame))
+    expect(page.locator("#warnings")).to_contain_text(
+        "Fork blade sockets come within 2 mm of the steerer at the crown")
+    expect(page.locator("#problems")).to_be_hidden()
+    expect_downloads(page, enabled=True)
+    screenshot(page, "crown-warned")
