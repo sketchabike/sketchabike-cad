@@ -11,7 +11,7 @@ made or written), that exception propagates and the worker's evaluation reports 
 traceback (FR-32).
 
 Requests: {"op", "id", ...}
-  update  {"values"}           -> {"numbers_text", "problems", "warnings", "side_svg",
+  update  {"values"}           -> {"numbers_text", "problems", "warnings", "notes", "side_svg",
                                    "chainstays_svg", "seatstays_svg"}
   pdf     {"values", "today"}  -> {"file"}  (PDF written to out_dir)
   stl     {"values"}           -> {"file"}  (STL written to out_dir)
@@ -21,7 +21,8 @@ Invalid input gives {"ok": false, "problems": [...]}; update still answers ok, w
 the problems and no drawings. An update's "warnings" are the frame's design warnings, as
 their messages (FR-5): a warned design is valid, so it has its drawings; [] without a
 frame. A design whose PDF page would be too large (FR-21) is a problem with the design
-too, worded as the command line words it (FR-16).
+too, worded as the command line words it (FR-16). An update's "notes" are the cut-to-fit notes
+(sabcad.dropouts.cut_notes, FR-20): [] for a design with problems.
 """
 
 import json
@@ -34,6 +35,7 @@ from sabcad.cutlist import cut_list, cut_list_csv
 from sabcad.drawing.compose import screen_margin, tab_views
 from sabcad.drawing.sheet import make_pdf
 from sabcad.drawing.svg import view_svg
+from sabcad.dropouts import cut_notes
 from sabcad.numbers import numbers_text
 from sabcad.outputs import not_built
 from sabcad.pdf.page import PageTooLarge
@@ -63,7 +65,9 @@ def _update(req, out):
     if not problems:
         svgs = _svgs(frame, values)
     warnings = [w.message for w in frame.warnings] if frame is not None else []
-    return {"ok": True, "numbers_text": text, "problems": problems, "warnings": warnings, **svgs}
+    notes = [] if problems else list(cut_notes(values))
+    return {"ok": True, "numbers_text": text, "problems": problems, "warnings": warnings,
+            "notes": notes, **svgs}
 
 
 def _pdf(req, out):

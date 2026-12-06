@@ -35,8 +35,8 @@ pytestmark = pytest.mark.web
 REAR = next(p for p in PARAMS if p.name == "rear_dropout")
 FRONT = next(p for p in PARAMS if p.name == "front_dropout")
 REAR_LABELS = ["Vertical, with derailleur hanger", "Vertical, no hanger",
-               "Track end, rear-facing", "Plate (simple block)"]
-FRONT_LABELS = ["Vertical fork end", "Plate (simple block)"]
+               "Track end, rear-facing", "Plate (simple block)", "Not listed (cut to fit)"]
+FRONT_LABELS = ["Vertical fork end", "Plate (simple block)", "Not listed (cut to fit)"]
 
 
 def choose(page, name: str, value: str) -> None:
@@ -61,7 +61,7 @@ def selected(page, name: str) -> str:
 
 
 def test_dropout_inputs_show_labels(page, site):
-    """FR-27, FR-11: the Rear dropout list shows its four labels in order, "Vertical, with
+    """FR-27, FR-11: the Rear dropout list shows its five labels in order, "Vertical, with
     derailleur hanger" selected; the Front dropout list shows "Vertical fork end" selected and
     "Plate (simple block)"."""
     page.goto(site)

@@ -25,6 +25,7 @@
 //                               problems (it does not change what is valid)
 //   #warnings                   the shown frame's design warnings, "Warning: <message>" each
 //                               (FR-5): the frame is valid, so nothing is grayed
+//   #cut-note                   the cut-to-fit notes (FR-20), one line each, on the drawing tabs
 //   a download button's aria-busy="true"  its file is being made
 // No error is swallowed (FR-32): a bridge traceback, a malformed reply, or any other
 // unexpected error while updating, making a file, loading one, drawing the 3D view or showing
@@ -867,7 +868,7 @@ function busy(change) {
 
 // An update reply as the bridge writes it: {id, ok: false, error} and nothing else (a
 // traceback: an update with problems still answers ok), or {ok: true, numbers_text, problems,
-// warnings} with both drawings when there are no problems. Warnings are message strings, and
+// warnings, notes} with both drawings when there are no problems. Warnings are message strings, and
 // only a valid frame has any. A superseded reply never comes here (see newest).
 const FAILED_UPDATE_KEYS = ['id', 'ok', 'error'];
 
@@ -880,7 +881,10 @@ function wellFormed(reply) {
   if (!Array.isArray(reply.warnings) || !reply.warnings.every((w) => typeof w === 'string')) {
     return false;
   }
-  if (reply.problems.length > 0) return reply.warnings.length === 0;
+  if (!Array.isArray(reply.notes) || !reply.notes.every((n) => typeof n === 'string')) {
+    return false;
+  }
+  if (reply.problems.length > 0) return reply.warnings.length === 0 && reply.notes.length === 0;
   return Object.keys(views).every((name) => typeof reply[`${name}_svg`] === 'string');
 }
 
@@ -912,7 +916,7 @@ function showUpdate(reply, values) {
   } else {
     for (const [name, view] of Object.entries(views)) view.show(reply[`${name}_svg`]);
     showNumbers(reply.numbers_text);
-    showResult({warnings: reply.warnings});
+    showResult({warnings: reply.warnings, notes: reply.notes});
     model.later();
   }
 }
@@ -925,7 +929,9 @@ function internalError(detail) {
 // bridge, or an error of the page's own, under Details); neither means the frame is valid.
 // A valid frame may have design warnings (FR-5), in amber, as the core words them for the PDF;
 // any other result clears them.
-function showResult({problems = null, error = null, warnings = []}) {
+function showResult({problems = null, error = null, warnings = [], notes = []}) {
+  cutNotes = notes;
+  showCutNote();
   $('problems').textContent = problems ?? '';
   $('problems').hidden = problems === null;
   $('warnings').textContent = warnings.map((w) => `Warning: ${w}`).join('\n');
@@ -935,6 +941,16 @@ function showResult({problems = null, error = null, warnings = []}) {
   valid = problems === null && error === null;
   drawing.classList.toggle('stale', !valid);
   updateButtons();
+}
+
+// The cut-to-fit notes of the shown frame (FR-20) belong to the drawings: hidden on the 3D tab
+// and when there are none, a refused design or an error included.
+let cutNotes = [];
+let shownView = 'side';
+
+function showCutNote() {
+  $('cut-note').textContent = cutNotes.join('\n');
+  $('cut-note').hidden = cutNotes.length === 0 || shownView === '3d';
 }
 
 // "Internal error" (FR-32), with the frame's error and a file request's under Details.
@@ -1229,6 +1245,8 @@ function selectTab(tab) {
     $(t.getAttribute('aria-controls')).hidden = !selected;
   }
   $('view-hint').textContent = HINTS[tab.dataset.view];
+  shownView = tab.dataset.view;
+  showCutNote();
   if (model.open) model.opened();
   else model.closed();
 }

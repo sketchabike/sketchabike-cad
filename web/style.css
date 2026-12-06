@@ -416,6 +416,16 @@ button[aria-busy="true"] { cursor: progress; }
   white-space: pre-wrap;
 }
 
+/* The cut-to-fit note (FR-20): plain text, one line for each end, not a warning. */
+.cut-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: pre-line;
+}
+
+.cut-note[hidden] { display: none; }
+
 /* A design warning (FR-5) is not a problem: amber, and the drawing stays live. */
 .warnings {
   border-color: var(--mark);

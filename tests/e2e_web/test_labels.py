@@ -333,11 +333,15 @@ def at_fit(page, site, changes: dict | None = None, tabs=tuple(TABS)):
 # The section-8 cases of tests/fit.py (the defaults, B's bends on each layout and seat stay top,
 # each rear dropout style, the bent design, the wrap-around designs and the crowded bends),
 # each at the whole-drawing view of every drawing tab; and the seat stay tops of page 3 (FR-5a)
-# on both layouts (tests/test_rear_page.py, STAY_TOPS), which change the Seat stays tab.
+# on both layouts (tests/test_rear_page.py, STAY_TOPS), which change the Seat stays tab; and both
+# ends "Not listed (cut to fit)" on both layouts.
 AT_FIT = {name: {k: v for k, v in values.items() if v != defaults()[k]}
           for name, values in FIT_CASES.items()} | {
     f"{layout} {name}": dict(changes, layout=layout)
-    for layout in ("diamond", "hellenic") for name, changes in STAY_TOPS.items()}
+    for layout in ("diamond", "hellenic") for name, changes in STAY_TOPS.items()} | {
+    f"{layout} both ends cut to fit": dict(rear_dropout="cut_to_fit", front_dropout="cut_to_fit",
+                                           layout=layout)
+    for layout in ("diamond", "hellenic")}
 
 
 @pytest.mark.parametrize("changes", AT_FIT.values(), ids=AT_FIT.keys())

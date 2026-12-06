@@ -163,6 +163,22 @@ def test_update_carries_warnings(tmp_path, change, warnings):
         assert reply["problems"] == [] and isinstance(reply["side_svg"], str)
 
 
+REAR_NOTE = "Stays are drawn center to center to the axle; cut them to fit the dropout."
+
+
+@pytest.mark.parametrize("change, notes", [
+    ({}, []),
+    ({"rear_dropout": "cut_to_fit"}, [REAR_NOTE]),
+    ({"rear_dropout": "cut_to_fit", "head_angle": 95}, []),
+], ids=["defaults", "cut_to_fit", "refused"])
+def test_update_carries_notes(tmp_path, change, notes):
+    """FR-19a, FR-28: an update reply carries the cut-to-fit notes (sabcad.dropouts.cut_notes):
+    none at the defaults, the rear's for a cut_to_fit rear, and none for a refused design."""
+    reply = run(tmp_path, op="update", values={**defaults(), **change})
+    assert reply["ok"] is True
+    assert reply["notes"] == notes
+
+
 def test_update_three_decimal_inset_is_a_problem(tmp_path):
     """FR-15b, FR-5: an inset with a third decimal, -0.004, is refused for it; it is never
     taken as a 0.00 mm overhang."""
