@@ -512,7 +512,7 @@ IDs are stable; every test names the requirement it covers.
   - Not rules: the slot against the hanger (both are constants), and a stay over the hanger
     eye (the hole is cut last). FR-5's rule that a stay end lies within its plate is
     unchanged and applies to every style, `cut_to_fit` too (`dropout_thickness` still describes the
-    builder's dropout, and O.L.D. its inside spacing). The dropouts add no warning: a plate too thick for its stay to hide shows in
+    builder's dropout, and O.L.D. its inside spacing). **[P]** The dropouts add no warning: a plate too thick for its stay to hide shows in
     3D, unwarned, as the shapes are visualization-grade (FR-11).
   Not invalid, but warned **[U]**: a chainstay that overhangs the BB shell. Some designs
   want the overhang, so the design still builds. This holds even when a chainstay's whole
@@ -701,7 +701,7 @@ IDs are stable; every test names the requirement it covers.
   - The hanger lobe and its eye are on the right plate only (−y, the drive side) **[P]**.
   - One module (`sabcad.dropouts`) defines the shape, as convex pieces, for page 3 and the
     3D model; the same pieces build both, with no `hull()` **[P]**. The chainstay view of page 2
-    keeps its 40 mm plate as a symbol for every style, `cut_to_fit` too (FR-19a) **[U]**.
+    keeps its 40 mm plate as a symbol for every style (FR-19a) **[U]**, and for `cut_to_fit` too **[P]**.
 - 3D conventions **[P]**: tubes are cylinders on their center lines; a tapered tube (5.2) is
   a cone from its `taper_od` at its tapered end over its `taper_length`, then a cylinder of
   its `od`, joined, and its bore is the same shape at 2 wall less (a bore running 1 mm past
