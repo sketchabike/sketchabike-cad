@@ -22,12 +22,9 @@ CASES_PLUS = {**CASES,
                                          "ss_overlap": 13.0}}
 
 
-# A tall front end makes a large drawing, whose Side tab scale (0.30 px/mm) is below that of every
-# case of tests/fit.py: the tire's arcs must clear the labels there too. (Its stations' labels in
-# the along view overlap at that scale, which is not the tire's: the other label gates do not
-# run it.)
-TIRE_CASES = {**CASES_PLUS, "tall front end": {**defaults(), "fork_length": 600.0,
-                                               "head_tube_length": 300.0}}
+# The tall design (tests/fit.py) makes a large drawing, whose Side tab scale (0.30 px/mm) is below
+# that of every other case: the tire's arcs must clear the labels there too.
+TIRE_CASES = CASES_PLUS
 
 
 def solved(name):

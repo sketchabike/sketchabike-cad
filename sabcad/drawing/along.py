@@ -21,6 +21,7 @@ bend stations (_dimensions). D counts them: it is found exactly (clear_offset), 
 """
 
 import math
+from dataclasses import replace
 from typing import Callable
 
 from sabcad.drawing.dims import linear_dim, mm_label, upright
@@ -42,29 +43,34 @@ ALONG_CLEAR = 30.0  # mm: every item of an along view this far from every item o
 ALONG_STEP = 30.0
 ALONG_FIRST = 38.0  # mm: the dropout spacing's line this far behind the dropout end, for its label
 ALONG_LABEL_GAP = 10.0  # an in-line label this far from its dimension line's end
-ALONG_LABEL_SIZE = 9.0 / 0.55  # mm: a label's size at the whole-drawing view (9 px at 0.55 px/mm)
+LABEL_MIN_PX = 9.0  # a label is shown at least this tall on screen (FR-28)
+LABEL_APART_PX = 2.0  # screen px: the least gap between two station labels
+ALONG_LABEL_SIZE = LABEL_MIN_PX / 0.55  # mm: a label's size at the whole-drawing view (0.55 px/mm)
 _SLACK = 1e-6  # mm: float noise allowed in the clearance
 _CHUNK = 8  # segments in a run, in the search for D
 
 
 def seat_stay_along(frame: Frame, side: View, tire: dict | None = None,
-                    dropouts: dict | None = None) -> View:
+                    dropouts: dict | None = None, *, label_size: float = ALONG_LABEL_SIZE) -> View:
     """The seat stays in their common plane, beside `side`: above and behind the side view's
     seat stay line (n up and back). Given the design's values as `tire`, the rear tire's section
     in that plane is drawn (sabcad.tire.tire_section). Given them as `dropouts`, the stays end at
-    their dropouts (PRD FR-19a), else at the nodes."""
+    their dropouts (PRD FR-19a), else at the nodes. `label_size` (mm) is the height the station
+    labels are shown at, for staggering their rows (_dimensions)."""
     return _view(frame, side, "seat_stay_along", "seat_stay", "SeatStay", up=True,
                  extra=lambda project, point, d2, n: ([], None, [], 0.0), tire=tire,
-                 dropouts=dropouts)
+                 dropouts=dropouts, label_size=label_size)
 
 
 def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickness: float,
                     bb_shell_od: float, bb_shell_width: float,
-                    tire: dict | None = None, dropouts: dict | None = None) -> View:
+                    tire: dict | None = None, dropouts: dict | None = None,
+                    label_size: float = ALONG_LABEL_SIZE) -> View:
     """The chainstays in their common plane, below `side`'s chainstay line: with the BB shell
     (bb_shell_width along y, bb_shell_od across the stays) and the dropout plates, and, given
     the design's values as `tire`, the rear tire's section in that plane. Given them as
-    `dropouts`, the stays end at their dropouts (PRD FR-19a), else at the nodes."""
+    `dropouts`, the stays end at their dropouts (PRD FR-19a), else at the nodes. `label_size` is
+    as for seat_stay_along."""
     n3 = frame.nodes
 
     def extra(project, point, d2, n):
@@ -102,11 +108,11 @@ def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickn
         return items, shell, old, PLATE_LENGTH / 2
 
     return _view(frame, side, "chainstay_along", "chainstay", "Chainstay", up=False, extra=extra,
-                 tire=tire, dropouts=dropouts)
+                 tire=tire, dropouts=dropouts, label_size=label_size)
 
 
 def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
-          extra: Callable, tire: dict | None, dropouts: dict | None) -> View:
+          extra: Callable, tire: dict | None, dropouts: dict | None, label_size: float) -> View:
     """The view of the stay pair `pair` (tag `tag`): its stays, then what `extra` adds; moved
     clear of `side` along n, up and back (`up`) or down. `extra(project, point, d2, n)` gives
     (more items, the body the stays' outlines end on or None, the extra spacings behind the
@@ -161,7 +167,7 @@ def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
         items.append(Marked(f"Outline{tag}Along{suffix}", _outline(body, start=shell,
                                                                     stops=stops)))
     items += added
-    items += _dimensions(frame, left, tag, point, d2, n, items, spans, foot)
+    items += _dimensions(frame, left, tag, point, d2, n, items, spans, foot, label_size)
     if tire is not None:
         center, radius = tire_section(a3, (dx, 0.0, dz), tire)
         items.append(Marked("RefTireSection", [Circle(point(center), radius, "ref")]))
@@ -209,11 +215,27 @@ def _dim(a: Point, b: Point, offset: float, label: str, finish: bool | None = No
     return items + [Text(at, label, size=TEXT_SIZE, anchor=anchor, angle_deg=angle)]
 
 
+def _shown(label: Text, size: float, u: Point, normal: Point) -> tuple:
+    """`label` as the screen shows it, at least `size` tall about its anchor, as its ranges along
+    `u` and along `normal`. A station label runs along u, so its box is square to them."""
+    corners = text_box(replace(label, size=max(label.size, size)))
+    along = [c[0] * u[0] + c[1] * u[1] for c in corners]
+    across = [c[0] * normal[0] + c[1] * normal[1] for c in corners]
+    return min(along), max(along), min(across), max(across)
+
+
+def _gap(a: tuple, b: tuple) -> float:
+    """The distance between two boxes of ranges (0 if they overlap)."""
+    return math.hypot(max(a[0] - b[1], b[0] - a[1], 0.0), max(a[2] - b[3], b[2] - a[3], 0.0))
+
+
 def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Point,
-                geometry: list, spans: list, foot: float) -> list:
+                geometry: list, spans: list, foot: float, label_size: float) -> list:
     """The view's dimensions, drawn where the view is first built (D = 0), on the far side of
     the stays from the side view: the length and the stations stacked ALONG_STEP apart past the
-    far stay's geometry, along its chord; the spacings square to the axis behind the dropouts
+    far stay's geometry, along its chord, each row out in whole ALONG_STEPs until its label, shown
+    `label_size` tall, is LABEL_APART_PX screen px clear of every earlier row's (FR-28); the
+    spacings square to the axis behind the dropouts
     (stacked, smallest innermost, with `spans`) and beyond the far end. The values come from
     the frame: its nodes and the bends' inputs, never from the drawing."""
     nodes = frame.nodes
@@ -233,12 +255,20 @@ def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Poi
     normal = (-u[1], u[0]) if (-u[1] * n[0] + u[0] * n[1]) > 0 else (u[1], -u[0])
     edge = max((q[0] - a_r[0]) * normal[0] + (q[1] - a_r[1]) * normal[1] for q in pts)
     level = edge + ALONG_STEP
+    apart = LABEL_APART_PX * label_size / LABEL_MIN_PX  # mm
+    shown: list = []  # the earlier rows' labels as shown, as (along u, along the normal) ranges
     rows = [(f"Station{k}", b.pos, mm_label(b.pos)) for k, b in sorted(bends, key=lambda kb: kb[1].pos)]
     rows.append(("Length", chord, ("Chord " if bends else "") + mm_label(chord)))
     for name, span, label in rows:
         end = (a_r[0] + span * u[0], a_r[1] + span * u[1])
-        out.append(Marked(f"Dim{tag}Along{name}",
-                          _dim(a_r, end, _toward(u, n, level), label, False)))
+        while True:
+            dim = _dim(a_r, end, _toward(u, n, level), label, False)
+            box = _shown(dim[-1], label_size, u, normal)
+            if all(_gap(box, other) >= apart for other in shown):
+                break
+            level += ALONG_STEP
+        shown.append(box)
+        out.append(Marked(f"Dim{tag}Along{name}", dim))
         level += ALONG_STEP
 
     # Spacings across the axis, behind the dropouts and beyond the far end.

@@ -5,8 +5,10 @@
 and the tabs (Side, Chainstays, Seat stays) are built from the same View items, so the screen shows
 whole views and no page."""
 
-from sabcad.drawing.along import chainstay_along, seat_stay_along
 from dataclasses import replace
+
+from sabcad.drawing.along import (ALONG_LABEL_SIZE, LABEL_MIN_PX, chainstay_along,
+                                  seat_stay_along)
 
 from sabcad.drawing.primitives import Marked, Text, View, text_box
 from sabcad.drawing.rear import rear_views, second_row
@@ -25,7 +27,6 @@ SCREEN_MARGIN = 25.0
 # the whole-drawing view the margin is made for (FR-28). The browsers give 854 x 411.6 (Chromium)
 # and 854 x 410.4 (Firefox); the margin is made for 410, so it holds in both.
 PANE = (854.0, 410.0)
-LABEL_MIN_PX = 9.0
 # The browser's glyphs are wider than the core's estimate (a long label such as "Chord 486.4mm"
 # measured up to 12 percent wider): the margin is made for labels this much larger.
 LABEL_SLACK = 1.0
@@ -33,6 +34,7 @@ LABEL_SLACK = 1.0
 # a label is kept this far (mm) inside the margin.
 HEADROOM = 0.5
 _ITERATIONS = 60
+_PASSES = 6  # re-layings of a tab's along view for its own label size (_settled)
 
 
 def _sizes(values: dict) -> dict:
@@ -74,26 +76,50 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     - seatstays: the seat stays' true-length view, the wrap's second row below it."""
     side = side_view(frame, bb_shell_od=values["bb_shell_od"], dropouts=values)
     rear = {v.name: v for v in _rear(frame, values)}
-    seat = seat_stay_along(frame, side, tire=values, dropouts=values)
     # The arcs are broken behind every label as the screen enlarges it (FR-28, FR-18a), at the
     # tab's whole-drawing scale, `whole_view_scale(laid)`. That scale is taken from the tab with
     # the whole arcs in it. Breaking only removes pieces, and the margin comes from the labels
     # alone, so that tab's box holds the actual tab's box, and its scale is never larger than the
     # actual tab's. A label is enlarged on screen to LABEL_MIN_PX / scale mm, so no label is
     # larger on screen than the break assumed. Where the arcs stay inside the box, the two scales
-    # are equal.
+    # are equal. The along view is laid out at that size too (_settled), so the tab as finally
+    # laid out is the one whose scale breaks the arcs.
     whole = tire_arcs(frame, values, [])
-    laid = View("side", side.items + [whole, Marked("seatstayalong", seat.items)])
-    arcs = tire_arcs(frame, values, _texts(laid.items), LABEL_MIN_PX / whole_view_scale(laid))
+    laid, scale = _settled("Side", lambda size: View("side", side.items + [whole, Marked(
+        "seatstayalong", seat_stay_along(frame, side, tire=values, dropouts=values,
+                                         label_size=size).items)]))
+    arcs = tire_arcs(frame, values, _texts(laid.items), LABEL_MIN_PX / scale)
+    chain, _ = _settled("Chainstays", lambda size: combine_views(
+        [rear["dropout_side"],
+         chainstay_along(frame, side, **_sizes(values), tire=values, dropouts=values,
+                         label_size=size),
+         rear["chainstay_true"]], gap=TAB_GAP))
     return {
-        "side": View("side", side.items + [arcs, Marked("seatstayalong", seat.items)]),
-        "chainstays": combine_views([rear["dropout_side"],
-                                     chainstay_along(frame, side, **_sizes(values), tire=values,
-                                                     dropouts=values),
-                                     rear["chainstay_true"]], gap=TAB_GAP),
+        "side": View("side", side.items + [arcs, laid.items[-1]]),
+        "chainstays": chain,
         "seatstays": combine_views([rear["seat_stay_true"]], below=second_row(frame),
                                    gap=TAB_GAP),
     }
+
+
+def _settled(tab: str, lay) -> tuple[View, float]:
+    """`lay(size)`, the tab laid out with its along view's station labels `size` mm tall, at the
+    size the screen shows them at, with its whole-drawing scale. Staggering the along view's rows
+    (FR-28) can lower the scale and so enlarge the labels, so it is laid again at each new size
+    until the scale stops shrinking (within 1e-9); a tab that has not settled in _PASSES passes
+    is an error."""
+    size = ALONG_LABEL_SIZE
+    view = lay(size)
+    scale = whole_view_scale(view)
+    for _ in range(_PASSES):
+        want = max(ALONG_LABEL_SIZE, LABEL_MIN_PX / scale)
+        if want == size:
+            return view, scale
+        view, size = lay(want), want
+        before, scale = scale, whole_view_scale(view)
+        if abs(scale - before) <= 1e-9:
+            return view, scale
+    raise RuntimeError(f"The {tab} tab's label layout did not settle in {_PASSES} passes.")
 
 
 def _texts(items) -> list[Text]:

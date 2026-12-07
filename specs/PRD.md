@@ -1145,7 +1145,12 @@ IDs are stable; every test names the requirement it covers.
       view stacks the "O.L.D." dimension with the dropout spacing, the smaller span nearer;
     - a station for each bend point with offset other than 0: from the dropout node along the
       chord to the chord's point at the bend's `pos`, with `pos` as its value, stacked
-      `ALONG_STEP` apart beyond the far stay, the shorter nearer, the length outermost.
+      `ALONG_STEP` apart beyond the far stay, the shorter nearer, the length outermost;
+    - on the screen tabs (FR-28) a row whose label, at the size the tab shows it, would come
+      within 2 screen px of an earlier row's label moves out in whole `ALONG_STEP` steps, and the
+      rows after it start from its level; two labels closer than 2 screen px count as touching
+      **[U]**. Page 2 and the PDF keep the printed size, so no row moves there; where the labels
+      already clear each other, nothing moves.
     The values come from the frame (node distances, the bend inputs, `rear_old`), never from
     the drawing. Label text: a straight stay's length is bare, "487.5mm"; a bent stay's reads
     "Chord 480.2mm", since the title block's tube length is the developed length; spacings and
@@ -1325,7 +1330,11 @@ from a link with nothing to install.
     alone, and the drawing column scrolls to show them, the warnings right under the drawing
     (after the note) and the numbers after them. **[P]** On each drawing tab, at that size, no two labels overlap, every label is
     inside the view's box, and every label of a stay's views is at least 2 px from every line of its
-    view. **[P]**
+    view. **[P]** The along views' station and length rows stagger to that end (FR-19a): the tab's
+    scale depends on the rows, and the labels' size on the scale, so the Side and Chainstays tabs
+    are laid out again at each new label size until the scale stops shrinking, at most 6 passes;
+    one that has not settled is an error, not a silent result. The tire arcs are broken at the
+    scale of the tab as finally laid out.
   - The newest values always win: every request carries an increasing id, and a reply older
     than the last one applied for its kind, or one the worker marks superseded, is dropped,
     so a stale drawing, number list or file never replaces a newer one. **[P]**

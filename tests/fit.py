@@ -61,6 +61,8 @@ CASES = {"defaults": defaults(),
          "B hellenic": {**defaults(), **B_BENDS, "layout": "hellenic"},
          **{f"dropout {style}": {**defaults(), "rear_dropout": style} for style in REAR_DROPOUTS},
          "BENT": {**defaults(), **BENT},
+         # a big frame: the Side tab fits at about 0.30 px/mm, its labels 30 mm tall (FR-28)
+         "tall": {**defaults(), "fork_length": 600.0, "head_tube_length": 300.0},
          # the rear tire's lines are obstacles to every label (FR-28); 60 is the default's
          "tire 20": {**defaults(), "rear_tire_width": 20.0},
          "tire 130": {**defaults(), "rear_tire_width": 130.0},

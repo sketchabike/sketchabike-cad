@@ -23,7 +23,7 @@ from test_side_page import CASES as SIDE_CASES
 from test_strip_label import clearance
 
 from sabcad import design_io
-from sabcad.drawing.along import chainstay_along, seat_stay_along
+from sabcad.drawing.along import ALONG_LABEL_SIZE, LABEL_MIN_PX, chainstay_along, seat_stay_along
 from sabcad.drawing.compose import page2_view, tab_views, whole_view_scale
 from sabcad.drawing.dims import BREAK_CLEAR, break_arc
 from sabcad.drawing.primitives import Arc, Circle, Marked, Text, View, arc_points, text_box
@@ -494,7 +494,13 @@ def test_the_tab_and_page_2_place_the_along_views_alike_and_the_arcs_move_nothin
     page = page2_view(frame, values)
     along = lambda view: [m for m in view.items if isinstance(m, Marked)  # noqa: E731
                           and m.tag == "seatstayalong"]
-    assert along(tab) == along(page) and len(along(tab)) == 1
+    # page 2 lays the rows out at the printed size, the tab at the size it shows them at
+    # (FR-19a): the seat stay view is page 2's, laid at the tab's label size
+    size = max(ALONG_LABEL_SIZE, LABEL_MIN_PX / whole_view_scale(tab))
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"], tire=values, dropouts=values)
+    want = seat_stay_along(frame, side, tire=values, dropouts=values, label_size=size)
+    assert len(along(tab)) == 1 and len(along(page)) == 1
+    assert along(tab)[0].items == tuple(want.items)
     assert [m.tag for m in tab.items].count("RefTire") == 1
     assert [m.tag for m in page.items].count("RefTire") == 1
     bare = View("side", [m for m in tab.items if not (isinstance(m, Marked)
