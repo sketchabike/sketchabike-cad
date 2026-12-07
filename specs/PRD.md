@@ -1154,7 +1154,8 @@ IDs are stable; every test names the requirement it covers.
     - on the screen tabs (FR-28) a row whose label, at the size the tab shows it, would come
       within 2 screen px of an earlier row's label moves out in whole `ALONG_STEP` steps, and the
       rows after it start from its level; two labels closer than 2 screen px count as touching
-      **[U]**. Page 2 and the PDF keep the printed size, so no row moves there; where the labels
+      **[U]**. Page 2 and the PDF keep the printed size (its labels are 9 px at 0.55 px/mm, about 16.4 mm,
+      and rows `ALONG_STEP` (30 mm) apart always clear that), so no row moves there; where the labels
       already clear each other, nothing moves.
     The values come from the frame (node distances, the bend inputs, `rear_old`), never from
     the drawing. Label text: a straight stay's length is bare, "487.5mm"; a bent stay's reads

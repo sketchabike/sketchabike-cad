@@ -198,8 +198,12 @@ def _dim(a: Point, b: Point, offset: float, label: str, finish: bool | None = No
     """linear_dim's dimension of a to b (its label beside the line, ALONG_LABEL_GAP clear of
     it), or with its label in line with the dimension line, beyond its first end (beyond its
     last if `finish`): for a span shorter than the label, which on screen is enlarged (FR-28)
-    and would cross the extension lines. The label's middle is on the line at the size it has
-    at the whole-drawing view."""
+    and would cross the extension lines. The baseline is set 0.375 x ALONG_LABEL_SIZE below the
+    line, so the label's middle is on the line only at ALONG_LABEL_SIZE. The screen shows the
+    label at 9 px over the tab's scale, growing or shrinking
+    from its baseline, so there its middle is 0.375 x (shown size - ALONG_LABEL_SIZE) mm off
+    the line: above it on a tab whose scale is under 0.55 px/mm, below it on a tab above that
+    (at 0.61 px/mm the label is 14.7 mm tall, about 0.6 mm below)."""
     if finish is None:
         return linear_dim(a, b, offset, label, gap=TRUE_LABEL_GAP)
     items = linear_dim(a, b, offset, label)[:-1]

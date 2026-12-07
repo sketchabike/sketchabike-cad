@@ -97,7 +97,13 @@ def test_named_designs_move_only_their_station_rows(name):
     tabs = tab_views(frame, values)
     base = seat_stay_along(frame, side, tire=values, dropouts=values)
     tab = tabs["side"].items[-1]
-    assert any(_moves(_rows(base.items), _rows(tab.items)).values())
+    assert _moves(_rows(base.items), _rows(tab.items)) == {
+        "DimSeatStayAlongStation1": 0, "DimSeatStayAlongStation2": 1, "DimSeatStayAlongLength": 2}
+
+    def rest(items):
+        return [i for i in items if i.tag not in _rows(items)]
+
+    assert len(tab.items) == len(base.items) and rest(tab.items) == rest(base.items)
     assert tabs["side"].items[:len(side.items)] == side.items
     assert label_overlaps(tabs["side"], px_per_mm(tabs["side"])) == []
     rear = {v.name: v for v in _rear(frame, values)}
