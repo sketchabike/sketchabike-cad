@@ -175,11 +175,22 @@ def angle_dim(vertex: Point, from_deg: float, to_deg: float, radius: float,
               label: str, size: float = TEXT_SIZE) -> list:
     """Arc of `radius` at `vertex`, counter-clockwise from from_deg to to_deg, with its
     label (text `size`) outside the arc at the mid angle. The rays themselves are drawn by
-    the caller."""
+    the caller.
+
+    The label's box is placed as label_at places it, but the Text is anchored at the box's
+    edge facing the arc (its end if the label lies to the left of the arc, its start if to
+    the right, its middle if straight above or below) and, on the baseline, at the box's
+    bottom edge, so that a label enlarged on screen (FR-28) grows away from the arc."""
     mid = math.radians((from_deg + to_deg) / 2)
     d = (math.cos(mid), math.sin(mid))
+    box = label_at(_add(vertex, d, radius), d, label, size=size)
+    if abs(d[0]) < VERTICAL_SNAP:
+        return [Arc(vertex, radius, from_deg, to_deg, "dim"), box]
+    half = text_width(label, size) / 2
+    anchor, shift = ("start", -half) if d[0] > 0 else ("end", half)
+    at = (box.at[0] + shift, box.at[1])
     return [Arc(vertex, radius, from_deg, to_deg, "dim"),
-            label_at(_add(vertex, d, radius), d, label, size=size)]
+            Text(at, label, size=size, anchor=anchor)]
 
 
 def axle_mark(center: Point) -> list:

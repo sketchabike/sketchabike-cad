@@ -6,12 +6,12 @@ view (PRD FR-28; the estimate of tests/fit.py, the browser tests being the gate)
 
 import pytest
 from test_strip_label import clearance
-from fit import (B_BENDS, CASES, enlarged, frame_of, label_overlaps, margin_of, near_lines,
+from fit import (B_BENDS, _segments, CASES, enlarged, frame_of, label_overlaps, margin_of, near_lines,
                  px_per_mm, texts)
 
 from sabcad.drawing.along import chainstay_along, seat_stay_along
-from sabcad.drawing.primitives import Circle, Marked, Text, View
-from sabcad.drawing.compose import TAB_GAP, tab_views
+from sabcad.drawing.primitives import Arc, Circle, Marked, Text, View, text_box
+from sabcad.drawing.compose import TAB_GAP, page2_view, tab_views
 from sabcad.drawing.rear import rear_views, second_row
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views
@@ -93,6 +93,65 @@ def test_tab_labels_inside_the_view_at_fit(name, tab):
         for x, y in enlarged(t, k):
             assert x0 - m - 1e-6 <= x <= x1 + m + 1e-6, (tab, t.text)
             assert y0 - m - 1e-6 <= y <= y1 + m + 1e-6, (tab, t.text)
+
+
+ANGLE_TAGS = ("DimSeatAngle", "DimHeadAngle")
+
+
+def _angle_gaps(view, k, enlarge=True):
+    """(label, tag, gap in px to the nearest line of any other group, gap in px to its own arc)
+    for each angle label of `view`, at `k` px/mm: enlarged as near_lines enlarges it (9 px
+    about its anchor; ink from the baseline up when it has no descenders), or as printed."""
+    out = []
+    for tag in ANGLE_TAGS:
+        [group] = [m for m in view.items if isinstance(m, Marked) and m.tag == tag] or \
+            [m for m in view.items[0].items if isinstance(m, Marked) and m.tag == tag]
+        arcs = [i for i in group.items if isinstance(i, Arc)]
+        [label] = texts(group)
+        mine = set(_segments(group.items))
+        others = [seg for seg in _segments(view.items) if seg not in mine]
+        box = enlarged(label, k) if enlarge else text_box(label)
+        if not set(label.text) & set("gjpqy,;()[]{}|_@"):
+            lift = [(box[3][0] - box[0][0]) * 0.2, (box[3][1] - box[0][1]) * 0.2]
+            box = [(box[0][0] + lift[0], box[0][1] + lift[1]),
+                   (box[1][0] + lift[0], box[1][1] + lift[1]), *box[2:]]
+        own = min(clearance(box, seg) * k for seg in _segments(arcs))
+        far = min(clearance(box, seg) * k for seg in others)
+        out.append((label.text, tag, far, own))
+    return out
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+def test_angle_labels_clear_lines_at_fit(name):
+    """FR-18, FR-28: at the Side tab's whole view each angle label, enlarged to 9 px about its
+    anchor, is at least 2 screen px from every line and arc outside its own group, and never
+    touches its own arc: it grows away from it, so "73.0\u00b0" clears its arc."""
+    view = tab_views(*solved(name))["side"]
+    for text, tag, far, own in _angle_gaps(view, px_per_mm(view)):
+        assert far >= 2.0, (text, tag, far)
+        assert own > 0.0, (text, tag, own)
+
+
+ANGLES = (60.0, 65.0, 70.0, 75.0, 80.0, 85.0)
+
+
+@pytest.mark.parametrize("angle", ANGLES)
+@pytest.mark.parametrize("param", ["seat_angle", "head_angle"])
+def test_angle_labels_clear_their_arcs_across_angles(param, angle):
+    """FR-18, FR-28: the same at the Side tab's whole view for seat and head angles of 60 to
+    85 degrees, and on page 2 (printed size) each label's box lies beside its arc, touching
+    neither the arc nor any other line."""
+    values = {**defaults(), param: angle}
+    if param == "seat_angle" and angle == 60.0:
+        # the default's second seat stay bend (380 mm) is too near the end of the shorter chord
+        values["seat_stay_bend2_pos"] = 350.0
+    frame = frame_of(values)
+    view = tab_views(frame, values)["side"]
+    for text, tag, far, own in _angle_gaps(view, px_per_mm(view)):
+        assert far >= 2.0, (param, angle, text, tag, far)
+        assert own > 0.0, (param, angle, text, tag, own)
+    for text, tag, far, own in _angle_gaps(page2_view(frame, values), 1.0, enlarge=False):
+        assert far > 0.0 and own > 0.0, (param, angle, text, tag, far, own)
 
 
 def _tire_segments(view):
