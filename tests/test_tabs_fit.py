@@ -294,12 +294,10 @@ def test_side_tab_labels_clear_every_line(name):
 
 
 @pytest.mark.parametrize("name", CASES_PLUS)
-def test_side_tab_labels_a_space_apart(name):
+def test_side_tab_labels_a_label_height_apart(name):
     """FR-28: on the Side tab at its whole-drawing scale each side view dimension's label is at
-    least the width of one space, at the size it is shown at, from every other label of the tab
+    least one label height (its shown size) from every other label of the tab
     (the other dimensions' and the along view's), so two labels never read as one."""
-    from sabcad.drawing.primitives import text_width
-
     view = tab_views(*solved(name))["side"]
     k = px_per_mm(view)
     boxes = [(g.tag if isinstance(g, Marked) else None, t, _no_descenders_lift(enlarged(t, k), t.text))
@@ -308,7 +306,7 @@ def test_side_tab_labels_a_space_apart(name):
     for i, (tag, t, box) in enumerate(boxes):
         if tag not in SIDE_DIMS:
             continue
-        space = text_width(" ", max(t.size, 9.0 / k))
+        space = max(t.size, 9.0 / k)
         for j, (other_tag, other, other_box) in enumerate(boxes):
             if i == j or (other_tag in SIDE_DIMS and j < i):
                 continue
@@ -336,7 +334,7 @@ def _printed_and_tab(name):
 
 @pytest.mark.parametrize("name", CASES_PLUS)
 def test_only_unclear_labels_move_along_their_line(name):
-    """Owner rule: a label that is clear at its centered place (after the 2 px own-line move)
+    """FR-28: a label that is clear at its centered place (after the 2 px own-line move)
     stays centered on its dimension line; a moved one stays parallel to its line, on the same
     side, and either between the line's ends or past one end with the line drawn on under it; or
     the whole dimension has stepped away from the frame, a whole number of 2 px steps."""
@@ -400,3 +398,79 @@ def test_printed_pages_unchanged():
         tab_views(frame, values)
         assert side_view(frame, bb_shell_od=values["bb_shell_od"], dropouts=values) == before
         assert page2_view(frame, values).items[:len(before.items)] == before.items
+
+
+def _side_of(group, label, base_u_n=None):
+    """(the signed distance of `label` from the group's dimension line along the line's normal,
+    the sign of the side its extension lines go to) for a length dimension group."""
+    a = math.radians(label.angle_deg)
+    u, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    lines = [i for i in group.items if hasattr(i, "a") and i.a != i.b]
+    main = max((i for i in lines if abs((i.b[0] - i.a[0]) * n[0] + (i.b[1] - i.a[1]) * n[1]) < 1e-9),
+               key=lambda i: math.dist(i.a, i.b))
+    ext = [i for i in lines if abs((i.b[0] - i.a[0]) * u[0] + (i.b[1] - i.a[1]) * u[1]) < 1e-9]
+    outer = 0.0
+    if ext:
+        e = ext[0]
+        outer = 1.0 if (e.b[0] - e.a[0]) * n[0] + (e.b[1] - e.a[1]) * n[1] > 0 else -1.0
+    mid = ((main.a[0] + main.b[0]) / 2, (main.a[1] + main.b[1]) / 2)
+    return (label.at[0] - mid[0]) * n[0] + (label.at[1] - mid[1]) * n[1], outer
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+def test_a_moved_label_is_never_newly_on_the_frame_side(name):
+    """FR-28: a label on the Side tab is on the side of its dimension line it is on in the side
+    view, or, if its dimension has stepped out, on the far side of the line, away from the frame:
+    never newly on the frame side."""
+    side, view = _printed_and_tab(name)
+    printed = {i.tag: i for i in side.items if isinstance(i, Marked)}
+    for tab in (i for i in view.items if isinstance(i, Marked) and i.tag in SIDE_DIMS
+                and not i.tag.endswith("Angle")):
+        [b], [t] = texts(printed[tab.tag]), texts(tab)
+        before, outer = _side_of(printed[tab.tag], b)
+        after, _ = _side_of(tab, t)
+        assert before * after > 0 or (outer and after * outer > 0), (tab.tag, before, after, outer)
+
+
+def test_a_stepped_dimension_keeps_its_lines_clear_of_the_labels():
+    """FR-28: the lines a dimension gains by stepping out (its line, ticks and lengthened
+    extension lines) are 2 px from every label that is placed or does not move: a fixed label put
+    on the dimension line of the place the rake steps to is not crossed."""
+    frame, values = solved("defaults")
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"], dropouts=values)
+    k = 0.4585
+    stepped = next(i for i in clear_labels(side.items, k) if getattr(i, "tag", "") == "DimRake")
+    label = texts(stepped)[0]
+    a = math.radians(label.angle_deg)
+    u = (math.cos(a), math.sin(a))
+    ext = max((i for i in stepped.items if hasattr(i, "a") and i.a != i.b and abs(
+        (i.b[0] - i.a[0]) * u[0] + (i.b[1] - i.a[1]) * u[1]) < 1e-9),
+        key=lambda i: math.dist(i.a, i.b))  # its longest extension line, lengthened by the step
+    printed = next(i for i in side.items if getattr(i, "tag", "") == "DimRake")
+    fixed_ends = {p for i in printed.items if hasattr(i, "a") for p in (i.a, i.b)}
+    far = ext.a if ext.b in fixed_ends else ext.b  # the end the step moved
+    near = ext.b if far == ext.a else ext.a
+    d = math.dist(far, near)
+    at = (far[0] + 3.0 * (near[0] - far[0]) / d, far[1] + 3.0 * (near[1] - far[1]) / d)
+    fixed = Marked("Note", [Text(at, "X")])  # on the lengthened part, 3 mm in from its tip
+    items = [*side.items, fixed]
+    again = next(i for i in clear_labels(items, k) if getattr(i, "tag", "") == "DimRake")
+    box = _no_descenders_lift(enlarged(fixed.items[0], k), "X")
+    gaps = [clearance(box, (i.a, i.b)) * k for i in again.items if hasattr(i, "a")]
+    assert min(gaps) >= 2.0, min(gaps)
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+def test_the_side_tab_labels_are_placed_for_the_scale_it_is_shown_at(name, monkeypatch):
+    """FR-28: the scale the Side tab's labels were placed for is not more than 1e-5 (relative)
+    below the scale it is shown at: no label is moved for a much smaller scale than the tab's."""
+    from sabcad.drawing import compose
+
+    placed = []
+    real = compose.clear_labels
+    monkeypatch.setattr(compose, "clear_labels", lambda items, scale: (placed.append(scale),
+                                                                      real(items, scale))[1])
+    frame, values = solved(name)
+    view = tab_views(frame, values)["side"]
+    shown = px_per_mm(view)
+    assert placed[-1] >= shown * (1 - 1e-5) and placed[-1] <= shown * (1 + 1e-9), (placed[-1], shown)

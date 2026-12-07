@@ -6,7 +6,7 @@
 The web page shows every label at least LABEL_MIN_PX tall, enlarged about its anchor, so a label
 that is clear of every line on paper can meet lines on screen. `clear_labels` re-places each side
 view dimension's label for a scale in px/mm. A label is clear when its shown box is LABEL_CLEAR_PX
-from every line, its own dimension's included, and a space's width from every other label. The
+from every line, its own dimension's included, and one label height (its shown size) from every other label. The
 label is first moved away from its own line or arc to that distance; if it is then not clear it
 slides along its own line to the nearest clear place; else it is set just past an end of the line
 (the end away from the frame's center first), the line drawn on under it; else the whole dimension
@@ -59,9 +59,9 @@ def shown_box(t: Text, scale: float) -> list[Point]:
             *box[2:]]
 
 
-def space_width(t: Text, scale: float) -> float:
-    """The width of one space at the size the screen shows `t` at: the least gap between labels."""
-    return text_width(" ", _shown_size(t, scale))
+def label_height(t: Text, scale: float) -> float:
+    """The size the screen shows `t` at: the least gap between it and another label."""
+    return _shown_size(t, scale)
 
 
 # --- geometry ------------------------------------------------------------------------
@@ -180,21 +180,21 @@ class _Grid:
     def span(self, lo: float, hi: float) -> tuple[int, int]:
         return math.floor(lo / self.cell), math.floor(hi / self.cell) + 1
 
-    def put(self, owner: int, segs: list[Segment]) -> None:
-        version = self.version[owner] = self.version.get(owner, 0) + 1
+    def put(self, key: int, segs: list[Segment]) -> None:
+        version = self.version[key] = self.version.get(key, 0) + 1
         for seg in segs:
             (ax, ay), (bx, by) = seg
             for i in range(*self.span(min(ax, bx), max(ax, bx))):
                 for j in range(*self.span(min(ay, by), max(ay, by))):
-                    self.cells.setdefault((i, j), []).append((owner, version, seg))
+                    self.cells.setdefault((i, j), []).append((key, version, seg))
 
     def near(self, x0: float, y0: float, x1: float, y1: float, skip: int):
         """The segments of every group but `skip` whose bounding box meets the rectangle."""
         seen: set[int] = set()
         for i in range(*self.span(x0, x1)):
             for j in range(*self.span(y0, y1)):
-                for owner, version, seg in self.cells.get((i, j), ()):
-                    if owner == skip or version != self.version[owner] or id(seg) in seen:
+                for key, version, seg in self.cells.get((i, j), ()):
+                    if key == skip or version != self.version[key] or id(seg) in seen:
                         continue
                     seen.add(id(seg))
                     (ax, ay), (bx, by) = seg
@@ -237,7 +237,7 @@ class _Field:
 
     def clear(self, t: Text) -> bool:
         """Whether `t` is 2 px from every line, its own group's included, overlaps no label and
-        is a space's width from each."""
+        is a label height (its shown size) from each."""
         box = shown_box(t, self.scale)
         x0, y0, x1, y1 = _bounds(box)
         r = self.need
@@ -246,7 +246,7 @@ class _Field:
         if any(box_segment_gap(box, seg) < r - self.tol
                for seg in self.grid.near(x0 - r, y0 - r, x1 + r, y1 + r, self.skip)):
             return False
-        full, space = _full_box(t, self.scale), space_width(t, self.scale)
+        full, space = _full_box(t, self.scale), label_height(t, self.scale)
         for other_full, other in zip(self.others.full, self.others.ink):
             ox0, oy0, ox1, oy1 = _bounds(other)
             if (ox0 > x1 + space or ox1 < x0 - space or oy0 > y1 + space or oy1 < y0 - space):
@@ -343,11 +343,14 @@ def _length_group(group: Marked, scale: float, field_for, center: Point) -> Mark
         field = field_for(segments([g]))
         side = (text.at[0] - mid[0]) * n[0] + (text.at[1] - mid[1]) * n[1]
         away = n if side >= 0 else (-n[0], -n[1])
-        for flipped in ((False,) if k == 0 else (False, True)):
-            # a label wider than its line meets the extension lines of a stepped dimension on
-            # the side it is on: on the other side it is clear of them
+        if k and not all(field.line_clear(seg) for seg in segments([g])):
+            continue  # a stepped dimension's own lines keep 2 px from the labels, too
+        # a stepped dimension's label is tried on its own side, and on the far side of the line
+        # (the side its extension lines go to), never on the side of the frame
+        on_far_side = away[0] * nout[0] + away[1] * nout[1] > 0
+        for flipped in ((False,) if k == 0 or on_far_side else (False, True)):
             start = text if not flipped else _shift(text, n, -side)
-            direction = away if not flipped else (-away[0], -away[1])
+            direction = away if not flipped else nout
             placed = field.moved_away(start, direction)
             if first is None:
                 first = _with(g, text, placed)

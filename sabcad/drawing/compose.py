@@ -36,6 +36,7 @@ LABEL_SLACK = 1.0
 # a label is kept this far (mm) inside the margin.
 HEADROOM = 0.5
 _ITERATIONS = 60
+_PLACED_FOR = 1e-5  # the Side tab's labels are placed for a scale within this (relative) of the tab's
 _PASSES = 6  # re-layings of a tab's along view for its own label size (_settled)
 
 
@@ -103,19 +104,28 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
         base = View("side", side.items + [whole, Marked(
             "seatstayalong", seat_stay_along(frame, side, tire=values, dropouts=values,
                                              label_size=size).items)])
-        scale, seen = min(whole_view_scale(base), hint[0]), []
+        scale, seen, valid = min(whole_view_scale(base), hint[0]), [], None
         for _ in range(_PASSES):
             view = View("side", clear_labels(base.items, scale))
             got = whole_view_scale(view)
             if got >= scale - 1e-9:
-                hint[0] = scale  # the scale it was placed for: a laying again starts there
-                return view
+                if got <= scale * (1 + _PLACED_FOR):  # not placed for a much smaller scale
+                    hint[0] = scale  # the scale it was placed for: a laying again starts there
+                    return view
+                if valid is None or scale > valid[1]:
+                    valid = (view, scale)  # valid, only not near: kept if no placement is near
+                seen = []
+                scale = got  # placed for too small a scale: place again for the tab's
+                continue
             seen = (seen + [scale])[-2:]
             scale = got
             if len(seen) == 2 and (curve := got - 2 * seen[1] + seen[0]) > 0:
                 fixed = (seen[0] - (seen[1] - seen[0]) ** 2 / curve) * (1 - 1e-6)
                 if fixed >= got / 2:  # a fixed point near the last scales only
                     scale = min(got, fixed)
+        if valid is not None:  # the tab's scale jumps there: the nearest valid placement stands
+            hint[0] = valid[1]
+            return valid[0]
         raise RuntimeError(f"The Side tab's label layout did not settle in {_PASSES} passes.")
 
     laid, scale = _settled("Side", lay_side)
