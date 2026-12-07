@@ -164,12 +164,19 @@ numbers are defined in section 5.3. Three sets of inputs need a word:
 ### Dropouts
 
 "Rear dropout" (`rear_dropout`, in the Rear triangle group) is one of "Vertical, with
-derailleur hanger" (the default), "Vertical, no hanger", "Track end, rear-facing" or "Plate
-(simple block)". "Front dropout" (`front_dropout`, in the Front end group) is "Vertical fork
-end" (the default) or "Plate (simple block)". The web form shows these labels; the design file
-holds the keys `vertical_hanger`, `vertical`, `track` and `plate`.
+derailleur hanger" (the default), "Vertical, no hanger", "Track end, rear-facing", "Plate
+(simple block)" or "Not listed (cut to fit)". "Front dropout" (`front_dropout`, in the Front end
+group) is "Vertical fork end" (the default), "Plate (simple block)" or "Not listed (cut to
+fit)". The web form shows these labels; the design file holds the keys `vertical_hanger`,
+`vertical`, `track`, `plate` and `cut_to_fit`.
 
-In the 3D model each style is a flat plate with an axle slot, a hanger on the hanger style
+"Not listed (cut to fit)" is for a dropout the tool does not have: the stays (rear) or fork
+blades (front) run long, to the axle, and no dropout is drawn or built at that end, so you cut
+them to fit your own dropout. Pages 2 and 3 of the PDF carry a note saying so, and the
+chainstays' along view draws the axle line with ticks at the O.L.D. in place of the dropout
+plates.
+
+In the 3D model each of the other styles is a flat plate with an axle slot, a hanger on the hanger style
 (drive side only), and a tang that the stay or blade slides over. The stays and blades are cut
 back to their tangs; no node or number moves, so every derived number and every other drawing
 is the same for every style. "Plate (simple block)" is the plain block the earlier versions
@@ -332,7 +339,8 @@ This is the first release.
   and seat stays at the seat tube, or the seat stays at the top tube on a Hellenic; the fork
   blades at the crown) its end is mitered to the outside of that part. Seat stay tops are
   capped (cut square or at the cap angle) or butted, as set; the head tube and steerer are not
-  cut. The stays and fork blades stop at the dropouts' tangs. The drawings do not include
+  cut. The stays and fork blades stop at the dropouts' tangs, or run to the axle with "Not
+  listed (cut to fit)". The drawings do not include
   miter templates.
 - No tube catalog: tube sizes are typed in.
 

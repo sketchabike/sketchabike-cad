@@ -8,7 +8,8 @@ Usage: python tools/readme_shots.py [--url URL] [--out docs/img]
 The page is the one at --url, else at $SABCAD_WEB_URL, else a local build served from
 127.0.0.1 with the engine files named by $SABCAD_ENGINE_DIR (as tests/e2e_web does). With none
 of the three the script stops and says so; no address is written into this file. Chromium, a
-fixed 1280 x 800 viewport. Any console error or page error stops the script.
+fixed 1280 x 800 viewport, with the beta banner closed so the images show the tool only. Any
+console error or page error stops the script.
 
 The five images (`SHOTS`): the side view, the Chainstays tab, the Seat stays tab with the
 butted seat stay warning, the 3D view, and page 1 of the PDF the page's PDF button downloads,
@@ -52,6 +53,7 @@ def _settle(page) -> None:
 def _take(page, out: Path, tmp: Path) -> list[Path]:
     page.wait_for_selector('[data-engine="ready"]', state="attached", timeout=LOAD_MS)
     page.wait_for_function("document.getElementById('numbers').textContent.includes('Stack')")
+    page.get_by_role("button", name="Dismiss beta notice").click()
     _settle(page)
     page.screenshot(path=out / "web-side.png")
 

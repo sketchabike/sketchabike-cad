@@ -1264,8 +1264,10 @@ IDs are stable; every test names the requirement it covers.
   Every command it documents has been run.
 - FR-25. The README shows what the tool produces:
   - web page screenshots in `docs/img/`: the editor with the side view, the Chainstays tab, the Seat stays tab with a
-    warning, the 3D tab, and page 1 of a downloaded PDF. They are taken from the deployed page
-    at a fixed viewport by `tools/readme_shots.py`;
+    warning, the 3D tab, and page 1 of a downloaded PDF. They are taken at a fixed viewport by
+    `tools/readme_shots.py`, from the deployed page or a local build of the same files (the
+    production CSP refuses the script's page checks), with the beta banner (FR-33) closed
+    **[U]**;
   - the example layout sheet: page images (1 to 4, page 4 the cut list) of the default diamond, with the default tapered
     stays (5.2), 1600 px wide, made from the PDF with `pdftoppm`.
 
