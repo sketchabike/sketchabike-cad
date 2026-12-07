@@ -4,6 +4,8 @@
 """Which views each screen tab shows, and that their labels are clear at the whole-drawing
 view (PRD FR-28; the estimate of tests/fit.py, the browser tests being the gate)."""
 
+import math
+
 import pytest
 from test_strip_label import clearance
 from fit import (B_BENDS, _segments, CASES, enlarged, frame_of, label_overlaps, margin_of, near_lines,
@@ -11,6 +13,7 @@ from fit import (B_BENDS, _segments, CASES, enlarged, frame_of, label_overlaps, 
 
 from sabcad.drawing.along import chainstay_along, seat_stay_along
 from sabcad.drawing.primitives import Arc, Circle, Marked, Text, View, text_box
+from sabcad.drawing.clearance import clear_labels
 from sabcad.drawing.compose import TAB_GAP, page2_view, page3_views, tab_views
 from sabcad.drawing.rear import rear_views, second_row
 from sabcad.drawing.side import side_view
@@ -50,7 +53,12 @@ def test_tabs_hold_their_views(name):
     views = tab_views(frame, values)
     assert list(views) == ["side", "chainstays", "seatstays"]
     side = side_view(frame, bb_shell_od=values["bb_shell_od"], dropouts=values)
-    assert views["side"].items[:len(side.items)] == side.items
+    # the side view's own items, but for its dimension groups (the tab places their labels for
+    # its scale, FR-28): the same groups in the same order, the others as they are
+    tab_side = views["side"].items[:len(side.items)]
+    assert [getattr(i, "tag", None) for i in tab_side] == [getattr(i, "tag", None) for i in side.items]
+    assert [a for a, b in zip(tab_side, side.items) if not getattr(a, "tag", "").startswith("Dim")] \
+        == [b for b in side.items if not getattr(b, "tag", "").startswith("Dim")]
     arcs, extra = views["side"].items[len(side.items):]
     assert arcs.tag == "RefTire" and extra.tag == "seatstayalong"
     rear = {v.name: v for v in rear_views(
@@ -129,7 +137,7 @@ def test_angle_labels_clear_lines_at_fit(name):
     view = tab_views(*solved(name))["side"]
     for text, tag, far, own in _angle_gaps(view, px_per_mm(view)):
         assert far >= 2.0, (text, tag, far)
-        assert own > 0.0, (text, tag, own)
+        assert own >= 2.0, (text, tag, own)
 
 
 def _find(items, tag):
@@ -193,7 +201,7 @@ def test_angle_labels_clear_their_arcs_across_angles(param, angle):
     view = tab_views(frame, values)["side"]
     for text, tag, far, own in _angle_gaps(view, px_per_mm(view)):
         assert far >= 2.0, (param, angle, text, tag, far)
-        assert own > 0.0, (param, angle, text, tag, own)
+        assert own >= 2.0, (param, angle, text, tag, own)
     for text, tag, far, own in _angle_gaps(page2_view(frame, values), 1.0, enlarge=False):
         assert far > 0.0 and own > 0.0, (param, angle, text, tag, far, own)
 
@@ -239,3 +247,121 @@ def test_the_along_labels_gate_counts_the_tire_section_as_an_obstacle():
     probe = View("side", [Marked("seatstayalong", [Marked("RefTireSection", [circle]),
                                                     Marked("Dim", [on_it, far])])])
     assert {n[0] for n in near_lines(probe, k, r"^seatstayalong$")} == {"x"}
+
+
+SIDE_DIMS = ("DimTopTube", "DimSeatTube", "DimHeadTube", "DimFork", "DimRake", "DimChainstay",
+             "DimBbDrop", "DimSeatAngle", "DimHeadAngle", "DimStack", "DimReach", "DimWheelbase")
+
+
+def _no_descenders_lift(box, text):
+    if set(text) & set("gjpqy,;()[]{}|_@"):
+        return box
+    lift = [(box[3][0] - box[0][0]) * 0.2, (box[3][1] - box[0][1]) * 0.2]
+    return [(box[0][0] + lift[0], box[0][1] + lift[1]), (box[1][0] + lift[0], box[1][1] + lift[1]),
+            *box[2:]]
+
+
+def _label_line_gaps(view, k):
+    """(tag, label text, the tag of the group the line is in or "own", gap in px) for every side
+    view dimension label of `view` at `k` px/mm (enlarged as near_lines does, digits lifted) and
+    every line segment of the view within 3 px of it."""
+    groups = [(i.tag, i) for i in view.items if isinstance(i, Marked)]
+    for tag, group in groups:
+        if tag not in SIDE_DIMS:
+            continue
+        [label] = texts(group)
+        box = _no_descenders_lift(enlarged(label, k), label.text)
+        xs, ys = zip(*box)
+        for other, item in groups:
+            for seg in _segments([item]):
+                if (max(seg[0][0], seg[1][0]) < min(xs) - 3 / k or min(seg[0][0], seg[1][0]) > max(xs) + 3 / k
+                        or max(seg[0][1], seg[1][1]) < min(ys) - 3 / k
+                        or min(seg[0][1], seg[1][1]) > max(ys) + 3 / k):
+                    continue
+                yield tag, label.text, "own" if other == tag else other, clearance(box, seg) * k
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+def test_side_tab_labels_clear_every_line(name):
+    """FR-28: on the Side tab at its whole-drawing scale, no line crosses any label and every
+    label is at least 2 px from every line, its own group's included."""
+    frame, values = solved(name)
+    view = tab_views(frame, values)["side"]
+    k = px_per_mm(view)
+    bad = [(tag, text, other, round(gap, 2)) for tag, text, other, gap in _label_line_gaps(view, k)
+           if gap < 2.0]
+    assert not bad, bad
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+def test_side_tab_settles(name):
+    """FR-28: the Side tab's labels are placed for the scale the tab is shown at: laying it out
+    again at that scale moves nothing."""
+    frame, values = solved(name)
+    view = tab_views(frame, values)["side"]
+    assert clear_labels(view.items, px_per_mm(view)) == view.items
+
+
+def _printed_and_tab(name):
+    frame, values = solved(name)
+    side = side_view(frame, bb_shell_od=values["bb_shell_od"], dropouts=values)
+    view = tab_views(frame, values)["side"]
+    return side, view
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+def test_only_unclear_labels_move_along_their_line(name):
+    """Owner rule: a label that is clear at its centered place (after the 2 px own-line move)
+    stays centered on its dimension line; a moved one stays parallel to its line, on the same
+    side, and either between the line's ends or past one end with the line drawn on under it."""
+    side, view = _printed_and_tab(name)
+    printed = {i.tag: i for i in side.items if isinstance(i, Marked)}
+    for tab in (i for i in view.items if isinstance(i, Marked) and i.tag in printed
+                and i.tag in SIDE_DIMS and not i.tag.endswith("Angle")):
+        base = printed[tab.tag]
+        [b], [t] = texts(base), texts(tab)
+        assert t.angle_deg == b.angle_deg and t.text == b.text, tab.tag
+        a = math.radians(b.angle_deg)
+        u, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+        lines = [i for i in base.items if hasattr(i, "a") and abs(
+            (i.b[0] - i.a[0]) * n[0] + (i.b[1] - i.a[1]) * n[1]) < 1e-9 and i.a != i.b]
+        main = max(lines, key=lambda i: math.dist(i.a, i.b))
+        mid = ((main.a[0] + main.b[0]) / 2, (main.a[1] + main.b[1]) / 2)
+
+        def coords(p):
+            return ((p[0] - mid[0]) * u[0] + (p[1] - mid[1]) * u[1],
+                    (p[0] - mid[0]) * n[0] + (p[1] - mid[1]) * n[1])
+
+        (bs, bn), (ts, tn) = coords(b.at), coords(t.at)
+        assert bn * tn > 0 and abs(tn) >= abs(bn) - 1e-9, (tab.tag, "same side, away from the line")
+        if abs(ts) <= 1e-6:
+            continue
+        # moved along: the base label was not clear (2 px), and the new place is within the
+        # line's ends or past one with the line covering the label
+        half = text_width_shown(t, px_per_mm(view)) / 2
+        ends = sorted(coords(p)[0] for p in (main.a, main.b))
+        if ends[0] + half - 1e-6 <= ts <= ends[1] - half + 1e-6:
+            continue
+        covering = [i for i in tab.items if hasattr(i, "a")
+                    and abs((i.b[0] - i.a[0]) * n[0] + (i.b[1] - i.a[1]) * n[1]) < 1e-9
+                    and abs(coords(i.a)[1]) < 1e-6]
+        span = sorted(x for i in covering for x in (coords(i.a)[0], coords(i.b)[0]))
+        assert span[0] - 1e-6 <= ts - half and ts + half <= span[-1] + 1e-6, (tab.tag, ts, span)
+
+
+def text_width_shown(t, k):
+    from sabcad.drawing.primitives import text_width
+    return text_width(t.text, max(t.size, 9.0 / k))
+
+
+def test_printed_pages_unchanged():
+    """Screen only: side_view, page2_view, page3_views and the PDF are what the base commit's
+    pinned data says, for every design (the existing pinned-data tests must pass with no
+    re-recording; this test names the guarantee): placing the Side tab's labels leaves the
+    printed side view, as side_view makes it, as it is."""
+    for name in ("defaults", "tall"):
+        frame, values = solved(name)
+        before = side_view(frame, bb_shell_od=values["bb_shell_od"], dropouts=values)
+        tab_views(frame, values)
+        assert side_view(frame, bb_shell_od=values["bb_shell_od"], dropouts=values) == before
+        assert page2_view(frame, values).items[:len(before.items)] == before.items

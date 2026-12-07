@@ -1348,7 +1348,7 @@ from a link with nothing to install.
     from every line outside its own dimension, for seat and head angles of 60 to 85 degrees too
     **[P]**; the rear stay angle's label, on the Chainstays tab, never touches its arc, and on
     page 3 lies beside it **[P]**.
-    Every label is to be at least 2 screen px from every line of its tab, its own dimension line or arc included, and no line is to cross a label **[U]**. Not yet met: a label may sit nearer than 2 px to its own line or arc (never touching it), and some side view length labels are crossed by other dimensions' lines; their layout is being designed.
+    Every label is to be at least 2 screen px from every line of its tab, its own dimension line or arc included, and no line is to cross a label **[U]**. On the Side tab a label that is not clear of another line slides along its own dimension line to the nearest clear place; if none is clear it goes just past an end of its line, outside, with the line extended under it, and only such labels move **[U]**. These placements are made for the tab's scale (`sabcad.drawing.clearance.clear_labels`, from `compose.tab_views`) and are not used on the printed pages, where no label is crossed **[P]**. A label on the tab is first moved away from its own line or arc until its shown box is 2 px from it, never toward it **[P]**. The tire's arcs are not an obstacle to a label: they are broken behind it (FR-18a) **[P]**.
   - The newest values always win: every request carries an increasing id, and a reply older
     than the last one applied for its kind, or one the worker marks superseded, is dropped,
     so a stale drawing, number list or file never replaces a newer one. **[P]**

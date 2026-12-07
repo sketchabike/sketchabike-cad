@@ -10,6 +10,7 @@ from dataclasses import replace
 from sabcad.drawing.along import (ALONG_LABEL_SIZE, LABEL_MIN_PX, chainstay_along,
                                   seat_stay_along)
 
+from sabcad.drawing.clearance import clear_labels
 from sabcad.drawing.primitives import Marked, Text, View, text_box
 from sabcad.drawing.rear import rear_views, second_row
 from sabcad.drawing.side import side_view, tire_arcs
@@ -85,9 +86,35 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     # are equal. The along view is laid out at that size too (_settled), so the tab as finally
     # laid out is the one whose scale breaks the arcs.
     whole = tire_arcs(frame, values, [])
-    laid, scale = _settled("Side", lambda size: View("side", side.items + [whole, Marked(
-        "seatstayalong", seat_stay_along(frame, side, tire=values, dropouts=values,
-                                         label_size=size).items)]))
+
+    def lay_side(size: float) -> View:
+        """The Side tab with its along view's labels `size` mm tall and its dimension labels
+        placed (clear_labels) for a scale the tab does not shrink below. Placing the labels
+        changes the tab's box, so its scale, so the labels' size in mm: the scale of the placed
+        tab, as a function of the scale it is placed for, has a fixed point that the passes
+        approach from above, closer by a fixed ratio each pass. A label clear at one scale is
+        clear at any larger one (its shown box only shrinks about its anchor, and 2 px are fewer
+        mm), so a placement whose tab is not smaller than the scale it was made for is valid at
+        the tab's scale: the passes stop there, and the last two or three scales, which fall
+        geometrically, give the fixed point (Aitken) to place for a hair below it."""
+        base = View("side", side.items + [whole, Marked(
+            "seatstayalong", seat_stay_along(frame, side, tire=values, dropouts=values,
+                                             label_size=size).items)])
+        scale, seen = whole_view_scale(base), []
+        for _ in range(_PASSES):
+            view = View("side", clear_labels(base.items, scale))
+            got = whole_view_scale(view)
+            if got >= scale - 1e-9:
+                return view
+            seen = (seen + [scale])[-2:]
+            scale = got
+            if len(seen) == 2 and (curve := got - 2 * seen[1] + seen[0]) > 0:
+                fixed = (seen[0] - (seen[1] - seen[0]) ** 2 / curve) * (1 - 1e-6)
+                if fixed >= got / 2:  # a fixed point near the last scales only
+                    scale = min(got, fixed)
+        raise RuntimeError(f"The Side tab's label layout did not settle in {_PASSES} passes.")
+
+    laid, scale = _settled("Side", lay_side)
     arcs = tire_arcs(frame, values, _texts(laid.items), LABEL_MIN_PX / scale)
     chain, _ = _settled("Chainstays", lambda size: combine_views(
         [rear["dropout_side"],
@@ -95,7 +122,7 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
                          label_size=size),
          rear["chainstay_true"]], gap=TAB_GAP))
     return {
-        "side": View("side", side.items + [arcs, laid.items[-1]]),
+        "side": View("side", laid.items[:len(side.items)] + [arcs, laid.items[-1]]),
         "chainstays": chain,
         "seatstays": combine_views([rear["seat_stay_true"]], below=second_row(frame),
                                    gap=TAB_GAP),

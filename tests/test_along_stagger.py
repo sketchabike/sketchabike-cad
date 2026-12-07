@@ -83,9 +83,11 @@ def test_chainstay_rows_move_in_steps():
     assert label_overlaps(view, px_per_mm(view)) == []
 
 
-# At the base, these designs' station labels were 0.61 px apart at the Side tab: under the 2 px
-# that counts as touching (FR-19a), so "380.0mm" moves out one step there.
-NAMED = ["B hellenic", "tire 130 hellenic"]
+# At the base, the first two designs' station labels were 0.61 px apart at the Side tab: under the
+# 2 px that counts as touching (FR-19a), so "380.0mm" moves out one step there. The third's Side
+# tab scale is lowered, to 0.44 px/mm, by the dimension labels that are set outside their lines
+# (FR-28, clear_labels), which enlarges the station labels enough to move the same rows.
+NAMED = ["B hellenic", "tire 130 hellenic", "wrap above top tube"]
 
 
 @pytest.mark.parametrize("name", NAMED)
@@ -104,7 +106,12 @@ def test_named_designs_move_only_their_station_rows(name):
         return [i for i in items if i.tag not in _rows(items)]
 
     assert len(tab.items) == len(base.items) and rest(tab.items) == rest(base.items)
-    assert tabs["side"].items[:len(side.items)] == side.items
+    # the side view's own items, but for its dimension groups, whose labels the tab places for its
+    # scale (FR-28); they keep their tags and their order
+    own = tabs["side"].items[:len(side.items)]
+    assert [i.tag for i in own] == [i.tag for i in side.items]
+    assert [i for i in own if not i.tag.startswith("Dim")] == [
+        i for i in side.items if not i.tag.startswith("Dim")]
     assert label_overlaps(tabs["side"], px_per_mm(tabs["side"])) == []
     rear = {v.name: v for v in _rear(frame, values)}
     assert tabs["chainstays"] == combine_views(
