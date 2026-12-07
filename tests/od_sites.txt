@@ -27,7 +27,7 @@ sabcad/tapers.py:217 profile: attach stores taper_od
 
 # Built from the inputs.
 sabcad/solve.py:115 straight od: Tube.od of a main tube, its far end (taper_od carries the other)
-sabcad/design_io.py:88 inputs: format 4 migration, taper_od starts at the file's od
+sabcad/design_io.py:90 inputs: format 4 migration, taper_od is the file's od as stored
 
 # Core checks: the end or point each concerns.
 sabcad/solve.py:173 profile: chainstay OD at the BB end (the inset and spacing at the shell)
