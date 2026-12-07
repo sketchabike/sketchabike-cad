@@ -8,6 +8,7 @@ Views are made of these; the page layout moves them and the PDF writer draws the
 
 import math
 from dataclasses import dataclass, replace
+from functools import lru_cache
 
 STYLES = ("outline", "center", "dim", "ref")
 ANCHORS = ("start", "middle", "end")
@@ -169,6 +170,7 @@ def _glyph_width(c: str) -> int:
     return _WINANSI_EXTRA_WIDTHS[c]
 
 
+@lru_cache(maxsize=8192)
 def text_width(text: str, size: float = TEXT_SIZE) -> float:
     """Advance width in mm of `text` drawn in Helvetica at `size` mm."""
     return sum(_glyph_width(c) for c in pdf_text(text)) * size / 1000

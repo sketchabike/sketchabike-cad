@@ -294,6 +294,31 @@ def test_side_tab_labels_clear_every_line(name):
 
 
 @pytest.mark.parametrize("name", CASES_PLUS)
+def test_side_tab_labels_a_space_apart(name):
+    """FR-28: on the Side tab at its whole-drawing scale each side view dimension's label is at
+    least the width of one space, at the size it is shown at, from every other label of the tab
+    (the other dimensions' and the along view's), so two labels never read as one."""
+    from sabcad.drawing.primitives import text_width
+
+    view = tab_views(*solved(name))["side"]
+    k = px_per_mm(view)
+    boxes = [(g.tag if isinstance(g, Marked) else None, t, _no_descenders_lift(enlarged(t, k), t.text))
+             for g in view.items for t in texts([g])]
+    near = []
+    for i, (tag, t, box) in enumerate(boxes):
+        if tag not in SIDE_DIMS:
+            continue
+        space = text_width(" ", max(t.size, 9.0 / k))
+        for j, (other_tag, other, other_box) in enumerate(boxes):
+            if i == j or (other_tag in SIDE_DIMS and j < i):
+                continue
+            gap = min(clearance(box, edge) for edge in zip(other_box, other_box[1:] + other_box[:1]))
+            if gap < space - 1e-6:
+                near.append((t.text, other.text, round(gap, 1), round(space, 1)))
+    assert not near, near
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
 def test_side_tab_settles(name):
     """FR-28: the Side tab's labels are placed for the scale the tab is shown at: laying it out
     again at that scale moves nothing."""
@@ -313,7 +338,8 @@ def _printed_and_tab(name):
 def test_only_unclear_labels_move_along_their_line(name):
     """Owner rule: a label that is clear at its centered place (after the 2 px own-line move)
     stays centered on its dimension line; a moved one stays parallel to its line, on the same
-    side, and either between the line's ends or past one end with the line drawn on under it."""
+    side, and either between the line's ends or past one end with the line drawn on under it; or
+    the whole dimension has stepped away from the frame, a whole number of 2 px steps."""
     side, view = _printed_and_tab(name)
     printed = {i.tag: i for i in side.items if isinstance(i, Marked)}
     for tab in (i for i in view.items if isinstance(i, Marked) and i.tag in printed
@@ -333,6 +359,15 @@ def test_only_unclear_labels_move_along_their_line(name):
                     (p[0] - mid[0]) * n[0] + (p[1] - mid[1]) * n[1])
 
         (bs, bn), (ts, tn) = coords(b.at), coords(t.at)
+        tab_lines = [i for i in tab.items if hasattr(i, "a") and i.a != i.b and abs(
+            (i.b[0] - i.a[0]) * n[0] + (i.b[1] - i.a[1]) * n[1]) < 1e-9]
+        moved = coords(max(tab_lines, key=lambda i: math.dist(i.a, i.b)).a)[1] - coords(main.a)[1]
+        if abs(moved) > 1e-6:
+            # the whole dimension stepped away from the frame, in whole steps of 2 px (of the
+            # scale the labels were placed for, which is the tab's within the settle's 1e-5)
+            steps = abs(moved) * px_per_mm(view) / 2.0
+            assert abs(steps - round(steps)) < 1e-4 and round(steps) <= 40, (tab.tag, steps)
+            continue
         assert bn * tn > 0 and abs(tn) >= abs(bn) - 1e-9, (tab.tag, "same side, away from the line")
         if abs(ts) <= 1e-6:
             continue

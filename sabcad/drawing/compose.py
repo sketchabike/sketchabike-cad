@@ -5,6 +5,7 @@
 and the tabs (Side, Chainstays, Seat stays) are built from the same View items, so the screen shows
 whole views and no page."""
 
+import math
 from dataclasses import replace
 
 from sabcad.drawing.along import (ALONG_LABEL_SIZE, LABEL_MIN_PX, chainstay_along,
@@ -87,6 +88,8 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
     # laid out is the one whose scale breaks the arcs.
     whole = tire_arcs(frame, values, [])
 
+    hint = [math.inf]  # the scale the last laying placed its labels for
+
     def lay_side(size: float) -> View:
         """The Side tab with its along view's labels `size` mm tall and its dimension labels
         placed (clear_labels) for a scale the tab does not shrink below. Placing the labels
@@ -100,11 +103,12 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
         base = View("side", side.items + [whole, Marked(
             "seatstayalong", seat_stay_along(frame, side, tire=values, dropouts=values,
                                              label_size=size).items)])
-        scale, seen = whole_view_scale(base), []
+        scale, seen = min(whole_view_scale(base), hint[0]), []
         for _ in range(_PASSES):
             view = View("side", clear_labels(base.items, scale))
             got = whole_view_scale(view)
             if got >= scale - 1e-9:
+                hint[0] = scale  # the scale it was placed for: a laying again starts there
                 return view
             seen = (seen + [scale])[-2:]
             scale = got

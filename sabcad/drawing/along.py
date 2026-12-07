@@ -26,7 +26,7 @@ from typing import Callable
 
 from sabcad.drawing.dims import linear_dim, mm_label, upright
 from sabcad.drawing.primitives import (TEXT_SIZE, Arc, Circle, Line, Marked, Point, Polyline,
-                                       Text, View, arc_points, text_box, translate)
+                                       Text, View, arc_points, text_box, text_width, translate)
 from sabcad.drawing.rear import TRUE_LABEL_GAP
 from sabcad.drawing.side import _Body, _outline, _tube_body, end_stop
 from sabcad.dropouts import CUT_TO_FIT, PLATE_LENGTH, end_length, plate_mid
@@ -45,6 +45,7 @@ ALONG_FIRST = 38.0  # mm: the dropout spacing's line this far behind the dropout
 ALONG_LABEL_GAP = 10.0  # an in-line label this far from its dimension line's end
 LABEL_MIN_PX = 9.0  # a label is shown at least this tall on screen (FR-28)
 LABEL_APART_PX = 2.0  # screen px: the least gap between two station labels
+EXT_CLEAR_PX = 2.0  # screen px: an outer label's extra room beyond the extension lines' overshoot
 ALONG_LABEL_SIZE = LABEL_MIN_PX / 0.55  # mm: a label's size at the whole-drawing view (0.55 px/mm)
 _SLACK = 1e-6  # mm: float noise allowed in the clearance
 _CHUNK = 8  # segments in a run, in the search for D
@@ -219,6 +220,29 @@ def _dim(a: Point, b: Point, offset: float, label: str, finish: bool | None = No
     return items + [Text(at, label, size=TEXT_SIZE, anchor=anchor, angle_deg=angle)]
 
 
+def _outer_label_dim(a: Point, b: Point, offset: float, label: str, size: float) -> list:
+    """linear_dim's dimension of a to b with its label, shown `size` tall, on the outer side of
+    the line (away from what it measures), where the extension lines do not reach it: the label
+    is wider than the line, so beside it on the feature side it would meet them. Its box is
+    LABEL_APART_PX screen px, at the scale `size` stands for, clear of the line."""
+    items = linear_dim(a, b, offset, label)
+    u = _unit(a, b)
+    parallel = [i for i in items if isinstance(i, Line) and math.dist(i.a, i.b) > 0
+                and abs((i.b[0] - i.a[0]) * u[1] - (i.b[1] - i.a[1]) * u[0]) < 1e-6]
+    line = max(parallel, key=lambda i: math.dist(i.a, i.b))
+    outer = (-u[1], u[0]) if offset >= 0 else (u[1], -u[0])
+    angle = upright(math.degrees(math.atan2(u[1], u[0])))
+    t = (math.cos(math.radians(angle)), math.sin(math.radians(angle)))
+    up = (-t[1], t[0])
+    mid = ((line.a[0] + line.b[0]) / 2, (line.a[1] + line.b[1]) / 2)
+    clear = (EXT_CLEAR_PX + LABEL_APART_PX) * size / LABEL_MIN_PX  # mm
+    if up[0] * outer[0] + up[1] * outer[1] > 0:  # the glyphs grow away from the line
+        at = _add(mid, up, clear)
+    else:  # they grow up toward it: the baseline is a whole label below
+        at = _add(mid, up, -(size + clear))
+    return items[:-1] + [Text(at, label, size=TEXT_SIZE, anchor="middle", angle_deg=angle)]
+
+
 def _shown(label: Text, size: float, u: Point, normal: Point) -> tuple:
     """`label` as the screen shows it, at least `size` tall about its anchor, as its ranges along
     `u` and along `normal`. A station label runs along u, so its box is square to them."""
@@ -281,7 +305,12 @@ def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Poi
     def across(a: Point, b: Point, at: float, label: str, finish: bool | None = None) -> list:
         direction = _unit(a, b)
         flow = -direction[1] * d2[0] + direction[0] * d2[1]  # the left normal's d2 component
-        return _dim(a, b, (at - (a[0] * d2[0] + a[1] * d2[1])) / flow, label, finish)
+        offset = (at - (a[0] * d2[0] + a[1] * d2[1])) / flow
+        if (finish is None and label_size > ALONG_LABEL_SIZE
+                and text_width(label, label_size) + 2 * LABEL_APART_PX * label_size / LABEL_MIN_PX
+                > math.dist(a, b)):  # on a tab whose scale enlarges it, it no longer fits its span
+            return _outer_label_dim(a, b, offset, label, label_size)
+        return _dim(a, b, offset, label, finish)
 
     behind = min(along) - ALONG_FIRST
     back = (-foot * d2[0], -foot * d2[1])  # the feature, behind the dropout node
