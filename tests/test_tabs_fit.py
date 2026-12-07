@@ -11,7 +11,7 @@ from fit import (B_BENDS, _segments, CASES, enlarged, frame_of, label_overlaps, 
 
 from sabcad.drawing.along import chainstay_along, seat_stay_along
 from sabcad.drawing.primitives import Arc, Circle, Marked, Text, View, text_box
-from sabcad.drawing.compose import TAB_GAP, page2_view, tab_views
+from sabcad.drawing.compose import TAB_GAP, page2_view, page3_views, tab_views
 from sabcad.drawing.rear import rear_views, second_row
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views
@@ -130,6 +130,50 @@ def test_angle_labels_clear_lines_at_fit(name):
     for text, tag, far, own in _angle_gaps(view, px_per_mm(view)):
         assert far >= 2.0, (text, tag, far)
         assert own > 0.0, (text, tag, own)
+
+
+def _find(items, tag):
+    """The Marked group `tag`, wherever it lies in `items`."""
+    for it in items:
+        if isinstance(it, Marked):
+            if it.tag == tag:
+                return it
+            found = _find(it.items, tag)
+            if found:
+                return found
+    return None
+
+
+def _own_arc_gap(view, tag, k, enlarge):
+    """(the label's gap in px to its own arc, whether it lies above the arc's vertex) for the angle
+    label of group `tag` of `view`, enlarged at `k` px/mm as near_lines enlarges it, or as printed."""
+    group = _find(view.items, tag)
+    [arc] = [i for i in group.items if isinstance(i, Arc)]
+    [label] = texts(group)
+    box = enlarged(label, k) if enlarge else text_box(label)
+    lift = [(box[3][0] - box[0][0]) * 0.2, (box[3][1] - box[0][1]) * 0.2]  # no descenders
+    box = [(box[0][0] + lift[0], box[0][1] + lift[1]), (box[1][0] + lift[0], box[1][1] + lift[1]),
+           *box[2:]]
+    gap = min(clearance(box, seg) * k for seg in _segments([arc]))
+    return gap, label.at[1] > arc.center[1]
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+def test_stay_angle_label_beside_its_arc(name):
+    """FR-18, FR-28: the rear stay angle's label never touches its own arc on the Chainstays tab,
+    enlarged to 9 px about its anchor, and on page 3 at printed size its box is beside the arc; each
+    angle label (seat, head, stay) lies above its arc's vertex, the condition under which angle_dim's
+    anchor makes it grow away from the arc."""
+    frame, values = solved(name)
+    chain = tab_views(frame, values)["chainstays"]
+    gap, above = _own_arc_gap(chain, "DimStayAngle", px_per_mm(chain), True)
+    assert gap > 0.0 and above, (name, gap, above)
+    dropout = next(v for v in page3_views(frame, values) if v.name == "dropout_side")
+    gap, above = _own_arc_gap(dropout, "DimStayAngle", 1.0, False)
+    assert gap > 0.0 and above, (name, gap, above)
+    side = tab_views(frame, values)["side"]
+    for tag in ANGLE_TAGS:
+        assert _own_arc_gap(side, tag, px_per_mm(side), True)[1], (name, tag)
 
 
 ANGLES = (60.0, 65.0, 70.0, 75.0, 80.0, 85.0)

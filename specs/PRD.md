@@ -1020,7 +1020,9 @@ IDs are stable; every test names the requirement it covers.
   with "°" (e.g. "73.0°"). An angle label is anchored at its box's edge facing the arc (its
   end if it lies left of the arc, its start if right, its middle if straight above or below),
   on its baseline, so that the screen's enlargement (FR-28) grows away from the arc and never
-  touches it; the box, so the PDF's position, is unchanged **[P]**. The title
+  touches it when the label lies above the arc (its mid angle between 0 and 180 degrees), as
+  every angle of the drawings does (a label below its arc would grow up toward it); the box,
+  so the PDF's position, is unchanged **[P]**. The title
   block lists the derived numbers; 3D stay and blade lengths are labeled "Chainstay tube,
   true 3D", "Seat stay tube, true 3D", "Fork blade tube, true 3D" so they cannot be
   confused with the mid-plane CS and Fork dimensions on the drawing.
@@ -1339,8 +1341,10 @@ from a link with nothing to install.
     one that has not settled is an error, not a silent result. The tire arcs are broken at the
     scale of the tab as finally laid out.
     An angle label is anchored at its box's edge facing the arc (FR-18), so at the whole-drawing
-    view it grows away from its arc and is at least 2 px from every line outside its own
-    dimension, for seat and head angles of 60 to 85 degrees too **[P]**.
+    view a label above its arc (as every angle label is) grows away from it and is at least 2 px
+    from every line outside its own dimension, for seat and head angles of 60 to 85 degrees too
+    **[P]**; the rear stay angle's label, on the Chainstays tab, never touches its arc, and on
+    page 3 lies beside it **[P]**.
     Every label is to be at least 2 screen px from every line of its tab, its own dimension line or arc included, and no line is to cross a label **[U]**. Not yet met: a label may sit nearer than 2 px to its own line or arc (never touching it), and some side view length labels are crossed by other dimensions' lines; their layout is being designed.
   - The newest values always win: every request carries an increasing id, and a reply older
     than the last one applied for its kind, or one the worker marks superseded, is dropped,

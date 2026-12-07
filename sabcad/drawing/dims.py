@@ -180,7 +180,9 @@ def angle_dim(vertex: Point, from_deg: float, to_deg: float, radius: float,
     The label's box is placed as label_at places it, but the Text is anchored at the box's
     edge facing the arc (its end if the label lies to the left of the arc, its start if to
     the right, its middle if straight above or below) and, on the baseline, at the box's
-    bottom edge, so that a label enlarged on screen (FR-28) grows away from the arc."""
+    bottom edge, so that a label enlarged on screen (FR-28) grows away from the arc when it lies
+    above the arc (the mid angle between 0 and 180 degrees), as every angle of the drawings
+    does: ink grows up from the baseline, and a label below its arc would grow up toward it."""
     mid = math.radians((from_deg + to_deg) / 2)
     d = (math.cos(mid), math.sin(mid))
     box = label_at(_add(vertex, d, radius), d, label, size=size)
