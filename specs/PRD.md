@@ -1464,6 +1464,17 @@ from a link with nothing to install.
 - FR-33. Guide, footer, layout and browsers **[U]** / **[P]**:
   - Breakpoints (viewport width in CSS px): desktop above 1000; narrow desktop above 700 up
     to 1000; phone 700 and below.
+  - A beta banner is the first thing on the page, above the top bar, full width, in yellow
+    (`#ffb020`, text `#241a05`). It reads "Sketch-A-Bike CAD is in early beta - expect errors,
+    weird rendering defects, and hair loss. Please report any errors you encounter!" and, on a
+    phone, "Early beta - please report any errors." **[U]**. In both, "report any errors"
+    links to a new issue on the repository
+    (`https://github.com/sketchabike/sketchabike-cad/issues/new`) and opens in a new tab
+    **[U]**. A × button ("Dismiss beta notice") hides the banner until the next page load:
+    nothing is stored, and the focus moves to the top bar's first enabled button **[P]**. The
+    banner shows while the engine loads and when it fails to load **[P]**. It takes no height
+    from the drawing pane (FR-28) **[P]**. A "Beta" badge, shown in capitals, follows the top
+    bar's title **[P]**.
   - The Tapers and Curves groups (FR-15b) are closed on load and shown as grids: Tapers one
     row per tube, Curves one row per tube and bend point (six rows, four numbers each). On a
     phone each row's fields stack under its name, each with its column's name beside it, and
@@ -1510,13 +1521,13 @@ from a link with nothing to install.
     generator of section 2 ("Miter templates"). If
     `version.json` is missing or incomplete the footer says "The versions could not load:"
     with the cause, in red.
-  - Desktop layout: the top bar (Load JSON, Save JSON, PDF, STL, "? Guide", "Menu ▾"), the
+  - Desktop layout: the beta banner until it is closed, the top bar (Load JSON, Save JSON, PDF, STL, "? Guide", "Menu ▾"), the
     notes strip when it has a note, inputs on the left in collapsible groups, the drawing
     pane (tabs, drawing, problems, numbers) on the right, the footer below. The open guide is
     a column at the far right and the drawing pane narrows for it.
   - Narrow desktop: as desktop, but the open guide lies over the right of the drawing pane
     at its full height, so the drawing keeps its width.
-  - Phone: one column with no sideways scrolling, in the order top bar, notes, drawing pane
+  - Phone: one column with no sideways scrolling, in the order beta banner (until closed), top bar, notes, drawing pane
     (drawing, problems, numbers), form, footer. The open guide fills the screen as a modal
     dialog, and Tab stays inside it.
   - Chromium and Firefox on desktop are supported and tested. Phones are best effort; if the

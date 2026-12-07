@@ -15,8 +15,15 @@
   <script type="module" src="app.js"></script>
 </head>
 <body data-engine="loading">
+  <div id="beta-banner" class="beta-banner" role="status">
+    <p class="beta-msg">
+      <span class="beta-long">Sketch-A-Bike CAD is in early beta - expect errors, weird rendering defects, and hair loss. Please <a href="https://github.com/sketchabike/sketchabike-cad/issues/new" target="_blank" rel="noopener" aria-label="report any errors (opens in a new tab)">report any errors</a> you encounter!</span>
+      <span class="beta-short">Early beta - please <a href="https://github.com/sketchabike/sketchabike-cad/issues/new" target="_blank" rel="noopener" aria-label="report any errors (opens in a new tab)">report any errors</a>.</span>
+    </p>
+    <button type="button" id="beta-close" class="beta-close" aria-label="Dismiss beta notice">×</button>
+  </div>
   <header class="topbar">
-    <h1>Sketch-A-Bike CAD</h1>
+    <h1>Sketch-A-Bike CAD <span class="beta-badge">Beta</span></h1>
     <nav class="actions" aria-label="Files and help">
       <button type="button" id="load-json" disabled>Load JSON</button>
       <input type="file" id="load-file" accept=".json" hidden>

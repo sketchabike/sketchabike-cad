@@ -1336,6 +1336,10 @@ for (const tab of tabs) {
   tab.addEventListener('click', () => selectTab(tab));
   tab.addEventListener('keydown', tabKey);
 }
+$('beta-close').addEventListener('click', () => {
+  $('beta-banner').hidden = true;
+  document.querySelector('.topbar button:not(:disabled)').focus();
+});
 $('open-guide').addEventListener('click', () => (guideOpen() ? closeGuide() : openGuide()));
 $('close-guide').addEventListener('click', closeGuide);
 document.addEventListener('keydown', (event) => {
