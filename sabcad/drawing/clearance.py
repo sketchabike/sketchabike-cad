@@ -160,6 +160,11 @@ def _apart(p: list[Point], q: list[Point]) -> bool:
     return False
 
 
+def _seg_bounds(seg: Segment) -> tuple[float, float, float, float]:
+    (ax, ay), (bx, by) = seg
+    return min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)
+
+
 def _bounds(points) -> tuple[float, float, float, float]:
     xs, ys = zip(*points)
     return min(xs), min(ys), max(xs), max(ys)
@@ -168,9 +173,14 @@ def _bounds(points) -> tuple[float, float, float, float]:
 # --- what a label keeps clear of -----------------------------------------------------
 
 
+_CELLS: dict[int, tuple[list, list]] = {}  # id -> (a segment list, its cells)
+
+
 class _Grid:
     """The segments of the groups, each group's under its own number, in square cells, so that
     only those near a box are looked at. A group's segments are replaced as a whole."""
+
+    PAD = 1e-6  # mm: a segment is put in a cell it only just misses
 
     def __init__(self, cell: float):
         self.cell = cell
@@ -182,11 +192,31 @@ class _Grid:
 
     def put(self, key: int, segs: list[Segment]) -> None:
         version = self.version[key] = self.version.get(key, 0) + 1
+        for cell, seg in self.cells_of(segs):
+            self.cells.setdefault(cell, []).append((key, version, seg))
+
+    def cells_of(self, segs: list[Segment]) -> list[tuple[tuple[int, int], Segment]]:
+        """(cell, segment) for every cell a segment of `segs` runs through, kept for as long as
+        `segs` is the same list (the tab is laid again and again from the same items)."""
+        hit = _CELLS.get(id(segs))
+        if hit is not None and hit[0] is segs:
+            return hit[1]
+        out = []
         for seg in segs:
             (ax, ay), (bx, by) = seg
             for i in range(*self.span(min(ax, bx), max(ax, bx))):
-                for j in range(*self.span(min(ay, by), max(ay, by))):
-                    self.cells.setdefault((i, j), []).append((key, version, seg))
+                # only the cells the segment runs through: its y range over this column
+                x0, x1 = max(min(ax, bx), i * self.cell), min(max(ax, bx), (i + 1) * self.cell)
+                if ax == bx:
+                    lo, hi = min(ay, by), max(ay, by)
+                else:
+                    y0, y1 = (ay + (by - ay) * (x - ax) / (bx - ax) for x in (x0, x1))
+                    lo, hi = min(y0, y1) - self.PAD, max(y0, y1) + self.PAD
+                out += [((i, j), seg) for j in range(*self.span(lo, hi))]
+        if len(_CELLS) > 512:
+            _CELLS.clear()
+        _CELLS[id(segs)] = (segs, out)
+        return out
 
     def near(self, x0: float, y0: float, x1: float, y1: float, skip: int):
         """The segments of every group but `skip` whose bounding box meets the rectangle."""
@@ -204,11 +234,19 @@ class _Grid:
 
 
 class _Others:
-    """The labels already placed or not to move, as shown at a scale: their boxes."""
+    """The labels already placed or not to move, as shown at a scale: their boxes. `boxes` keeps
+    each label's boxes (its full box, its ink box and the ink box's bounds) by the label's id,
+    for the labels of one `clear_labels` (one scale), which are the same for every group."""
 
-    def __init__(self, texts: list[Text], scale: float):
-        self.full = [_full_box(t, scale) for t in texts]
-        self.ink = [shown_box(t, scale) for t in texts]
+    def __init__(self, texts: list[Text], scale: float, boxes: dict[int, tuple]):
+        for t in texts:
+            if id(t) not in boxes:
+                ink = shown_box(t, scale)
+                boxes[id(t)] = (t, _full_box(t, scale), ink, _bounds(ink))
+        got = [boxes[id(t)] for t in texts]
+        self.full = [b[1] for b in got]
+        self.ink = [b[2] for b in got]
+        self.ink_bounds = [b[3] for b in got]
 
 
 class _Field:
@@ -219,10 +257,17 @@ class _Field:
         self.scale, self.need = scale, (LABEL_CLEAR_PX + _EPS_PX) / scale
         self.tol = 1e-9  # mm: float noise in a gap met to the last digit
         self.own, self.grid, self.skip, self.others = own, grid, skip, others
+        self.own_bounds = [_seg_bounds(seg) for seg in own]
 
     def line_clear(self, seg: Segment) -> bool:
         """Whether `seg`, a line the label's group would gain, is 2 px from every other label."""
-        return all(box_segment_gap(box, seg) >= self.need - self.tol for box in self.others.ink)
+        least = self.need - self.tol
+        sx0, sy0, sx1, sy1 = _seg_bounds(seg)
+        return all(box_segment_gap(box, seg) >= least
+                   for box, (x0, y0, x1, y1) in zip(self.others.ink, self.others.ink_bounds)
+                   if not (sx0 - x1 >= least or x0 - sx1 >= least or sy0 - y1 >= least
+                           or y0 - sy1 >= least))  # a box and a segment whose bounds are
+        # `least` apart in x or y are at least that far apart
 
     def own_gap(self, t: Text) -> float:
         box = shown_box(t, self.scale)
@@ -235,25 +280,44 @@ class _Field:
             best = min(best, box_segment_gap(box, (a, b)))
         return best
 
-    def clear(self, t: Text) -> bool:
-        """Whether `t` is 2 px from every line, its own group's included, overlaps no label and
-        is a label height (its shown size) from each."""
+    def stopper(self, t: Text) -> Segment | None:
+        """A line (its own group's or another's) that `t` is less than 2 px from, or None."""
         box = shown_box(t, self.scale)
         x0, y0, x1, y1 = _bounds(box)
         r = self.need
-        if any(box_segment_gap(box, s) < r - self.tol for s in self.own):
-            return False
-        if any(box_segment_gap(box, seg) < r - self.tol
-               for seg in self.grid.near(x0 - r, y0 - r, x1 + r, y1 + r, self.skip)):
-            return False
+        least = r - self.tol
+        for s, (sx0, sy0, sx1, sy1) in zip(self.own, self.own_bounds):
+            if (sx0 - x1 >= least or x0 - sx1 >= least or sy0 - y1 >= least
+                    or y0 - sy1 >= least):
+                continue  # the segment's bounds are `least` from the box's: so is the segment
+            if box_segment_gap(box, s) < least:
+                return s
+        for seg in self.grid.near(x0 - r, y0 - r, x1 + r, y1 + r, self.skip):
+            if box_segment_gap(box, seg) < least:
+                return seg
+        return None
+
+    def stopped_by(self, t: Text, seg: Segment) -> bool:
+        """Whether `t` is less than 2 px from the line `seg`."""
+        return box_segment_gap(shown_box(t, self.scale), seg) < self.need - self.tol
+
+    def labels_clear(self, t: Text) -> bool:
+        """Whether `t` overlaps no label and is a label height (its shown size) from each."""
+        box = shown_box(t, self.scale)
+        x0, y0, x1, y1 = _bounds(box)
         full, space = _full_box(t, self.scale), label_height(t, self.scale)
-        for other_full, other in zip(self.others.full, self.others.ink):
-            ox0, oy0, ox1, oy1 = _bounds(other)
+        for other_full, other, (ox0, oy0, ox1, oy1) in zip(
+                self.others.full, self.others.ink, self.others.ink_bounds):
             if (ox0 > x1 + space or ox1 < x0 - space or oy0 > y1 + space or oy1 < y0 - space):
                 continue
             if not _apart(full, other_full) or box_gap(box, other) < space:
                 return False
         return True
+
+    def clear(self, t: Text) -> bool:
+        """Whether `t` is 2 px from every line, its own group's included, overlaps no label and
+        is a label height (its shown size) from each."""
+        return self.stopper(t) is None and self.labels_clear(t)
 
     def moved_away(self, t: Text, away: Point) -> Text:
         """`t` moved along the unit `away` just far enough that its box is 2 px from its own
@@ -375,13 +439,18 @@ def _place(g: Marked, text: Text, placed: Text, main: Line, mid: Point, u: Point
     ends = sorted((main.a, main.b), key=lambda p: -math.dist(p, center))  # farthest first
     here = along(placed.at)
     lead = 1.0 if along(ends[0]) > 0 else -1.0
-    for j in range(int(max(0.0, hi - lo - width) / 2 / step) + 1):
-        for sgn in ((lead, -lead) if j else (lead,)):
-            s = sgn * j * step
-            if lo + width / 2 <= here + s <= hi - width / 2:
-                moved = _shift(placed, u, s)
-                if field.clear(moved):
-                    return _with(g, text, moved)
+    last = int(max(0.0, hi - lo - width) / 2 / step)  # the farthest slide, in steps
+    # The nearest clear place is the first in the order: a step out, the end's side first. Each
+    # side is searched on its own, the second no farther than the first found (if equally far
+    # the first side wins).
+    found = None
+    for sgn in (lead, -lead):
+        got = _slide(field, placed, u, sgn, step, here, lo + width / 2, hi - width / 2,
+                     last if found is None else found[0])
+        if got is not None and (found is None or got[0] < found[0]):
+            found = got
+    if found is not None:
+        return _with(g, text, found[1])
     for end in ends:
         sgn = 1.0 if along(end) > 0 else -1.0
         moved = _shift(placed, u, along(end) + sgn * (past + width / 2) - here)
@@ -390,6 +459,45 @@ def _place(g: Marked, text: Text, placed: Text, main: Line, mid: Point, u: Point
             longer = Line(tip, main.b, main.style) if end == main.a \
                 else Line(main.a, tip, main.style)
             return _with(g, text, moved, main, longer)
+    return None
+
+
+def _slide(field: _Field, placed: Text, u: Point, sgn: float, step: float, here: float,
+           low: float, high: float, last: int) -> tuple[int, Text] | None:
+    """The first clear place for the label `placed` moved j * `step` along the unit `u`, in the
+    direction `sgn`, for j = 1 .. `last` with `low` <= `here` + that <= `high`, as (j, the
+    label there); None if there is none. A line that stops the label stops it in a run of steps
+    (the least distance to a line is a convex function of the position), so the run is found
+    from its two ends and not step by step."""
+    def at(j: int) -> Text | None:
+        s = sgn * j * step
+        return _shift(placed, u, s) if low <= here + s <= high else None
+
+    j = 1
+    while j <= last:
+        moved = at(j)
+        if moved is None:
+            j += 1
+            continue
+        stopper = field.stopper(moved)
+        if stopper is None:
+            if field.labels_clear(moved):
+                return j, moved
+            j += 1
+            continue
+        blocked, jump = j, 1  # the last step known to be stopped; stopped steps are a run
+        while blocked + jump <= last and (m := at(blocked + jump)) is not None \
+                and field.stopped_by(m, stopper):
+            blocked += jump
+            jump *= 2
+        out = min(blocked + jump, last + 1)  # no step beyond is known to be stopped
+        while out - blocked > 1:
+            mid = (blocked + out) // 2
+            if (m := at(mid)) is not None and field.stopped_by(m, stopper):
+                blocked = mid
+            else:
+                out = mid
+        j = blocked + 1
     return None
 
 
@@ -431,6 +539,7 @@ def clear_labels(items: list, scale: float) -> list:
     x0, y0, x1, y1 = _bounds([p for i in top for p in item_points(i)])
     center = ((x0 + x1) / 2, (y0 + y1) / 2)
     grid = _Grid(_CELL)
+    boxes: dict[int, tuple] = {}
     for i, segs in enumerate(seg):
         grid.put(i, segs)
     dims = [isinstance(i, Marked) and i.tag in LENGTH_TAGS + ANGLE_TAGS for i in top]
@@ -439,7 +548,7 @@ def clear_labels(items: list, scale: float) -> list:
             continue
         # a label to be placed later keeps clear of this one when its turn comes
         others = _Others([t for j, ts in enumerate(txt) if j != i and (j < i or not dims[j])
-                          for t in ts], scale)
+                          for t in ts], scale, boxes)
 
         def field_for(own, i=i, others=others):
             return _Field(scale, own, grid, i, others)
