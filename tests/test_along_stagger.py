@@ -6,14 +6,16 @@ FR-28): a row whose label would come within 2 screen px of an earlier row's move
 ALONG_STEP steps, on the tabs only; where labels fit, nothing moves."""
 
 import math
+from dataclasses import replace
 
 import pytest
-from fit import CASES, frame_of, label_overlaps, px_per_mm
+from fit import CASES, MIN_PX, frame_of, label_overlaps, px_per_mm, uncentered
+from test_tabs_fit import CASES_PLUS
 
 from sabcad.drawing import compose
 from sabcad.drawing.along import ALONG_STEP, chainstay_along, seat_stay_along
 from sabcad.drawing.compose import TAB_GAP, _rear, page2_view, tab_views
-from sabcad.drawing.primitives import Line, Marked
+from sabcad.drawing.primitives import Line, Marked, Text, text_box
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views
 
@@ -21,7 +23,7 @@ ROW = ("Station", "Length")
 
 
 def _built(name):
-    values = CASES[name]
+    values = CASES_PLUS[name]
     frame = frame_of(values)
     return frame, values, side_view(frame, bb_shell_od=values["bb_shell_od"], dropouts=values)
 
@@ -103,7 +105,7 @@ def test_named_designs_move_only_their_station_rows(name):
         "DimSeatStayAlongStation1": 0, "DimSeatStayAlongStation2": 1, "DimSeatStayAlongLength": 2}
 
     def rest(items):
-        return [i for i in items if i.tag not in _rows(items)]
+        return [i for i in uncentered(items) if i.tag not in _rows(items)]
 
     assert len(tab.items) == len(base.items) and rest(tab.items) == rest(base.items)
     # the side view's own items, but for its dimension groups, whose labels the tab places for its
@@ -114,9 +116,9 @@ def test_named_designs_move_only_their_station_rows(name):
         i for i in side.items if not i.tag.startswith("Dim")]
     assert label_overlaps(tabs["side"], px_per_mm(tabs["side"])) == []
     rear = {v.name: v for v in _rear(frame, values)}
-    assert tabs["chainstays"] == combine_views(
-        [rear["dropout_side"], _chainstay(frame, side, values), rear["chainstay_true"]],
-        gap=TAB_GAP)
+    want = combine_views([rear["dropout_side"], _chainstay(frame, side, values),
+                          rear["chainstay_true"]], gap=TAB_GAP)
+    assert uncentered(tabs["chainstays"].items) == uncentered(want.items)
 
 
 @pytest.mark.parametrize("name", CASES)
@@ -137,10 +139,11 @@ def test_unchanged_when_clear(name):
     frame, values, side = _built(name)
     tabs = tab_views(frame, values)
     want = seat_stay_along(frame, side, tire=values, dropouts=values)
-    assert tabs["side"].items[-1].items == tuple(want.items)
+    assert uncentered(tabs["side"].items[-1].items) == uncentered(want.items)
     rear = {v.name: v for v in _rear(frame, values)}
-    assert tabs["chainstays"] == combine_views([rear["dropout_side"], _chainstay(frame, side, values),
-                                                rear["chainstay_true"]], gap=TAB_GAP)
+    want = combine_views([rear["dropout_side"], _chainstay(frame, side, values),
+                          rear["chainstay_true"]], gap=TAB_GAP)
+    assert uncentered(tabs["chainstays"].items) == uncentered(want.items)
 
 
 def test_converges():
@@ -165,3 +168,35 @@ def test_not_settling_raises(monkeypatch, tab, group):
     monkeypatch.setattr(compose, "whole_view_scale", shrinking)
     with pytest.raises(RuntimeError, match=tab):
         tab_views(frame, values)
+
+
+def _inline_rows(items):
+    """The along view's rows whose label is set in line with its dimension line (beyond an end):
+    the station and length rows and the far spacing; each as (its dimension line, its label)."""
+    out = []
+    for row in items:
+        if isinstance(row, Marked) and row.tag.split("Along")[-1].startswith((*ROW, "SpacingFar")):
+            line, label = row.items[2], row.items[-1]
+            assert isinstance(line, Line) and isinstance(label, Text)
+            out.append((line, label))
+    return out
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+@pytest.mark.parametrize("tab", ["side", "chainstays"])
+def test_inline_labels_centered_on_tabs(name, tab):
+    """FR-19a: on the tabs an in-line station or length label's middle, as the screen shows it (its full
+    text box at the shown size), is on its dimension line (within 0.1 px)."""
+    frame, values, _ = _built(name)
+    view = tab_views(frame, values)[tab]
+    k = px_per_mm(view)
+    group = view.items[-1] if tab == "side" else view.items[1]
+    rows = _inline_rows(group.items)
+    assert len(rows) >= 3
+    for line, label in rows:
+        box = text_box(replace(label, size=max(label.size, MIN_PX / k)))
+        mid = (sum(p[0] for p in box) / 4, sum(p[1] for p in box) / 4)
+        u = (line.b[0] - line.a[0], line.b[1] - line.a[1])
+        norm = math.hypot(*u)
+        off = abs((mid[0] - line.a[0]) * u[1] - (mid[1] - line.a[1]) * u[0]) / norm
+        assert off * k <= 0.1, (label.text, off * k)

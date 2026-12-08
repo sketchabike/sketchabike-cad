@@ -171,3 +171,18 @@ def near_lines(view: View, k: float, within: str) -> list[tuple[str, str, float]
         near += [(t.text, tags[-1], round(clearance(box, seg) * k, 2)) for seg in lines
                  if clearance(box, seg) * k < 2.0]
     return sorted(set(near))
+
+
+def uncentered(items: list) -> list:
+    """`items` with each in-line label's anchor of the along views' station, length and far spacing
+    rows blanked: a tab centers those labels on their lines for the size it shows them at (FR-19a),
+    so it differs from the printed layout in that alone, which the centering test holds."""
+    out = []
+    for item in items:
+        if isinstance(item, Marked):
+            inline = item.tag.split("Along")[-1].startswith(("Station", "Length", "SpacingFar"))
+            item = Marked(item.tag, tuple(
+                replace(i, at=(0.0, 0.0)) if inline and isinstance(i, Text) else i
+                for i in uncentered(item.items)))
+        out.append(item)
+    return out

@@ -48,30 +48,33 @@ LABEL_APART_PX = 2.0  # screen px: the least gap between two station labels
 EXT_CLEAR_PX = 2.0  # screen px: an outer label's extra room beyond the extension lines' overshoot
 ALONG_LABEL_SIZE = LABEL_MIN_PX / 0.55  # mm: a label's size at the whole-drawing view (0.55 px/mm)
 _SLACK = 1e-6  # mm: float noise allowed in the clearance
+_MAX_STEPS = 40  # steps out that the far spacing takes at most, on a tab
 _CHUNK = 8  # segments in a run, in the search for D
 
 
 def seat_stay_along(frame: Frame, side: View, tire: dict | None = None,
-                    dropouts: dict | None = None, *, label_size: float = ALONG_LABEL_SIZE) -> View:
+                    dropouts: dict | None = None, *, label_size: float = ALONG_LABEL_SIZE,
+                    shown_size: float | None = None) -> View:
     """The seat stays in their common plane, beside `side`: above and behind the side view's
     seat stay line (n up and back). Given the design's values as `tire`, the rear tire's section
     in that plane is drawn (sabcad.tire.tire_section). Given them as `dropouts`, the stays end at
     their dropouts (PRD FR-19a), else at the nodes. `label_size` (mm) is the height the station
-    labels are shown at, for staggering their rows (_dimensions)."""
+    labels are shown at, for staggering their rows (_dimensions); `shown_size`, the size the tab
+    shows them at, centers the in-line labels on their lines (_dim), None for the printed size."""
     return _view(frame, side, "seat_stay_along", "seat_stay", "SeatStay", up=True,
                  extra=lambda project, point, d2, n: ([], None, [], 0.0), tire=tire,
-                 dropouts=dropouts, label_size=label_size)
+                 dropouts=dropouts, label_size=label_size, shown_size=shown_size)
 
 
 def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickness: float,
                     bb_shell_od: float, bb_shell_width: float,
                     tire: dict | None = None, dropouts: dict | None = None,
-                    label_size: float = ALONG_LABEL_SIZE) -> View:
+                    label_size: float = ALONG_LABEL_SIZE, shown_size: float | None = None) -> View:
     """The chainstays in their common plane, below `side`'s chainstay line: with the BB shell
     (bb_shell_width along y, bb_shell_od across the stays) and the dropout plates, and, given
     the design's values as `tire`, the rear tire's section in that plane. Given them as
-    `dropouts`, the stays end at their dropouts (PRD FR-19a), else at the nodes. `label_size` is
-    as for seat_stay_along."""
+    `dropouts`, the stays end at their dropouts (PRD FR-19a), else at the nodes. `label_size` and
+    `shown_size` are as for seat_stay_along."""
     n3 = frame.nodes
 
     def extra(project, point, d2, n):
@@ -109,11 +112,12 @@ def chainstay_along(frame: Frame, side: View, *, rear_old: float, dropout_thickn
         return items, shell, old, PLATE_LENGTH / 2
 
     return _view(frame, side, "chainstay_along", "chainstay", "Chainstay", up=False, extra=extra,
-                 tire=tire, dropouts=dropouts, label_size=label_size)
+                 tire=tire, dropouts=dropouts, label_size=label_size, shown_size=shown_size)
 
 
 def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
-          extra: Callable, tire: dict | None, dropouts: dict | None, label_size: float) -> View:
+          extra: Callable, tire: dict | None, dropouts: dict | None, label_size: float,
+          shown_size: float | None) -> View:
     """The view of the stay pair `pair` (tag `tag`): its stays, then what `extra` adds; moved
     clear of `side` along n, up and back (`up`) or down. `extra(project, point, d2, n)` gives
     (more items, the body the stays' outlines end on or None, the extra spacings behind the
@@ -168,7 +172,8 @@ def _view(frame: Frame, side: View, name: str, pair: str, tag: str, up: bool,
         items.append(Marked(f"Outline{tag}Along{suffix}", _outline(body, start=shell,
                                                                     stops=stops)))
     items += added
-    items += _dimensions(frame, left, tag, point, d2, n, items, spans, foot, label_size)
+    items += _dimensions(frame, left, tag, point, d2, n, items, spans, foot, label_size,
+                         shown_size)
     if tire is not None:
         center, radius = tire_section(a3, (dx, 0.0, dz), tire)
         items.append(Marked("RefTireSection", [Circle(point(center), radius, "ref")]))
@@ -195,16 +200,15 @@ def _toward(direction: Point, side: Point, distance: float) -> float:
     return distance if left[0] * side[0] + left[1] * side[1] > 0 else -distance
 
 
-def _dim(a: Point, b: Point, offset: float, label: str, finish: bool | None = None) -> list:
+def _dim(a: Point, b: Point, offset: float, label: str, finish: bool | None = None,
+         shown_size: float | None = None) -> list:
     """linear_dim's dimension of a to b (its label beside the line, ALONG_LABEL_GAP clear of
     it), or with its label in line with the dimension line, beyond its first end (beyond its
     last if `finish`): for a span shorter than the label, which on screen is enlarged (FR-28)
-    and would cross the extension lines. The baseline is set 0.375 x ALONG_LABEL_SIZE below the
-    line, so the label's middle is on the line only at ALONG_LABEL_SIZE. The screen shows the
-    label at 9 px over the tab's scale, growing or shrinking
-    from its baseline, so there its middle is 0.375 x (shown size - ALONG_LABEL_SIZE) mm off
-    the line: above it on a tab whose scale is under 0.55 px/mm, below it on a tab above that
-    (at 0.61 px/mm the label is 14.7 mm tall, about 0.6 mm below)."""
+    and would cross the extension lines. The baseline is set 0.375 x the size the label is shown
+    at below the line, so the label's middle is on the line (FR-19a): `shown_size` on a tab, which
+    shows the label at 9 px over its scale, growing or shrinking from its baseline; ALONG_LABEL_SIZE
+    (9 px at 0.55 px/mm) when None, as page 2 and the PDF print it."""
     if finish is None:
         return linear_dim(a, b, offset, label, gap=TRUE_LABEL_GAP)
     items = linear_dim(a, b, offset, label)[:-1]
@@ -215,7 +219,7 @@ def _dim(a: Point, b: Point, offset: float, label: str, finish: bool | None = No
     angle = upright(math.degrees(math.atan2(u[1], u[0])))
     t = (math.cos(math.radians(angle)), math.sin(math.radians(angle)))
     up = (-t[1], t[0])
-    at = _add(_add(out, o, ALONG_LABEL_GAP), up, -0.375 * ALONG_LABEL_SIZE)
+    at = _add(_add(out, o, ALONG_LABEL_GAP), up, -0.375 * (shown_size or ALONG_LABEL_SIZE))
     anchor = "start" if t[0] * o[0] + t[1] * o[1] > 0 else "end"
     return items + [Text(at, label, size=TEXT_SIZE, anchor=anchor, angle_deg=angle)]
 
@@ -258,7 +262,8 @@ def _gap(a: tuple, b: tuple) -> float:
 
 
 def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Point,
-                geometry: list, spans: list, foot: float, label_size: float) -> list:
+                geometry: list, spans: list, foot: float, label_size: float,
+                shown_size: float | None) -> list:
     """The view's dimensions, drawn where the view is first built (D = 0), on the far side of
     the stays from the side view: the length and the stations stacked ALONG_STEP apart past the
     far stay's geometry, along its chord, each row out in whole ALONG_STEPs until its label, shown
@@ -290,7 +295,7 @@ def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Poi
     for name, span, label in rows:
         end = (a_r[0] + span * u[0], a_r[1] + span * u[1])
         while True:
-            dim = _dim(a_r, end, _toward(u, n, level), label, False)
+            dim = _dim(a_r, end, _toward(u, n, level), label, False, shown_size)
             box = _shown(dim[-1], label_size, u, normal)
             if all(_gap(box, other) >= apart for other in shown):
                 break
@@ -310,7 +315,7 @@ def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Poi
                 and text_width(label, label_size) + 2 * LABEL_APART_PX * label_size / LABEL_MIN_PX
                 > math.dist(a, b)):  # on a tab whose scale enlarges it, it no longer fits its span
             return _outer_label_dim(a, b, offset, label, label_size)
-        return _dim(a, b, offset, label, finish)
+        return _dim(a, b, offset, label, finish, shown_size)
 
     behind = min(along) - ALONG_FIRST
     back = (-foot * d2[0], -foot * d2[1])  # the feature, behind the dropout node
@@ -319,9 +324,23 @@ def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Poi
             [(2 * a3[1], "SpacingDropout", "", nodes_l, nodes_r), *spans], key=lambda s: s[0]):
         out.append(Marked(f"Dim{tag}Along{name}", across(p, q, behind, prefix + mm_label(span))))
         behind -= ALONG_STEP
-    out.append(Marked(f"Dim{tag}AlongSpacingFar",
-                      across(f_l, f_r, max(along) + ALONG_STEP, mm_label(2 * far3[1]), True)))
+    far, label = max(along) + ALONG_STEP, mm_label(2 * far3[1])
+    lines = _segments(out)
+    for _ in range(_MAX_STEPS if shown_size is not None else 1):
+        dim = across(f_l, f_r, far, label, True)
+        if shown_size is None or _clear_of(dim[-1], label_size, lines, apart):
+            break
+        far += ALONG_STEP  # on a tab, the label as centered on its line meets a row's line
+    out.append(Marked(f"Dim{tag}AlongSpacingFar", dim))
     return out
+
+
+def _clear_of(label: Text, size: float, lines: list, apart: float) -> bool:
+    """Whether `label`, shown at least `size` tall about its anchor, is `apart` mm or more from
+    every one of `lines`."""
+    box = text_box(replace(label, size=max(label.size, size)))
+    return all(_seg_dist(edge, line) >= apart
+               for edge in zip(box, box[1:] + box[:1]) for line in lines)
 
 
 # --- the offset ------------------------------------------------------------------

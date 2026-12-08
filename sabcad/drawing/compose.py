@@ -12,7 +12,7 @@ from sabcad.drawing.along import (ALONG_LABEL_SIZE, LABEL_MIN_PX, chainstay_alon
                                   seat_stay_along)
 
 from sabcad.drawing.clearance import clear_labels
-from sabcad.drawing.primitives import Marked, Text, View, text_box
+from sabcad.drawing.primitives import TEXT_SIZE, Marked, Text, View, text_box
 from sabcad.drawing.rear import rear_views, second_row
 from sabcad.drawing.side import side_view, tire_arcs
 from sabcad.drawing.svg import combine_views
@@ -37,6 +37,7 @@ LABEL_SLACK = 1.0
 HEADROOM = 0.5
 _ITERATIONS = 60
 _PLACED_FOR = 1e-5  # the Side tab's labels are placed for a scale within this (relative) of the tab's
+SHOWN_TOLERANCE_PX = 0.02  # px: a label's centering is for a size this close to the one shown
 _PASSES = 6  # re-layings of a tab's along view for its own label size (_settled)
 
 
@@ -91,7 +92,7 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
 
     hint = [math.inf]  # the scale the last laying placed its labels for
 
-    def lay_side(size: float) -> View:
+    def lay_side(size: float, shown: float | None) -> View:
         """The Side tab with its along view's labels `size` mm tall and its dimension labels
         placed (clear_labels) for a scale the tab does not shrink below. Placing the labels
         changes the tab's box, so its scale, so the labels' size in mm: the scale of the placed
@@ -103,7 +104,7 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
         geometrically, give the fixed point (Aitken) to place for a hair below it."""
         base = View("side", side.items + [whole, Marked(
             "seatstayalong", seat_stay_along(frame, side, tire=values, dropouts=values,
-                                             label_size=size).items)])
+                                             label_size=size, shown_size=shown).items)])
         scale, seen, valid = min(whole_view_scale(base), hint[0]), [], None
         for _ in range(_PASSES):
             view = View("side", clear_labels(base.items, scale))
@@ -130,10 +131,10 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
 
     laid, scale = _settled("Side", lay_side)
     arcs = tire_arcs(frame, values, _texts(laid.items), LABEL_MIN_PX / scale)
-    chain, _ = _settled("Chainstays", lambda size: combine_views(
+    chain, _ = _settled("Chainstays", lambda size, shown: combine_views(
         [rear["dropout_side"],
          chainstay_along(frame, side, **_sizes(values), tire=values, dropouts=values,
-                         label_size=size),
+                         label_size=size, shown_size=shown),
          rear["chainstay_true"]], gap=TAB_GAP))
     return {
         "side": View("side", laid.items[:len(side.items)] + [arcs, laid.items[-1]]),
@@ -144,19 +145,21 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
 
 
 def _settled(tab: str, lay) -> tuple[View, float]:
-    """`lay(size)`, the tab laid out with its along view's station labels `size` mm tall, at the
-    size the screen shows them at, with its whole-drawing scale. Staggering the along view's rows
-    (FR-28) can lower the scale and so enlarge the labels, so it is laid again at each new size
-    until the scale stops shrinking (within 1e-9); a tab that has not settled in _PASSES passes
-    is an error."""
-    size = ALONG_LABEL_SIZE
-    view = lay(size)
+    """`lay(size, shown)`, the tab laid out with its along view's station labels `size` mm tall,
+    at the size the screen shows them at, and its in-line labels centered on their lines for
+    `shown` mm (the size the screen shows them at, None for the printed size), with its
+    whole-drawing scale. Staggering the along view's rows (FR-28) can lower the scale and so
+    enlarge the labels, so it is laid again at each new size until the scale stops shrinking
+    (within 1e-9) and the labels are centered for the size shown (within SHOWN_TOLERANCE_PX); a
+    tab that has not settled in _PASSES passes is an error."""
+    size, shown = ALONG_LABEL_SIZE, None
+    view = lay(size, shown)
     scale = whole_view_scale(view)
     for _ in range(_PASSES):
-        want = max(ALONG_LABEL_SIZE, LABEL_MIN_PX / scale)
-        if want == size:
+        want, want_shown = max(ALONG_LABEL_SIZE, LABEL_MIN_PX / scale), max(TEXT_SIZE, LABEL_MIN_PX / scale)
+        if want == size and shown is not None and abs(want_shown - shown) * scale <= SHOWN_TOLERANCE_PX:
             return view, scale
-        view, size = lay(want), want
+        view, size, shown = lay(want, want_shown), want, want_shown
         before, scale = scale, whole_view_scale(view)
         if abs(scale - before) <= 1e-9:
             return view, scale

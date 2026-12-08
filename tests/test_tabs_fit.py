@@ -8,7 +8,7 @@ import math
 
 import pytest
 from test_strip_label import clearance
-from fit import (B_BENDS, _segments, CASES, enlarged, frame_of, label_overlaps, margin_of, near_lines,
+from fit import (B_BENDS, uncentered, _segments, CASES, enlarged, frame_of, label_overlaps, margin_of, near_lines,
                  px_per_mm, texts)
 
 from sabcad.drawing.along import chainstay_along, seat_stay_along
@@ -70,10 +70,11 @@ def test_tabs_hold_their_views(name):
                           chainstay_along(frame, side, **chainstay_args(values), tire=values,
                                           dropouts=values),
                           rear["chainstay_true"]], gap=TAB_GAP)
-    assert views["chainstays"] == want
+    assert uncentered(views["chainstays"].items) == uncentered(want.items)
     assert views["seatstays"] == combine_views([rear["seat_stay_true"]],
                                                below=second_row(frame), gap=TAB_GAP)
-    assert extra.items == tuple(seat_stay_along(frame, side, tire=values, dropouts=values).items)
+    assert uncentered(extra.items) == uncentered(
+        seat_stay_along(frame, side, tire=values, dropouts=values).items)
 
 
 @pytest.mark.parametrize("name", CASES_PLUS)

@@ -1154,8 +1154,8 @@ IDs are stable; every test names the requirement it covers.
     - on the screen tabs (FR-28) a row whose label, at the size the tab shows it, would come
       within 2 screen px of an earlier row's label moves out in whole `ALONG_STEP` steps, and the
       rows after it start from its level; two labels closer than 2 screen px count as touching
-      **[U]**. Page 2 and the PDF keep the printed size (its labels are 9 px at 0.55 px/mm, about 16.4 mm,
-      and rows `ALONG_STEP` (30 mm) apart always clear that), so no row moves there; where the labels
+      **[U]**. Page 2 and the PDF lay the rows out at `ALONG_LABEL_SIZE` (9 px at 0.55 px/mm, about 16.4 mm),
+      where rows `ALONG_STEP` (30 mm) apart always clear, so no row moves there; where the labels
       already clear each other, nothing moves.
     The values come from the frame (node distances, the bend inputs, `rear_old`), never from
     the drawing. Label text: a straight stay's length is bare, "487.5mm"; a bent stay's reads
@@ -1163,7 +1163,8 @@ IDs are stable; every test names the requirement it covers.
     stations are bare, the O.L.D. "O.L.D. 135.0mm". The length's and the stations' labels stand
     in line with their dimension line, before its dropout end, and the far spacing's past its
     far end, so that a label enlarged on screen (FR-28) grows away from the line and no extension
-    line crosses it; the other labels are beside their lines, 8 mm clear; the screen tabs hold 60 mm between their
+    line crosses it; an in-line label's middle is on its line, at `ALONG_LABEL_SIZE` on page 2 and the PDF and, on
+    the screen tabs, at the size the tab shows it (within 0.1 px); the other labels are beside their lines, 8 mm clear; the screen tabs hold 60 mm between their
     views.
   - **Where.** Both views are on page 2, drawn with the side view (FR-17). On screen (FR-28) the
     Side tab holds the seat stay view with the side view, and the Chainstays tab holds the
