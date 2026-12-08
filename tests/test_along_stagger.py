@@ -153,22 +153,81 @@ def test_converges():
     assert set(tab_views(frame, values)) == {"side", "chainstays", "seatstays"}
 
 
+def _spy_layings(monkeypatch, tab, group, scales):
+    """Run `_settled` for `tab` with the scale of its n-th laying (n from 0) `scales(n)`: the
+    layings (size, shown, view, scale) and the view `_settled` returned, in a pair."""
+    real, shown_scale, layings, result = compose.whole_view_scale, {}, [], []
+    real_settled = compose._settled
+
+    def fake(view, pane=compose.PANE):
+        return shown_scale[id(view)] if id(view) in shown_scale else real(view, pane)
+
+    def spy(name, lay):
+        def counted(size, shown):
+            view = lay(size, shown)
+            if name == tab:
+                shown_scale[id(view)] = scales(len(layings))
+                layings.append((size, shown, view, shown_scale[id(view)]))
+            return view
+
+        out = real_settled(name, counted)
+        if name == tab:
+            result.append(out[0])
+        return out
+
+    monkeypatch.setattr(compose, "whole_view_scale", fake)
+    monkeypatch.setattr(compose, "_settled", spy)
+    return layings, result
+
+
+def _wanted(scale):
+    return max(compose.ALONG_LABEL_SIZE, compose.LABEL_MIN_PX / scale)
+
+
 @pytest.mark.parametrize("tab, group", [("Side", "seatstayalong"), ("Chainstays", "chainstayalong")])
-def test_not_settling_raises(monkeypatch, tab, group):
-    """FR-28: a scale that keeps shrinking as the rows are re-laid is an error naming the tab,
-    not a silent result."""
+def test_not_settling_shows_the_larger_laying(monkeypatch, tab, group):
+    """FR-28: a tab whose labels do not settle is never an error. Its scale halving on every
+    laying: the last laying is shown (none was laid out at a size its scale shows). Its scale
+    alternating between two values so its layings repeat: the laying whose along-view labels
+    were laid out no smaller than its own scale shows them, with the least excess, is shown."""
     frame, values, _ = _built("tall")
-    real, scale = compose.whole_view_scale, [0.1]
+    layings, result = _spy_layings(monkeypatch, tab, group, lambda n: 0.1 * 0.5 ** n)
+    assert set(tab_views(frame, values)) == {"side", "chainstays", "seatstays"}
+    assert len(layings) == compose._PASSES + 1
+    assert all(size < _wanted(scale) for size, shown, _, scale in layings[1:])
+    assert result[0] is layings[-1][2]
 
-    def shrinking(view, pane=compose.PANE):
-        if any(isinstance(i, Marked) and i.tag == group for i in view.items):
-            scale[0] *= 0.5
-            return scale[0]
-        return real(view, pane)
+    layings, result = _spy_layings(monkeypatch, tab, group, lambda n: (0.20, 0.12)[n % 2])
+    assert set(tab_views(frame, values)) == {"side", "chainstays", "seatstays"}
+    assert len(layings) == 4  # the fourth repeats the second: the search stops
+    larger = [i for i, (size, shown, _, scale) in enumerate(layings)
+              if shown is not None and size >= _wanted(scale)]
+    assert larger == [2]  # the only laying made for a shown size and no smaller than shown
+    assert result[0] is layings[2][2]
 
-    monkeypatch.setattr(compose, "whole_view_scale", shrinking)
-    with pytest.raises(RuntimeError, match=tab):
-        tab_views(frame, values)
+
+def test_settles_within_the_shown_tolerance(monkeypatch):
+    """FR-28: `_settled` stops at the first laying whose labels are laid out within
+    SHOWN_TOLERANCE_PX of the sizes its own scale shows them at, though its scale alternates
+    about its limit and never repeats exactly."""
+    scales = [0.2 + 0.1 * (-0.2) ** n for n in range(8)]  # 0.30, 0.18, 0.204, 0.1992, 0.20032, ..
+    layings = []
+
+    def lay(size, shown):
+        layings.append((size, shown))
+        return scales[len(layings) - 1]
+
+    monkeypatch.setattr(compose, "whole_view_scale", lambda scale: scale)
+    view, scale = compose._settled("Side", lay)
+    # laying 4 (scale 0.20032, laid for 0.1992's size) is 0.05 px off; laying 5 is 0.017 px off
+    assert len(layings) == 6
+    assert view == scale == scales[5]
+    size, shown = layings[5]
+    assert abs(_wanted(scale) - size) * scale <= compose.SHOWN_TOLERANCE_PX
+    assert abs(max(compose.TEXT_SIZE, compose.LABEL_MIN_PX / scale) - shown) * scale \
+        <= compose.SHOWN_TOLERANCE_PX
+    size4, shown4 = layings[4]
+    assert abs(_wanted(scales[4]) - size4) * scales[4] > compose.SHOWN_TOLERANCE_PX
 
 
 def _inline_rows(items):

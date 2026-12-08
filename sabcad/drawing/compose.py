@@ -101,13 +101,20 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
         clear at any larger one (its shown box only shrinks about its anchor, and 2 px are fewer
         mm), so a placement whose tab is not smaller than the scale it was made for is valid at
         the tab's scale: the passes stop there, and the last two or three scales, which fall
-        geometrically, give the fixed point (Aitken) to place for a hair below it."""
+        geometrically, give the fixed point (Aitken) to place for a hair below it. Where the
+        tab's scale jumps (a valid placement is followed by one for a larger scale that comes back
+        below it) the search stops, and the valid placement made for the largest scale stands. It
+        never raises: if the passes end with no valid placement, the one made for the smallest
+        scale tried stands."""
         base = View("side", side.items + [whole, Marked(
             "seatstayalong", seat_stay_along(frame, side, tire=values, dropouts=values,
                                              label_size=size, shown_size=shown).items)])
         scale, seen, valid = min(whole_view_scale(base), hint[0]), [], None
+        smallest = None  # the placement made for the smallest scale tried
         for _ in range(_PASSES):
             view = View("side", clear_labels(base.items, scale))
+            if smallest is None or scale < smallest[1]:
+                smallest = (view, scale)
             got = whole_view_scale(view)
             if got >= scale - 1e-9:
                 if got <= scale * (1 + _PLACED_FOR):  # not placed for a much smaller scale
@@ -118,16 +125,16 @@ def tab_views(frame: Frame, values: dict) -> dict[str, View]:
                 seen = []
                 scale = got  # placed for too small a scale: place again for the tab's
                 continue
+            if valid is not None:  # the tab's scale jumps here: the valid placement stands
+                break
             seen = (seen + [scale])[-2:]
             scale = got
             if len(seen) == 2 and (curve := got - 2 * seen[1] + seen[0]) > 0:
                 fixed = (seen[0] - (seen[1] - seen[0]) ** 2 / curve) * (1 - 1e-6)
                 if fixed >= got / 2:  # a fixed point near the last scales only
                     scale = min(got, fixed)
-        if valid is not None:  # the tab's scale jumps there: the nearest valid placement stands
-            hint[0] = valid[1]
-            return valid[0]
-        raise RuntimeError(f"The Side tab's label layout did not settle in {_PASSES} passes.")
+        view, hint[0] = valid if valid is not None else smallest
+        return view
 
     laid, scale = _settled("Side", lay_side)
     arcs = tire_arcs(frame, values, _texts(laid.items), LABEL_MIN_PX / scale)
@@ -149,21 +156,33 @@ def _settled(tab: str, lay) -> tuple[View, float]:
     at the size the screen shows them at, and its in-line labels centered on their lines for
     `shown` mm (the size the screen shows them at, None for the printed size), with its
     whole-drawing scale. Staggering the along view's rows (FR-28) can lower the scale and so
-    enlarge the labels, so it is laid again at each new size until the scale stops shrinking
-    (within 1e-9) and the labels are centered for the size shown (within SHOWN_TOLERANCE_PX); a
-    tab that has not settled in _PASSES passes is an error."""
+    enlarge the labels, so it is laid again at each new size, at most _PASSES times, until a
+    laying's labels are laid out within SHOWN_TOLERANCE_PX (at its scale) of the sizes its own
+    scale shows them at. A tab that has not settled by then, or whose laying repeats an earlier
+    one (its sizes within SHOWN_TOLERANCE_PX of that laying's), is never an error: it shows,
+    among the layings made for a shown size, the one whose labels were laid out no smaller than
+    its own scale shows them, the least larger; if there is none, the last laying."""
+    tol = SHOWN_TOLERANCE_PX
     size, shown = ALONG_LABEL_SIZE, None
-    view = lay(size, shown)
-    scale = whole_view_scale(view)
-    for _ in range(_PASSES):
+    layings = []  # (view, scale, size, shown) of each laying
+    for _ in range(_PASSES + 1):
+        view = lay(size, shown)
+        scale = whole_view_scale(view)
         want, want_shown = max(ALONG_LABEL_SIZE, LABEL_MIN_PX / scale), max(TEXT_SIZE, LABEL_MIN_PX / scale)
-        if want == size and shown is not None and abs(want_shown - shown) * scale <= SHOWN_TOLERANCE_PX:
-            return view, scale
-        view, size, shown = lay(want, want_shown), want, want_shown
-        before, scale = scale, whole_view_scale(view)
-        if abs(scale - before) <= 1e-9:
-            return view, scale
-    raise RuntimeError(f"The {tab} tab's label layout did not settle in {_PASSES} passes.")
+        if shown is not None:
+            if abs(want - size) * scale <= tol and abs(want_shown - shown) * scale <= tol:
+                return view, scale
+            if any(s is not None and abs(size - z) * scale <= tol and abs(shown - s) * scale <= tol
+                   for _, _, z, s in layings):
+                layings.append((view, scale, size, shown))
+                break
+        layings.append((view, scale, size, shown))
+        size, shown = want, want_shown
+    larger = [(( z - max(ALONG_LABEL_SIZE, LABEL_MIN_PX / k)) * k, i)
+              for i, (_, k, z, s) in enumerate(layings)
+              if s is not None and z >= max(ALONG_LABEL_SIZE, LABEL_MIN_PX / k)]
+    view, scale, _, _ = layings[min(larger)[1] if larger else -1]
+    return view, scale
 
 
 def _texts(items) -> list[Text]:

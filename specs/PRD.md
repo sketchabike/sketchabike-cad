@@ -1343,8 +1343,11 @@ from a link with nothing to install.
     inside the view's box, and every label of a stay's views is at least 2 px from every line of its
     view. **[P]** The along views' station and length rows stagger to that end (FR-19a): the tab's
     scale depends on the rows, and the labels' size on the scale, so the Side and Chainstays tabs
-    are laid out again at each new label size until the scale stops shrinking, at most 6 passes;
-    one that has not settled is an error, not a silent result. The tire arcs are broken at the
+    are laid out again at each new label size until the labels are laid out within 0.02 px of
+    the size the screen shows them at, at most 6 passes **[U]**; a tab that has not settled by
+    then, or repeats a laying, shows the laying whose labels were laid out no smaller than shown
+    (its in-line labels then may sit a little off center), else the last: never an error on
+    screen **[U]**. The tire arcs are broken at the
     scale of the tab as finally laid out.
     An angle label is anchored at its box's edge facing the arc (FR-18), so at the whole-drawing
     view a label above its arc (as every angle label is) grows away from it and is at least 2 px

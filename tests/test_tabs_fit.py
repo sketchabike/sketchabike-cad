@@ -7,6 +7,7 @@ view (PRD FR-28; the estimate of tests/fit.py, the browser tests being the gate)
 import math
 
 import pytest
+from test_cli import HUGE, HW1
 from test_strip_label import clearance
 from fit import (B_BENDS, uncentered, _segments, CASES, enlarged, frame_of, label_overlaps, margin_of, near_lines,
                  px_per_mm, texts)
@@ -475,3 +476,22 @@ def test_the_side_tab_labels_are_placed_for_the_scale_it_is_shown_at(name, monke
     view = tab_views(frame, values)["side"]
     shown = px_per_mm(view)
     assert placed[-1] >= shown * (1 - 1e-5) and placed[-1] <= shown * (1 + 1e-9), (placed[-1], shown)
+
+
+_TOWARD_HUGE = ("seat_tube_length", "top_tube_length", "chainstay_length", "fork_length",
+                "head_tube_length", "head_angle")
+
+
+def _toward_huge(t):
+    """HW1 moved the fraction `t` of the way to HUGE (tests/test_cli.py) in the lengths and angle
+    HUGE changes."""
+    base = HW1["values"]
+    return dict(base, **{k: base[k] + t * (HUGE[k] - base[k]) for k in _TOWARD_HUGE})
+
+
+@pytest.mark.parametrize("values", [HUGE] + [_toward_huge(t) for t in (0.5, 0.6, 0.7, 0.8, 0.9)],
+                         ids=["HUGE", "t=0.5", "t=0.6", "t=0.7", "t=0.8", "t=0.9"])
+def test_oversized_frames_lay_out(values):
+    """FR-28: an oversized frame (labels enlarged to many mm, whose placement and along view
+    settle slowly or not at all) is never an error on screen: tab_views returns the three tabs."""
+    assert set(tab_views(frame_of(values), values)) == {"side", "chainstays", "seatstays"}
