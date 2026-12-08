@@ -1154,7 +1154,9 @@ IDs are stable; every test names the requirement it covers.
     - on the screen tabs (FR-28) a row whose label, at the size the tab shows it, would come
       within 2 screen px of an earlier row's label moves out in whole `ALONG_STEP` steps, and the
       rows after it start from its level; two labels closer than 2 screen px count as touching
-      **[U]**. Page 2 and the PDF lay the rows out at `ALONG_LABEL_SIZE` (9 px at 0.55 px/mm, about 16.4 mm),
+      **[U]**; on the screen tabs a row whose in-line label, centered at the size the tab shows it,
+      would come within 2 screen px of another row's line also moves out in whole `ALONG_STEP` steps
+      **[U]**, and keeps its place if no step clears it. Page 2 and the PDF lay the rows out at `ALONG_LABEL_SIZE` (9 px at 0.55 px/mm, about 16.4 mm),
       where rows `ALONG_STEP` (30 mm) apart always clear, so no row moves there; where the labels
       already clear each other, nothing moves.
     The values come from the frame (node distances, the bend inputs, `rear_old`), never from

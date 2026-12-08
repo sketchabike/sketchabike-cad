@@ -9,13 +9,14 @@ import math
 from dataclasses import replace
 
 import pytest
+from test_strip_label import clearance
 from fit import CASES, MIN_PX, frame_of, label_overlaps, px_per_mm, uncentered
 from test_tabs_fit import CASES_PLUS
 
 from sabcad.drawing import compose
-from sabcad.drawing.along import ALONG_STEP, chainstay_along, seat_stay_along
+from sabcad.drawing.along import ALONG_STEP, _clear_of, chainstay_along, seat_stay_along
 from sabcad.drawing.compose import TAB_GAP, _rear, page2_view, tab_views
-from sabcad.drawing.primitives import Line, Marked, Text, text_box
+from sabcad.drawing.primitives import TEXT_SIZE, Line, Marked, Text, text_box
 from sabcad.drawing.side import side_view
 from sabcad.drawing.svg import combine_views
 
@@ -200,3 +201,43 @@ def test_inline_labels_centered_on_tabs(name, tab):
         norm = math.hypot(*u)
         off = abs((mid[0] - line.a[0]) * u[1] - (mid[1] - line.a[1]) * u[0]) / norm
         assert off * k <= 0.1, (label.text, off * k)
+
+
+def _row_lines(items):
+    """{in-line row tag: its lines (dimension, extension, ticks)} among the along view's `items`."""
+    return {row.tag: [i for i in row.items if isinstance(i, Line)] for row in items
+            if isinstance(row, Marked)
+            and row.tag.split("Along")[-1].startswith((*ROW, "SpacingFar"))}
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+@pytest.mark.parametrize("tab", ["side", "chainstays"])
+def test_inline_labels_clear_other_rows_lines_on_tabs(name, tab):
+    """FR-19a, FR-28: on the tabs an in-line label, centered at the size the tab shows it, is
+    at least 2 screen px from every line of every other row."""
+    frame, values, _ = _built(name)
+    view = tab_views(frame, values)[tab]
+    k = px_per_mm(view)
+    group = (view.items[-1] if tab == "side" else view.items[1]).items
+    lines = _row_lines(group)
+    for row in group:
+        if row.tag not in lines:
+            continue
+        label = row.items[-1]
+        box = text_box(replace(label, size=max(label.size, MIN_PX / k)))
+        for tag, segs in lines.items():
+            for seg in segs if tag != row.tag else []:
+                gap = clearance(box, (seg.a, seg.b)) * k
+                assert gap >= 2.0 - 1e-6, (row.tag, label.text, tag, gap)
+
+
+@pytest.mark.parametrize("px, clear", [(2.5, True), (1.5, False)])
+def test_row_clearance_is_measured_at_the_shown_size(px, clear):
+    """FR-28: a row's in-line label is judged at the size the tab shows it (9 px over the scale),
+    not at the larger printed size a tab above 0.55 px/mm lays the rows out for: at 0.61 px/mm the
+    label is 14.7 mm tall, and a line 2.5 px above its top is clear."""
+    k = 0.61
+    shown = MIN_PX / k
+    label = Text((0.0, 0.0), "250.0mm", size=TEXT_SIZE)
+    top = shown + px / k
+    assert _clear_of(label, shown, [((-50.0, top), (150.0, top))]) is clear

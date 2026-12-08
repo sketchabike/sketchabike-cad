@@ -294,12 +294,24 @@ def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Poi
     rows.append(("Length", chord, ("Chord " if bends else "") + mm_label(chord)))
     for name, span, label in rows:
         end = (a_r[0] + span * u[0], a_r[1] + span * u[1])
-        while True:
-            dim = _dim(a_r, end, _toward(u, n, level), label, False, shown_size)
-            box = _shown(dim[-1], label_size, u, normal)
+
+        def laid(at: float, end=end, label=label):
+            dim = _dim(a_r, end, _toward(u, n, at), label, False, shown_size)
+            return dim, _shown(dim[-1], label_size, u, normal)
+
+        while True:  # out in whole steps until the label is clear of the earlier rows' labels
+            dim, box = laid(level)
             if all(_gap(box, other) >= apart for other in shown):
                 break
             level += ALONG_STEP
+        if shown_size is not None:  # and, on a tab, of their lines
+            lines = _lines(out)
+            for k in range(_MAX_STEPS):
+                trial, trial_box = laid(level + k * ALONG_STEP)
+                if (all(_gap(trial_box, other) >= apart for other in shown)
+                        and _clear_of(trial[-1], shown_size, lines)):
+                    dim, box, level = trial, trial_box, level + k * ALONG_STEP
+                    break  # none clear within the steps: it keeps its first place
         shown.append(box)
         out.append(Marked(f"Dim{tag}Along{name}", dim))
         level += ALONG_STEP
@@ -325,20 +337,28 @@ def _dimensions(frame: Frame, left, tag: str, point: Callable, d2: Point, n: Poi
         out.append(Marked(f"Dim{tag}Along{name}", across(p, q, behind, prefix + mm_label(span))))
         behind -= ALONG_STEP
     far, label = max(along) + ALONG_STEP, mm_label(2 * far3[1])
-    lines = _segments(out)
-    for _ in range(_MAX_STEPS if shown_size is not None else 1):
-        dim = across(f_l, f_r, far, label, True)
-        if shown_size is None or _clear_of(dim[-1], label_size, lines, apart):
-            break
-        far += ALONG_STEP  # on a tab, the label as centered on its line meets a row's line
+    dim = across(f_l, f_r, far, label, True)
+    if shown_size is not None:  # on a tab, out in steps until the label is clear of the rows' lines
+        lines = _lines(out)
+        for k in range(_MAX_STEPS):
+            trial = across(f_l, f_r, far + k * ALONG_STEP, label, True)
+            if _clear_of(trial[-1], shown_size, lines):
+                dim = trial  # none clear within the steps: it keeps its first place
+                break
     out.append(Marked(f"Dim{tag}AlongSpacingFar", dim))
     return out
 
 
-def _clear_of(label: Text, size: float, lines: list, apart: float) -> bool:
-    """Whether `label`, shown at least `size` tall about its anchor, is `apart` mm or more from
-    every one of `lines`."""
-    box = text_box(replace(label, size=max(label.size, size)))
+def _lines(rows: list) -> list:
+    """The segments of the dimension lines of `rows` (marked groups), their labels not among them."""
+    return [(i.a, i.b) for row in rows for i in row.items if isinstance(i, Line)]
+
+
+def _clear_of(label: Text, shown: float, lines: list) -> bool:
+    """Whether `label`, as the tab shows it (`shown` mm tall about its anchor, centered on its
+    line), is LABEL_APART_PX screen px or more from every one of `lines`."""
+    box = text_box(replace(label, size=max(label.size, shown)))
+    apart = LABEL_APART_PX * shown / LABEL_MIN_PX  # mm
     return all(_seg_dist(edge, line) >= apart
                for edge in zip(box, box[1:] + box[:1]) for line in lines)
 
