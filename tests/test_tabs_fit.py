@@ -495,3 +495,57 @@ def test_oversized_frames_lay_out(values):
     """FR-28: an oversized frame (labels enlarged to many mm, whose placement and along view
     settle slowly or not at all) is never an error on screen: tab_views returns the three tabs."""
     assert set(tab_views(frame_of(values), values)) == {"side", "chainstays", "seatstays"}
+
+
+def _extended_pieces(group):
+    """The pieces of `group`'s dimension line (its longest line along the label) that lie more
+    than 0.5 mm beyond its outermost extension line, as segments."""
+    [label] = texts(group)
+    a = math.radians(label.angle_deg)
+    u, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    lines = [i for i in group.items if not isinstance(i, (Text, Arc, Circle))
+             and hasattr(i, "a") and math.dist(i.a, i.b) > 0]
+    along = [i for i in lines if abs((i.b[0] - i.a[0]) * n[0] + (i.b[1] - i.a[1]) * n[1]) < 1e-9]
+    across = [i for i in lines if abs((i.b[0] - i.a[0]) * u[0] + (i.b[1] - i.a[1]) * u[1]) < 1e-9]
+    if not along or len(across) < 2:
+        return []
+    main = max(along, key=lambda i: math.dist(i.a, i.b))
+    pos = [i.a[0] * u[0] + i.a[1] * u[1] for i in across]
+    low, high = min(pos), max(pos)
+    out = []
+    for end in (main.a, main.b):
+        e = end[0] * u[0] + end[1] * u[1]
+        for lim, beyond in ((high, e - high), (low, low - e)):
+            if beyond > 0.5:
+                out.append(((end[0] - (e - lim) * u[0], end[1] - (e - lim) * u[1]), end))
+    return out
+
+
+@pytest.mark.parametrize("name", CASES_PLUS)
+def test_extended_lines_clear_other_lines(name):
+    """FR-28: on the Side tab at its whole-drawing scale, the piece of a side view dimension's
+    line drawn on beyond its outermost extension line is at least 2 px from every line of every
+    other group of the tab (the tire's arcs excepted) and crosses none."""
+    from sabcad.drawing.clearance import TIRE_ARCS, _crosses, _point_segment, segments
+    frame, values = solved(name)
+    view = tab_views(frame, values)["side"]
+    k = px_per_mm(view)
+    groups = [i for i in view.items if isinstance(i, Marked)]
+    found, bad = 0, []
+    for g in groups:
+        if g.tag not in SIDE_DIMS:
+            continue
+        for piece in _extended_pieces(g):
+            found += 1
+            for o in groups:
+                if o is g or o.tag == TIRE_ARCS:
+                    continue
+                for s in segments([o]):
+                    gap = 0.0 if _crosses(piece[0], piece[1], s[0], s[1]) else min(
+                        _point_segment(piece[0], *s), _point_segment(piece[1], *s),
+                        _point_segment(s[0], *piece), _point_segment(s[1], *piece)) * k
+                    if gap < 2.0 - 1e-6:
+                        bad.append((g.tag, o.tag, round(gap, 2)))
+    if name == "defaults":
+        assert found, "no extended piece found on the defaults"
+    assert not bad, bad

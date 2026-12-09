@@ -9,7 +9,8 @@ view dimension's label for a scale in px/mm. A label is clear when its shown box
 from every line, its own dimension's included, and one label height (its shown size) from every other label. The
 label is first moved away from its own line or arc to that distance; if it is then not clear it
 slides along its own line to the nearest clear place; else it is set just past an end of the line
-(the end away from the frame's center first), the line drawn on under it; else the whole dimension
+(the end away from the frame's center first), the line drawn on under it (an end is used only if
+that line is LABEL_CLEAR_PX from every other group's line and crosses none); else the whole dimension
 steps away from the frame, STEP_PX at a time, and the same places are tried again. The printed
 pages never call this: it is for the screen only."""
 
@@ -269,6 +270,21 @@ class _Field:
                            or y0 - sy1 >= least))  # a box and a segment whose bounds are
         # `least` apart in x or y are at least that far apart
 
+    def apart_from_lines(self, seg: Segment) -> bool:
+        """Whether `seg`, a line the label's group would gain, is 2 px from every line of every
+        other group and crosses none."""
+        (ax, ay), (bx, by) = seg
+        r = self.need
+        least = r - self.tol
+        for s in self.grid.near(min(ax, bx) - r, min(ay, by) - r, max(ax, bx) + r,
+                                max(ay, by) + r, self.skip):
+            if _crosses(seg[0], seg[1], s[0], s[1]):
+                return False
+            if min(_point_segment(seg[0], *s), _point_segment(seg[1], *s),
+                   _point_segment(s[0], *seg), _point_segment(s[1], *seg)) < least:
+                return False
+        return True
+
     def own_gap(self, t: Text) -> float:
         box = shown_box(t, self.scale)
         x0, y0, x1, y1 = _bounds(box)
@@ -428,7 +444,7 @@ def _place(g: Marked, text: Text, placed: Text, main: Line, mid: Point, u: Point
            center: Point, width: float, past: float, step: float) -> Marked | None:
     """`g` with its label `text` at `placed` if that is clear, else slid along the line to the
     nearest clear place, else just past an end (the end away from `center` first) with the line
-    drawn on under it; None if there is no such place."""
+    drawn on under it (which keeps 2 px from other groups' lines); None if there is no such place."""
     if field.clear(placed):
         return _with(g, text, placed)
 
@@ -455,7 +471,8 @@ def _place(g: Marked, text: Text, placed: Text, main: Line, mid: Point, u: Point
         sgn = 1.0 if along(end) > 0 else -1.0
         moved = _shift(placed, u, along(end) + sgn * (past + width / 2) - here)
         tip = (end[0] + sgn * (past + width) * u[0], end[1] + sgn * (past + width) * u[1])
-        if field.clear(moved) and field.line_clear((end, tip)):
+        if field.clear(moved) and field.line_clear((end, tip)) \
+                and field.apart_from_lines((end, tip)):
             longer = Line(tip, main.b, main.style) if end == main.a \
                 else Line(main.a, tip, main.style)
             return _with(g, text, moved, main, longer)
