@@ -499,7 +499,9 @@ def test_oversized_frames_lay_out(values):
 
 def _extended_pieces(group):
     """The pieces of `group`'s dimension line (its longest line along the label) that lie more
-    than 0.5 mm beyond its outermost extension line, as segments."""
+    than 0.5 mm beyond its outermost extension line, as segments. Every length dimension has a
+    line along its label and two extension lines across it: a group without them fails loudly
+    rather than being skipped."""
     [label] = texts(group)
     a = math.radians(label.angle_deg)
     u, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
@@ -507,8 +509,7 @@ def _extended_pieces(group):
              and hasattr(i, "a") and math.dist(i.a, i.b) > 0]
     along = [i for i in lines if abs((i.b[0] - i.a[0]) * n[0] + (i.b[1] - i.a[1]) * n[1]) < 1e-9]
     across = [i for i in lines if abs((i.b[0] - i.a[0]) * u[0] + (i.b[1] - i.a[1]) * u[1]) < 1e-9]
-    if not along or len(across) < 2:
-        return []
+    assert along and len(across) >= 2, (group.tag, len(along), len(across))
     main = max(along, key=lambda i: math.dist(i.a, i.b))
     pos = [i.a[0] * u[0] + i.a[1] * u[1] for i in across]
     low, high = min(pos), max(pos)
@@ -521,29 +522,50 @@ def _extended_pieces(group):
     return out
 
 
+def _segment_gap(p, q):
+    """The least distance between the segments `p` and `q` (0 where they cross, touch or
+    overlap along a line), by geometry of its own."""
+    def side(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    def within(o, a, b):  # the point `o`, on the line through `a` and `b`, lies between them
+        return min(a[0], b[0]) <= o[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= o[1] <= max(a[1], b[1])
+
+    def to_segment(o, a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t = min(1.0, max(0.0, ((o[0] - a[0]) * dx + (o[1] - a[1]) * dy) / (dx * dx + dy * dy or 1.0)))
+        return math.dist(o, (a[0] + t * dx, a[1] + t * dy))
+
+    d1, d2, d3, d4 = side(*p, q[0]), side(*p, q[1]), side(*q, p[0]), side(*q, p[1])
+    if ((d1 > 0) != (d2 > 0) and d1 and d2 and (d3 > 0) != (d4 > 0) and d3 and d4) \
+            or (d1 == 0 and within(q[0], *p)) or (d2 == 0 and within(q[1], *p)) \
+            or (d3 == 0 and within(p[0], *q)) or (d4 == 0 and within(p[1], *q)):
+        return 0.0
+    return min(to_segment(p[0], *q), to_segment(p[1], *q), to_segment(q[0], *p), to_segment(q[1], *p))
+
+
 @pytest.mark.parametrize("name", CASES_PLUS)
 def test_extended_lines_clear_other_lines(name):
-    """FR-28: on the Side tab at its whole-drawing scale, the piece of a side view dimension's
-    line drawn on beyond its outermost extension line is at least 2 px from every line of every
-    other group of the tab (the tire's arcs excepted) and crosses none."""
-    from sabcad.drawing.clearance import TIRE_ARCS, _crosses, _point_segment, segments
+    """FR-28: on the Side tab at its whole-drawing scale, the piece of a length dimension's line
+    drawn on beyond its outermost extension line is at least 2 px from every line of every other
+    group of the tab (the tire's arcs excepted) and crosses none."""
+    from sabcad.drawing.clearance import LENGTH_TAGS, TIRE_ARCS
     frame, values = solved(name)
     view = tab_views(frame, values)["side"]
     k = px_per_mm(view)
     groups = [i for i in view.items if isinstance(i, Marked)]
+    assert {g.tag for g in groups} >= set(LENGTH_TAGS)
     found, bad = 0, []
     for g in groups:
-        if g.tag not in SIDE_DIMS:
+        if g.tag not in LENGTH_TAGS:
             continue
         for piece in _extended_pieces(g):
             found += 1
             for o in groups:
                 if o is g or o.tag == TIRE_ARCS:
                     continue
-                for s in segments([o]):
-                    gap = 0.0 if _crosses(piece[0], piece[1], s[0], s[1]) else min(
-                        _point_segment(piece[0], *s), _point_segment(piece[1], *s),
-                        _point_segment(s[0], *piece), _point_segment(s[1], *piece)) * k
+                for seg in _segments([o]):
+                    gap = _segment_gap(piece, seg) * k
                     if gap < 2.0 - 1e-6:
                         bad.append((g.tag, o.tag, round(gap, 2)))
     if name == "defaults":

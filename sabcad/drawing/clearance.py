@@ -390,7 +390,8 @@ def _stepped(group: Marked, u: Point, nout: Point, s: float) -> Marked:
 def _length_group(group: Marked, scale: float, field_for, center: Point) -> Marked:
     """A length dimension's group with its label placed: 2 px off its own lines, then, if not
     clear, slid to the nearest clear place along the line, else set just past an end of the line,
-    the line drawn on under it; else the whole dimension steps out and the same is tried again."""
+    the line drawn on under it (an end is used only if that line is 2 px from every other group's
+    line and crosses none); else the whole dimension steps out and the same is tried again."""
     label = next(i for i in group.items if isinstance(i, Text))
     a = math.radians(label.angle_deg)
     u, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
